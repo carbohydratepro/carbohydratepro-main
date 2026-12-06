@@ -6,7 +6,7 @@
 # 環境変数の変更は restart では反映されないため、up -d で gunicorn だけを作り直す。
 set -Eeuo pipefail
 
-COMPOSE_FILE="docker-compose-dev.yml"
+COMPOSE_FILE="${COMPOSE_FILE:-docker-compose-production.yml}"
 ENV_FILE=".env"
 mode="${1:-status}"
 
@@ -48,6 +48,11 @@ case "${mode}" in
         set_env_value "${value}"
         docker-compose -f "${COMPOSE_FILE}" up -d --no-deps gunicorn
         wait_until "${value}"
+        # TCP upstreamのコンテナIPを再解決させる。旧Unix socket構成でも安全にreloadできる。
+        if [[ "${COMPOSE_FILE}" == *docker-compose-production.yml* ]] \
+            && docker-compose -f "${COMPOSE_FILE}" ps -q nginx | grep -q .; then
+            docker-compose -f "${COMPOSE_FILE}" exec -T nginx nginx -s reload </dev/null
+        fi
         ;;
     status)
         echo ".env: $(grep '^MAINTENANCE_MODE=' "${ENV_FILE}" 2>/dev/null || echo '未設定（False扱い）')"

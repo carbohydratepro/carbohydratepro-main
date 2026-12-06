@@ -52,9 +52,6 @@ class OriginRuntimeTests(unittest.TestCase):
             certificates = work / 'certificates'
             live = certificates / 'live/lightsail.carbohydratepro.com'
             live.mkdir(parents=True)
-            socket_dir = work / 'socket'
-            socket_dir.mkdir()
-            socket_dir.chmod(0o755)
             static = work / 'static'
             static.mkdir()
             static.chmod(0o755)
@@ -74,7 +71,7 @@ class OriginRuntimeTests(unittest.TestCase):
                 '-keyout', str(live / 'privkey.pem'), '-out', str(live / 'fullchain.pem'),
             ], check=True, capture_output=True)
             (work / 'backend.py').write_text('''
-import http.server, json, os, socketserver
+import http.server, json
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         body=json.dumps(dict(self.headers)).encode()
@@ -84,8 +81,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def log_message(self,*args): pass
-server=socketserver.UnixStreamServer('/var/run/gunicorn/gunicorn.sock',Handler)
-os.chmod('/var/run/gunicorn/gunicorn.sock',0o666)
+server=http.server.ThreadingHTTPServer(('0.0.0.0',8000),Handler)
 server.serve_forever()
 ''')
             (work / 'client.py').write_text('''
@@ -105,6 +101,8 @@ if os.environ['TRUSTED']=='1':
         assert request(headers)[0]==403,'Missing/wrong token was accepted'
     status,headers,body=request(good)
     assert status==200,'Authorized request failed'
+    for name in ['Content-Security-Policy','Permissions-Policy','Strict-Transport-Security','X-Content-Type-Options']:
+        assert name in headers,name+' security header missing'
     forwarded={k.lower():v for k,v in json.loads(body).items()}
     assert forwarded['x-forwarded-for']=='203.0.113.9','Spoofed IP forwarded'
     assert forwarded['x-real-ip']=='203.0.113.9'
@@ -118,7 +116,8 @@ if os.environ['TRUSTED']=='1':
         '/verify-email/22222222-2222-2222-2222-222222222222/',
     ]:
         assert request(good,path)[0]==200,'Sensitive path request failed'
-    print('PASS: TLS trust, missing/wrong secret, client IP, spoofed protocol, secret removal, static cache')
+    assert 429 in [request(good,'/login/')[0] for _ in range(25)],'Authentication rate limit missing'
+    print('PASS: TLS trust, secret, client IP, headers, static cache, rate limit')
 else:
     assert request(good)[0]==403,'Untrusted source with valid token was accepted'
     print('PASS: untrusted source blocked even with valid secret')
@@ -131,16 +130,21 @@ else:
             docker('network', 'create', '--internal', '--subnet', '192.0.2.0/29', name)
             try:
                 backend = name + '-backend'
-                docker('run', '-d', '--name', backend, '--network', 'none',
-                       '-v', str(work) + ':/test:ro', '-v', str(socket_dir) + ':/var/run/gunicorn',
+                docker('run', '-d', '--name', backend, '--network', name, '--ip', '192.0.2.5',
+                       '--network-alias', 'gunicorn', '-v', str(work) + ':/test:ro',
                        '--entrypoint', 'python', 'gunicorn:20.1.0', '/test/backend.py')
                 containers.append(backend)
                 nginx = name + '-nginx'
                 docker('run', '-d', '--name', nginx, '--network', name, '--ip', '192.0.2.4',
+                       '--read-only', '--cap-drop', 'ALL', '--cap-add', 'CHOWN',
+                       '--cap-add', 'DAC_READ_SEARCH', '--cap-add', 'NET_BIND_SERVICE',
+                       '--cap-add', 'SETGID', '--cap-add', 'SETUID',
+                       '--security-opt', 'no-new-privileges',
+                       '--tmpfs', '/var/cache/nginx:size=32m', '--tmpfs', '/var/run:size=4m',
+                       '--tmpfs', '/tmp:size=16m',
                        '-v', str(ROOT / 'nginx/production.conf') + ':/etc/nginx/conf.d/default.conf:ro',
                        '-v', str(security) + ':/etc/nginx/security:ro',
                        '-v', str(certificates) + ':/etc/nginx/certificates:ro',
-                       '-v', str(socket_dir) + ':/var/run/gunicorn:ro',
                        '-v', str(static) + ':/var/www/static:ro', IMAGE)
                 containers.append(nginx)
                 docker('exec', nginx, 'nginx', '-t')

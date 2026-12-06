@@ -16,7 +16,7 @@ class Command(BaseCommand):
 
     def handle(self, *args: object, **options: object) -> None:
         # django_debug.logファイルのパス
-        log_file_path = os.path.join(settings.BASE_DIR, 'django_debug.log')
+        log_file_path = os.path.join(settings.APP_LOG_DIR, 'django_debug.log')
         
         if not os.path.exists(log_file_path):
             self.stdout.write(self.style.WARNING('django_debug.logファイルが見つかりません'))

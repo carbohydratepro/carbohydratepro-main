@@ -1,12 +1,14 @@
 FROM python:3.12
 
 # 環境変数を設定
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 ENV TZ=Asia/Tokyo
 
 # cronパッケージとタイムゾーンデータをインストール
-RUN apt-get update && apt-get install -y cron tzdata && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cron tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 # タイムゾーンを設定
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
@@ -22,8 +24,13 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 # メモリを解放するためにキャッシュを削除
 RUN rm -rf /root/.cache/pip/
 
+# cronデーモンだけをrootで動かし、Djangoジョブは非rootユーザーで実行する
+RUN groupadd --gid 1000 app && useradd --uid 1000 --gid app --home-dir /home/app --create-home app
+
 # プロジェクトのファイルをコンテナにコピー
-COPY . /code/
+COPY --chown=app:app . /code/
+COPY scripts/cron-entrypoint.py /usr/local/bin/carbohydratepro-cron-entrypoint
+RUN chmod 0755 /usr/local/bin/carbohydratepro-cron-entrypoint
 
 # cron設定ファイルをコピー
 COPY crontab /etc/cron.d/recurring-payments
@@ -34,10 +41,5 @@ RUN chmod 0644 /etc/cron.d/recurring-payments
 # Windows 環境でファイルが CRLF になる場合に備えて LF に変換
 RUN sed -i 's/\r//g' /etc/cron.d/recurring-payments
 
-# cronログファイルを作成
-RUN touch /var/log/cron.log
-
-# cronデーモンを起動し、ログを出力
-# Docker の環境変数を /etc/environment に書き出すことで、
-# cron ジョブが PAM 経由で環境変数（DJANGO_SETTINGS_MODULE 等）を取得できるようにする
-CMD printenv >> /etc/environment && cron && tail -f /var/log/cron.log
+# 実行時環境はread-only root filesystem上へ書かず、/runのtmpfs経由でジョブへ渡す
+CMD ["python", "/usr/local/bin/carbohydratepro-cron-entrypoint"]

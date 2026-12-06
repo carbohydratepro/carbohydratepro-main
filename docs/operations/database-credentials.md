@@ -1,6 +1,6 @@
 # DBの認証情報
 
-`docker-compose-dev.yml` のDB初期化用設定は、Git管理外の `db.env` から読む。
+`docker-compose-dev.yml` と `docker-compose-production.yml` のDB初期化用設定は、Git管理外の `db.env` から読む。
 別の場所に置く場合はCompose用 `.env` の `POSTGRES_ENV_FILE` で指定する。
 
 開発環境では `db.env.example` を `db.env` にコピーし、DB名・ユーザー・パスワードを設定して権限を0600にする。

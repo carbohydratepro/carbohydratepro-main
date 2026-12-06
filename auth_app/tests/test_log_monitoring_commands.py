@@ -25,7 +25,7 @@ class DailySecurityReportCommandTest(TestCase):
     @override_settings(SEND_PERIODIC_SECURITY_EMAIL=False)
     @patch("auth_app.management.commands.check_security_log.send_mail")
     def test_disabled_report_does_not_send_mail(self, send_mail_mock: MagicMock) -> None:
-        with override_settings(BASE_DIR=self.base_dir):
+        with override_settings(BASE_DIR=self.base_dir, APP_LOG_DIR=self.base_dir):
             call_command("check_security_log")
         send_mail_mock.assert_not_called()
 
@@ -57,7 +57,7 @@ class DailySecurityReportCommandTest(TestCase):
             ],
         )
 
-        with override_settings(BASE_DIR=self.base_dir):
+        with override_settings(BASE_DIR=self.base_dir, APP_LOG_DIR=self.base_dir):
             call_command("check_security_log", hours=24)
 
         send_mail_mock.assert_called_once()
@@ -84,7 +84,7 @@ class DailySecurityReportCommandTest(TestCase):
             [f"WARNING {timestamp},000 middleware 1 1 Unauthenticated admin access attempt"],
         )
 
-        with override_settings(BASE_DIR=self.base_dir):
+        with override_settings(BASE_DIR=self.base_dir, APP_LOG_DIR=self.base_dir):
             call_command("check_security_log", hours=24)
             call_command("check_security_log", hours=24)
 
@@ -107,7 +107,7 @@ class DailySecurityReportCommandTest(TestCase):
         )
         send_mail_mock.side_effect = [RuntimeError("SMTP error"), None]
 
-        with override_settings(BASE_DIR=self.base_dir):
+        with override_settings(BASE_DIR=self.base_dir, APP_LOG_DIR=self.base_dir):
             with self.assertRaises(CommandError):
                 call_command("check_security_log", hours=24)
             call_command("check_security_log", hours=24)
@@ -125,7 +125,7 @@ class DailySecurityReportCommandTest(TestCase):
             [f"WARNING {timestamp},000 middleware 1 1 Unauthenticated admin access attempt"],
         )
 
-        with override_settings(BASE_DIR=self.base_dir):
+        with override_settings(BASE_DIR=self.base_dir, APP_LOG_DIR=self.base_dir):
             call_command("check_security_log", hours=24)
 
         send_mail_mock.assert_not_called()

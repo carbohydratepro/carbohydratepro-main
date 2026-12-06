@@ -1,0 +1,112 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: ${POSTGRES_ENV_FILE:-db.env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=10", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB", "-c", "huge_pages=off"]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: journald
+      options:
+        tag: carbohydratepro-db
+
+  gunicorn:
+    build: .
+    image: gunicorn:20.1.0
+    container_name: gunicorn
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./static_root:/code/static_root
+      - ./media:/code/media
+      - ./logs:/var/log/carbohydratepro
+    env_file: secret.env
+    environment:
+      - DJANGO_SETTINGS_MODULE=project.settings.production
+      - MAINTENANCE_MODE=${MAINTENANCE_MODE:-False}
+      - APP_LOG_DIR=/var/log/carbohydratepro
+    depends_on:
+      - db
+    logging:
+      driver: journald
+      options:
+        tag: carbohydratepro-gunicorn
+
+  nginx:
+    image: nginx:1.30.6@sha256:a7675fcee220f59b4a99f7098c06a0d5d999c2c0ee37c0211efb780536e5cb20
+    container_name: nginx
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=32m
+      - /var/run:size=4m
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_READ_SEARCH
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - gunicorn
+    ports:
+      - "443:443"
+    volumes:
+      - ${NGINX_CONFIG_FILE:-./nginx/production.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ${NGINX_SECURITY_DIR:-./nginx/security}:/etc/nginx/security:ro
+      - ${NGINX_CERTIFICATE_DIR:-./nginx/certificates}:/etc/nginx/certificates:ro
+      - ./static_root:/var/www/static:ro
+      - ./media:/var/www/media:ro
+    logging:
+      driver: journald
+      options:
+        tag: carbohydratepro-nginx
+
+  cron:
+    build:
+      context: .
+      dockerfile: Dockerfile.cron
+    container_name: cron
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run:size=4m,mode=0755
+      - /tmp:size=32m,mode=1777
+      - /var/log:size=16m,mode=0755
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./logs:/var/log/carbohydratepro
+      - ${SECURITY_MONITOR_EXPORT_DIR:-/var/lib/carbohydratepro-monitor/export}:/var/lib/carbohydratepro-monitor:ro
+    env_file: secret.env
+    environment:
+      - DJANGO_SETTINGS_MODULE=project.settings.production
+      - APP_LOG_DIR=/var/log/carbohydratepro
+    depends_on:
+      - db
+    logging:
+      driver: journald
+      options:
+        tag: carbohydratepro-cron
+
+volumes:
+  postgres_data:

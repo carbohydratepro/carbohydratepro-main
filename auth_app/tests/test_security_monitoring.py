@@ -39,7 +39,7 @@ class SecurityMonitoringTest(TestCase):
         line = f'ERROR {stamp},000 views 1 1 password=private-value person@example.com\n'
         path = self.root/'django_debug.log'
         path.write_text(line+line)
-        with override_settings(BASE_DIR=self.root):
+        with override_settings(BASE_DIR=self.root, APP_LOG_DIR=self.root):
             collect_events(self.now)
             path.rename(self.root/'django_debug.log.1')
             path.write_text('')
@@ -124,7 +124,7 @@ class SecurityMonitoringTest(TestCase):
     def test_disabled_mail_still_collects_events(self):
         stamp = timezone.localtime(self.now).strftime('%Y-%m-%d %H:%M:%S')
         (self.root/'django_debug.log').write_text(f'ERROR {stamp},000 views 1 1 sample\n')
-        with override_settings(BASE_DIR=self.root, SEND_PERIODIC_SECURITY_EMAIL=False):
+        with override_settings(BASE_DIR=self.root, APP_LOG_DIR=self.root, SEND_PERIODIC_SECURITY_EMAIL=False):
             call_command('check_security_log')
         self.assertEqual(SecurityEvent.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 0)
@@ -154,7 +154,7 @@ class SecurityMonitoringTest(TestCase):
         path = self.root/'events.jsonl'
         path.write_text(json.dumps({'id': 'stable-id', 'occurred_at': stamp,
                                     'category': 'file_integrity', 'detail': 'do-not-copy'})+'\n')
-        with override_settings(BASE_DIR=self.root, SECURITY_HOST_MONITOR_DIR=self.root):
+        with override_settings(BASE_DIR=self.root, APP_LOG_DIR=self.root, SECURITY_HOST_MONITOR_DIR=self.root):
             collect_events(self.now)
             path.rename(self.root/'events.jsonl.1')
             path.write_text('')
@@ -173,7 +173,7 @@ class SecurityMonitoringTest(TestCase):
         (self.root/'heartbeat.json').write_text(json.dumps({'checked_at': self.now.isoformat(), 'healthy': True}))
         (self.root/'events.jsonl').write_text(json.dumps({'id': 'late-host-event',
             'occurred_at': (self.now-timedelta(hours=1)).isoformat(), 'category': 'ssh_unexpected_login'})+'\n')
-        with override_settings(BASE_DIR=self.root, SECURITY_HOST_MONITOR_DIR=self.root):
+        with override_settings(BASE_DIR=self.root, APP_LOG_DIR=self.root, SECURITY_HOST_MONITOR_DIR=self.root):
             collect_events(self.now)
         self.assertEqual(SecurityEvent.objects.count(), 1)
         self.assertTrue(send_urgent_report(self.now))
@@ -182,7 +182,7 @@ class SecurityMonitoringTest(TestCase):
     def test_no_urgent_email_for_a_single_planned_maintenance(self):
         stamp = timezone.localtime(self.now).strftime('%Y-%m-%d %H:%M:%S')
         (self.root/'django_debug.log').write_text(f'INFO {stamp},000 log 1 1 Planned maintenance response\n')
-        with override_settings(BASE_DIR=self.root):
+        with override_settings(BASE_DIR=self.root, APP_LOG_DIR=self.root):
             call_command('check_security_log', urgent=True)
         self.assertEqual(SecurityEvent.objects.get().category, 'maintenance')
         self.assertEqual(len(mail.outbox), 0)

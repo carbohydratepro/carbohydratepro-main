@@ -2,13 +2,21 @@
 name: security-testing
 description: ZAPなどの動的セキュリティスキャンを実行・事故復旧するとき
 scope: project
-updated: 2026-10-27
+updated: 2026-12-06
 ---
 
 # 動的セキュリティスキャン
 
 本番環境にOWASP ZAPをかける場合は、既定で攻撃を行わないBaseline Scanだけを使う。
 Full ScanやActive Scanは、原則としてローカルまたはステージングで実施する。
+
+## AWSアカウント監査ログ
+
+- アカウント監査はマルチリージョンtrail `carbohydratepro-account-audit` で、全リージョンの読み取り・書き込み管理イベントとグローバルサービスイベントを記録する。ログファイル検証を有効にする。
+- 保存先は東京リージョンの専用S3 `carbohydratepro-cloudtrail-273296317958-ap-northeast-1`。公開を全面拒否し、SSE-S3・バージョニング・TLS必須・trail ARN限定の書き込みポリシーを維持する。
+- データイベント、Insights、CloudTrail Lakeは、現時点の監査要件に対して追加費用が大きいため有効化しない。必要な対象と費用を明示してから追加する。
+- S3ライフサイクルによる自動削除は設定しない。長期保持を優先し、容量・PUT件数・費用を定期確認する。管理イベントの最初のS3コピー自体は無料だが、S3のPUTと保存容量は課金対象。
+- trail作成前の調査可能範囲はEvent Historyの直近90日だけであり、それ以前に不審操作がなかったことまでは証明できない。
 
 - 本番Baseline Scanは公式安定版 `ghcr.io/zaproxy/zaproxy:stable` を使う。
 - 公開範囲の開始点は `https://carbohydratepro.com/demo/expenses/` とする。

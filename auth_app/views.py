@@ -144,10 +144,24 @@ class Signup(generic.CreateView):
         return redirect('signup_done')
 
     def form_invalid(self, form):
-        email_errors = form.errors.as_data().get('email', [])
-        if any(error.code in ('duplicate_email', 'unique') for error in email_errors):
+        errors = form.errors.as_data()
+        duplicate_codes = {'duplicate_email', 'duplicate_username', 'unique'}
+        duplicate_fields = {
+            field
+            for field in ('email', 'username')
+            if any(error.code in duplicate_codes for error in errors.get(field, []))
+        }
+        has_other_errors = any(
+            error.code not in duplicate_codes
+            for field_errors in errors.values()
+            for error in field_errors
+        )
+        if duplicate_fields and not has_other_errors:
             # 既存アカウントの有無をHTTP応答から判別できないようにする。
             return redirect('signup_done')
+        for field in duplicate_fields:
+            # パスワード等の別エラーを表示するときも、重複の有無は本文へ出さない。
+            form.errors.pop(field, None)
         return super().form_invalid(form)
     
     # データ送信
@@ -457,18 +471,18 @@ def verify_email(request, token):
             verification_token.is_verified = True
             verification_token.save()
             
-            logger.info(f"Email verified for user: {user.email}")
+            logger.info("Email verification completed")
             messages.success(request, 'メールアドレスの確認が完了しました。')
 
             return redirect('login')
         else:
             # トークンが無効（期限切れまたは使用済み）
-            logger.warning(f"Invalid or expired token: {token}")
+            logger.warning("Invalid or expired email verification token")
             messages.error(request, 'このリンクは無効または期限切れです。')
             return redirect('signup')
             
     except EmailVerificationToken.DoesNotExist:
-        logger.warning(f"Token not found: {token}")
+        logger.warning("Email verification token not found")
         messages.error(request, '無効な認証リンクです。')
         return redirect('signup')
 

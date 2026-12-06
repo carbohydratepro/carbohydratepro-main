@@ -4,6 +4,7 @@ set -Eeuo pipefail
 CONFIG_FILE="${LOG_ARCHIVE_CONFIG_FILE:-/etc/carbohydratepro/log-archive.env}"
 STATE_DIR="${LOG_ARCHIVE_STATE_DIR:-/var/lib/carbohydratepro-log-archive}"
 REPO_DIR="${LOG_ARCHIVE_REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+APP_LOG_DIR="${LOG_ARCHIVE_APP_LOG_DIR:-${REPO_DIR}/logs}"
 AWS_BIN="${AWS_BIN:-aws}"
 JOURNALCTL_BIN="${JOURNALCTL_BIN:-journalctl}"
 INITIAL_LOOKBACK_HOURS="${LOG_ARCHIVE_INITIAL_LOOKBACK_HOURS:-168}"
@@ -27,7 +28,7 @@ record_failure_for_daily_report() {
     if [[ ! "${last_notice}" =~ ^[0-9]+$ ]] || (( now_epoch - last_notice >= 86400 )); then
         printf 'ERROR %s log_archive 0 0 S3ログアーカイブに失敗しました（処理: %s、詳細: /var/log/carbohydratepro-log-archive.log）\n' \
             "$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S,%3N')" \
-            "${CURRENT_STAGE}" >> "${REPO_DIR}/django_debug.log"
+            "${CURRENT_STAGE}" >> "${APP_LOG_DIR}/django_debug.log"
         printf '%s\n' "${now_epoch}" > "${notice_file}"
         chmod 0600 "${notice_file}"
     fi
@@ -195,7 +196,7 @@ archive_active_application_logs() {
     snapshot_hour="$(date -u -d "@${LOG_ARCHIVE_NOW_EPOCH:-$(date -u +%s)}" '+%Y/%m/%d/%H')"
 
     for base_name in django_debug.log security.log; do
-        source_file="${REPO_DIR}/${base_name}"
+        source_file="${APP_LOG_DIR}/${base_name}"
         [[ -f "${source_file}" ]] || continue
         CURRENT_STAGE="${base_name}の時間スナップショット"
         archive_file="${TEMP_DIR}/${base_name}.gz"
@@ -229,7 +230,7 @@ archive_rotated_application_logs() {
             fi
         fi
     done < <(
-        find "${REPO_DIR}" -maxdepth 1 -type f \
+        find "${APP_LOG_DIR}" -maxdepth 1 -type f \
             \( -name 'django_debug.log.[0-9]*' -o -name 'security.log.[0-9]*' \) \
             -print0
     )

@@ -17,7 +17,8 @@
 | セキュリティレポート | 毎日6:00 JST | 過去24時間を集約し、対象がある場合だけ1通送信 | cronコンテナの`/etc/cron.d/recurring-payments` |
 | 運用ログ整理 | 毎週 | Docker整理・S3退避の実行ログを8世代圧縮保持 | `/etc/logrotate.d/carbohydratepro-maintenance` |
 
-本番でも`docker-compose-dev.yml`を使用する構成は意図されたものである。
+本番では、コードをイメージへ組み込み、書き込み可能なマウントを静的ファイル・媒体・ログへ限定した
+`docker-compose-production.yml`を使用する。
 
 ## 2026-08-23時点の本番確認結果
 
@@ -90,7 +91,7 @@ S3側には自動削除を設定していないため、S3上のログは手動�
 
 ## セキュリティレポート
 
-旧運用の1分ごとの`security.log`監視と5分ごとの`django_debug.log`監視は廃止した。
+旧運用の1分ごとの`logs/security.log`監視と5分ごとの`logs/django_debug.log`監視は廃止した。
 現在は毎日6:00 JSTに過去24時間を集約する。
 
 - 管理画面探索、CSRF拒否、ログイン失敗などはカテゴリ別件数だけを載せる。
@@ -108,7 +109,7 @@ S3側には自動削除を設定していないため、S3上のログは手動�
 df -h /
 sudo journalctl --disk-usage
 docker system df
-docker-compose -f docker-compose-dev.yml ps
+docker-compose -f docker-compose-production.yml ps
 sudo cat /etc/cron.d/carbohydratepro-docker-maintenance
 sudo cat /etc/cron.d/carbohydratepro-log-archive
 docker exec cron cat /etc/cron.d/recurring-payments

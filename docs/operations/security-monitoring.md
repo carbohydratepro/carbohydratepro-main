@@ -69,7 +69,7 @@ SSHのjournal cursorが失効した場合は失敗として通知する。保全
 ## 運用確認
 
 運用全体・S3退避は[本番運用・容量管理](production-maintenance.md)を参照。
-`security.log`（WARNING以上）と`django_debug.log`（INFO以上）は10MB×5世代でローテーションし、現在ログと世代ログを収集する。既存の毎時S3退避も維持する。
+`logs/security.log`（WARNING以上）と`logs/django_debug.log`（INFO以上）は10MB×5世代でローテーションし、現在ログと世代ログを収集する。既存の毎時S3退避も維持する。
 `check_debug_log`の旧5分メールは再登録しない。`SECURITY_REPORT_MAX_DETAILS`は互換用設定として残るが、この日次レポートでは使用しない。
 
 | 設定 | 既定値 | 用途 |
@@ -83,7 +83,7 @@ SSHのjournal cursorが失効した場合は失敗として通知する。保全
 SMTP認証情報は`secret.env`に置き、Git・ログ・文書へ転記しない。
 
 ```bash
-docker compose -f docker-compose-dev.yml ps cron
+docker compose -f docker-compose-production.yml ps cron
 docker exec cron cat /etc/cron.d/recurring-payments
 docker logs cron --tail 100
 systemctl list-timers carbohydratepro-security-monitor.timer

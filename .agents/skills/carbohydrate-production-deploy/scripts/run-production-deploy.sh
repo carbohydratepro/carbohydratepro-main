@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../.." && pwd)"
 REMOTE_HOST="${DEPLOY_HOST:-}"
 BRANCH="main"
 REMOTE_DIR="carbohydratepro"
-COMPOSE_FILE="docker-compose-dev.yml"
+COMPOSE_FILE="docker-compose-production.yml"
 
 usage() {
     cat <<'EOF'
@@ -76,7 +76,7 @@ echo " デプロイ対象"
 echo " ホスト: ${REMOTE_HOST}"
 echo " ブランチ: ${BRANCH}"
 echo " ローカルコミット: ${LOCAL_COMMIT}"
-echo " Compose: ${COMPOSE_FILE}（本番で意図的に使用）"
+echo " Compose: ${COMPOSE_FILE}"
 echo "============================================"
 
 read -r -p "本番デプロイを実行しますか？ (yes/NO): " confirm
@@ -95,15 +95,27 @@ git pull --ff-only origin "${BRANCH}"
 echo "本番コミット: $(git rev-parse HEAD)"
 
 # 作業中は利用者にメンテナンス画面を出す。失敗時は有効のまま残し、原因確認後に手動で解除する。
-bash scripts/maintenance-mode.sh on
+ACTIVE_COMPOSE_FILE="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project.config_files" }}' gunicorn 2>/dev/null || true)"
+if [[ "${ACTIVE_COMPOSE_FILE}" != *docker-compose-dev.yml* && "${ACTIVE_COMPOSE_FILE}" != *docker-compose-production.yml* ]]; then
+    ACTIVE_COMPOSE_FILE="${COMPOSE_FILE}"
+fi
+COMPOSE_FILE="${ACTIVE_COMPOSE_FILE}" bash scripts/maintenance-mode.sh on
 
 # 稼働・停止コンテナが参照するイメージとボリュームを保持しながら、
 # 7日より古い未使用イメージとBuildKitキャッシュだけを削除する。
 docker image prune -a -f --filter until=168h
 docker builder prune -a -f --filter until=168h
 docker-compose -f "${COMPOSE_FILE}" build
-mkdir -p static_root
-docker-compose -f "${COMPOSE_FILE}" down
+mkdir -p static_root media logs
+docker-compose -f "${ACTIVE_COMPOSE_FILE}" down
+for source in django_debug.log security.log django_debug.log.[0-9]* security.log.[0-9]*; do
+    if [[ -f "${source}" ]]; then
+        mv -- "${source}" logs/
+    fi
+done
+touch logs/django_debug.log logs/security.log
+docker-compose -f "${COMPOSE_FILE}" run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint sh gunicorn \
+    -c 'chown -R 1000:1000 /code/static_root /code/media /var/log/carbohydratepro'
 docker-compose -f "${COMPOSE_FILE}" up -d
 
 for attempt in $(seq 1 30); do

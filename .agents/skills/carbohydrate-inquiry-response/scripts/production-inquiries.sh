@@ -7,7 +7,7 @@ set -euo pipefail
 REMOTE_HOST="${INQUIRY_SSH_HOST:-${DEPLOY_HOST:-}}"
 SSH_CONFIG="${INQUIRY_SSH_CONFIG:-}"
 REMOTE_DIR="carbohydratepro"
-COMPOSE_FILE="docker-compose-dev.yml"
+COMPOSE_FILE="docker-compose-production.yml"
 
 usage() {
     cat <<'EOF'

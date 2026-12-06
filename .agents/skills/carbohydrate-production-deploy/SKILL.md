@@ -5,7 +5,7 @@ description: CarbohydrateProをAmazon Lightsail上の本番環境へSSH経由で
 
 # CarbohydratePro本番デプロイ
 
-本番環境はAmazon Lightsail上で完結し、意図的に `docker-compose-dev.yml` を使用する。
+本番環境はAmazon Lightsail上で完結し、`docker-compose-production.yml` を使用する。
 ファイル名を理由に別のComposeファイルへ置き換えない。
 
 ## 必須確認
@@ -52,7 +52,7 @@ bash .agents/skills/carbohydrate-production-deploy/scripts/run-production-deploy
 
 - リモートで `git fetch`、ブランチ切替、fast-forward pull
 - `scripts/maintenance-mode.sh on` でメンテナンスモードを有効化（検証後に `off` で解除し、`/login/` 200 を確認）
-- `docker-compose-dev.yml` によるイメージビルド
+- `docker-compose-production.yml` によるイメージビルド
 - コンテナ停止・起動とgunicorn準備確認
 - Django migrationとcollectstatic
 - ローカルと本番の `static/app/*.js` ハッシュ比較

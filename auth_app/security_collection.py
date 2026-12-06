@@ -38,7 +38,7 @@ def collect_events(now: datetime | None = None) -> None:
                     pending.clear()
 
             for filename, source in [('security.log', 'security'), ('django_debug.log', 'app')]:
-                for path in log_paths(Path(settings.BASE_DIR), filename):
+                for path in log_paths(Path(settings.APP_LOG_DIR), filename):
                     with path.open(encoding='utf-8', errors='replace') as log:
                         for line in log:
                             parsed = parse_application_line(line, source)

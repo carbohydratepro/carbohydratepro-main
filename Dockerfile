@@ -1,24 +1,17 @@
-# ベースとなるイメージを指定
 FROM python:3.12
 
-# 環境変数を設定 (Pythonが.pycファイルを生成しないように)
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-# 作業ディレクトリを設定
-RUN mkdir /code
 WORKDIR /code
 
-# 依存関係をインストール
 COPY requirements.txt /code/
 RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN rm -rf /root/.cache/pip/ \
+    && groupadd --gid 1000 app \
+    && useradd --uid 1000 --gid app --home-dir /home/app --create-home app
 
-# メモリを解放するためにキャッシュを削除
-RUN rm -rf /root/.cache/pip/
+COPY --chown=app:app . /code/
 
-# gunicorn環境セッティング
-RUN mkdir -p /var/run/gunicorn
-CMD ["gunicorn", "project.wsgi:application", "--bind=unix:/var/run/gunicorn/gunicorn.sock"]
-
-# プロジェクトのファイルをコンテナにコピー
-COPY . /code/
+USER app
+CMD ["gunicorn", "project.wsgi:application", "--bind=0.0.0.0:8000", "--access-logfile=-", "--error-logfile=-"]

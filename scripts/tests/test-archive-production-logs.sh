@@ -85,6 +85,7 @@ run_archive() {
     LOG_ARCHIVE_CONFIG_FILE="${case_dir}/config.env" \
     LOG_ARCHIVE_STATE_DIR="${case_dir}/state" \
     LOG_ARCHIVE_REPO_DIR="${case_dir}/repo" \
+    LOG_ARCHIVE_APP_LOG_DIR="${case_dir}/repo" \
     LOG_ARCHIVE_REQUIRE_ROOT=0 \
     LOG_ARCHIVE_NOW_EPOCH=1787443200 \
     AWS_BIN="${case_dir}/bin/aws" \

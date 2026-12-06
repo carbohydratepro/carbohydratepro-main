@@ -13,7 +13,7 @@ flock -n 9 || exit 0
 failure() {
     logger -p daemon.err -t carbohydratepro-certificate 'Origin certificate renewal/check failed'
     printf 'ERROR %s origin_certificate 0 0 HTTPS証明書の更新・検証に失敗しました。systemd journalを確認してください。\n' \
-        "$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S,%3N')" >> "$REPO/django_debug.log"
+        "$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M:%S,%3N')" >> "$REPO/logs/django_debug.log"
 }
 trap failure ERR
 args=(renew --non-interactive --cert-name lightsail.carbohydratepro.com)

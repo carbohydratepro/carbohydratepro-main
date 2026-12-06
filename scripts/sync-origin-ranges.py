@@ -112,7 +112,7 @@ if __name__ == '__main__':
     except Exception as error:
         # AWS例外の本文やコマンド引数は通常ログへ出さない。
         print(f'Origin range synchronization failed: {type(error).__name__}', flush=True)
-        log = Path('/home/ec2-user/carbohydratepro/django_debug.log')
+        log = Path('/home/ec2-user/carbohydratepro/logs/django_debug.log')
         if os.geteuid() == 0 and log.parent.is_dir():
             from datetime import datetime, timezone
             with log.open('a') as stream:

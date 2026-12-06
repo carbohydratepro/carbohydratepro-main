@@ -230,7 +230,7 @@ class SignupViewTest(TestCase):
         mock_send_email.assert_called_once()
 
     def test_signup_duplicate_username(self) -> None:
-        """ユーザー名重複時のテスト"""
+        """ユーザー名重複を応答から判別できないこと"""
         signup_data = {
             'username': self.existing_user.username,
             'email': 'other@example.com',
@@ -238,8 +238,11 @@ class SignupViewTest(TestCase):
             'password2': 'somepassword123',
         }
         response = self.client.post(reverse('signup'), signup_data)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'このユーザー名は使われています。')
+        self.assertRedirects(response, reverse('signup_done'))
+        self.assertEqual(
+            get_user_model().objects.filter(username=self.existing_user.username).count(),
+            1,
+        )
 
     def test_signup_duplicate_email(self) -> None:
         """メールアドレス重複を応答から判別できないこと"""
@@ -255,6 +258,20 @@ class SignupViewTest(TestCase):
             get_user_model().objects.filter(email__iexact=self.existing_user.email).count(),
             1,
         )
+
+    def test_signup_duplicate_identifiers_are_hidden_when_password_is_invalid(self) -> None:
+        for username, email, hidden_message in (
+            (self.existing_user.username, 'other@example.com', 'このユーザー名は使われています。'),
+            ('anotheruser', self.existing_user.email, 'このメールアドレスは使われています。'),
+        ):
+            response = self.client.post(reverse('signup'), {
+                'username': username,
+                'email': email,
+                'password1': 'password123',
+                'password2': 'differentpassword',
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, hidden_message)
 
     def test_signup_password_mismatch(self) -> None:
         """パスワード不一致時のテスト"""
@@ -369,10 +386,12 @@ class EmailVerificationViewTest(TestCase):
         """無効なトークンでの認証テスト"""
         import uuid
         invalid_token = uuid.uuid4()
-        response = self.client.get(
-            reverse('verify_email', kwargs={'token': invalid_token})
-        )
+        with self.assertLogs('auth_app.views', level='WARNING') as logs:
+            response = self.client.get(
+                reverse('verify_email', kwargs={'token': invalid_token})
+            )
         self.assertEqual(response.status_code, 302)
+        self.assertNotIn(str(invalid_token), '\n'.join(logs.output))
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_email_verified)
 
@@ -380,10 +399,12 @@ class EmailVerificationViewTest(TestCase):
         """期限切れトークンでの認証テスト"""
         self.token.expires_at = timezone.now() - timedelta(hours=1)
         self.token.save()
-        response = self.client.get(
-            reverse('verify_email', kwargs={'token': self.token.token})
-        )
+        with self.assertLogs('auth_app.views', level='WARNING') as logs:
+            response = self.client.get(
+                reverse('verify_email', kwargs={'token': self.token.token})
+            )
         self.assertEqual(response.status_code, 302)
+        self.assertNotIn(str(self.token.token), '\n'.join(logs.output))
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_email_verified)
 

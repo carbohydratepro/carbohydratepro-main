@@ -143,6 +143,7 @@ STATICFILES_DIRS = [
 ]
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+APP_LOG_DIR = Path(env('APP_LOG_DIR', default=str(BASE_DIR)))
 ACCOUNT_AVATAR_MAX_SIZE = 2 * 1024 * 1024
 STORAGES = {
     "default": {
@@ -199,7 +200,7 @@ LOGGING = {
             'level': 'INFO',
             'class': 'logging.handlers.RotatingFileHandler',
             'filters': ['planned_maintenance'],
-            'filename': 'django_debug.log',
+            'filename': APP_LOG_DIR / 'django_debug.log',
             'maxBytes': 10 * 1024 * 1024,  # 10MB
             'backupCount': 5,
             'formatter': 'verbose',
@@ -207,7 +208,7 @@ LOGGING = {
         'security_file': {
             'level': 'WARNING',
             'class': 'logging.handlers.RotatingFileHandler',
-            'filename': 'security.log',
+            'filename': APP_LOG_DIR / 'security.log',
             'maxBytes': 10 * 1024 * 1024,  # 10MB
             'backupCount': 5,
             'formatter': 'verbose',

@@ -137,6 +137,25 @@ class MaintenanceModeComposeTest(TestCase):
 
         from django.conf import settings
 
-        compose = (Path(settings.BASE_DIR) / "docker-compose-dev.yml").read_text(encoding="utf-8")
+        compose = (Path(settings.BASE_DIR) / "docker-compose-production.yml").read_text(encoding="utf-8")
         gunicorn_block = compose.split("\n  gunicorn:", 1)[1].split("\n  nginx:", 1)[0]
         self.assertIn("- MAINTENANCE_MODE=${MAINTENANCE_MODE:-False}", gunicorn_block)
+
+    def test_production_containers_do_not_mount_writable_source_code(self) -> None:
+        from pathlib import Path
+
+        from django.conf import settings
+
+        root = Path(settings.BASE_DIR)
+        compose = (root / "docker-compose-production.yml").read_text(encoding="utf-8")
+        gunicorn_block = compose.split("\n  gunicorn:", 1)[1].split("\n  nginx:", 1)[0]
+        cron_block = compose.split("\n  cron:", 1)[1].split("\nvolumes:", 1)[0]
+
+        self.assertNotIn("- .:/code", compose)
+        self.assertIn("read_only: true", gunicorn_block)
+        self.assertIn("read_only: true", cron_block)
+        self.assertIn("cap_drop:\n      - ALL", gunicorn_block)
+        self.assertIn("USER app", (root / "Dockerfile").read_text(encoding="utf-8"))
+        for line in (root / "crontab").read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith(("#", "PATH=")):
+                self.assertIn(" app ", line)

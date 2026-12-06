@@ -50,6 +50,12 @@ Full ScanやActive Scanは、原則としてローカルまたはステージン
 - Nginxの動的なメンテナンス判定を `if (-f ...)` で行う場合、判定するworkerがマーカーへ到達できる必要がある。秘密設定用0700ディレクトリ内には置かず、秘密を含まない専用ディレクトリを読取専用でマウントし、workerユーザーでのファイル存在確認と実HTTP 503まで検証する。
 - 本番へ先行適用したセキュリティ設定を後からGit管理へ統一するときは、単一ファイルのDocker bind mountがinodeを参照していることに注意する。stash等で稼働ファイルを退避・再作成する方法は避ける。反映対象コミットと既存差分の内容・実行権限が完全一致する場合に限り、ファイルとGit indexを保全し、一致したパスだけをstageして `git merge --ff-only <固定コミット>` する。対象外の差分がないこと、前後の内容・inode・コンテナID・秘密設定が不変であること、最終worktreeがcleanであることを検証する。不一致時はこの手順を使わない。
 
+## Lightsailホストを強化するときの判断
+
+- 1GBの本番ホストでは、メモリを圧迫する`clamd`等の常駐AVを既定で導入しない。RPM内容検証、重要パス・待受・SSH・アップロード領域を検査する既存ホスト監視を維持し、AV/EDRを追加するときは先にメモリ増強と負荷試験を行う。
+- SELinuxはPermissiveのまま直接Enforcingへ切り替えない。read-onlyコンテナ、外部証明書、ログbind mount、保守ジョブをステージングで通し、必要なラベルとポリシーを確定してから別のメンテナンスとして扱う。
+- SSH強化の正本は `/etc/ssh/sshd_config.d/00-carbohydratepro-security.conf`。Amazon Linuxの暗号ポリシーは対応済みの耐量子KEXを有効一覧から外すため、既存KEXを残してハイブリッドKEXを先頭追加する。OS更新後は`sshd -t`、別SSH接続の成功、実際に選択されたKEXを確認し、退避設定はroot専用の`/var/backups/carbohydratepro/ssh/`へ置く。
+
 ## DB認証情報の分離・変更
 
 - PostgreSQLの初期管理者（bootstrap role）はSUPERUSERを外せない。既存アプリがこれを使っている場合は、新しい通常権限のLOGINロールへアプリを移し、初期管理者のパスワードも変更して管理用途だけに残す。

@@ -113,9 +113,9 @@ for source in django_debug.log security.log django_debug.log.[0-9]* security.log
         mv -- "${source}" logs/
     fi
 done
-touch logs/django_debug.log logs/security.log
 docker-compose -f "${COMPOSE_FILE}" run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint sh gunicorn \
     -c 'chown -R 1000:1000 /code/static_root /code/media /var/log/carbohydratepro'
+touch logs/django_debug.log logs/security.log
 docker-compose -f "${COMPOSE_FILE}" up -d
 
 for attempt in $(seq 1 30); do

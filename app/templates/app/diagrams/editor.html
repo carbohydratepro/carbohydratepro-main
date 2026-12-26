@@ -1,0 +1,166 @@
+{% extends 'app/diagrams/base.html' %}
+{% load static l10n %}
+{% block mode %}ws-editor{% endblock %}
+{% block workspace %}
+  {% if diagram %}{{ diagram.document|json_script:"ws-document" }}{% endif %}
+  <div class="ws-head" data-revision="{{ diagram.revision|unlocalize|default:'0' }}" id="ws-head">
+    <a href="{% if is_demo %}{% url 'demo_home' %}{% else %}{% url 'workspace_list' %}{% endif %}" aria-label="一覧へ戻る"><i aria-hidden="true" class="fas fa-arrow-left"></i></a>
+    <input aria-label="図の名前" maxlength="100" id="ws-title" {% if is_demo %}readonly{% endif %}>
+    <small id="ws-status" role="status"></small>
+    <button data-do="undo" aria-label="元に戻す" title="元に戻す" class="ws-wide"><i aria-hidden="true" class="fas fa-undo"></i></button>
+    <button data-do="redo" aria-label="やり直す" title="やり直す" class="ws-wide"><i aria-hidden="true" class="fas fa-redo"></i></button>
+    <button data-do="save" class="ws-wide">保存</button>
+    <button data-do="export" class="ws-wide ws-primary">書き出し</button>
+    <button data-do="menu" aria-label="その他" title="その他"><i aria-hidden="true" class="fas fa-ellipsis-h"></i></button>
+  </div>
+  <div id="ws-warning" role="alert" hidden>
+    <span id="ws-reason"></span>
+    <button data-do="save">再試行</button><button data-do="backup">ファイルに退避</button>
+    <button data-do="fork">別の図として保存</button><button data-do="reload">最新版を開く</button>
+    <button data-do="continue">編集を続ける</button>
+  </div>
+  <div class="ws-body">
+    <div class="ws-tools" aria-label="ツール">
+      <button data-tool="select"><i aria-hidden="true" class="fas fa-mouse-pointer"></i>選択</button>
+      <button data-tool="pan"><i aria-hidden="true" class="fas fa-hand-paper"></i>移動</button>
+      <button data-do="add"><i aria-hidden="true" class="fas fa-plus"></i>追加</button>
+      <button data-tool="text" class="ws-wide"><i aria-hidden="true" class="fas fa-font"></i>文字</button>
+      <button data-tool="edge" class="ws-wide"><i aria-hidden="true" class="fas fa-project-diagram"></i>接続線</button>
+      <button data-tool="ink" class="ws-wide"><i aria-hidden="true" class="fas fa-pen"></i>ペン</button>
+      <button data-do="aws" class="ws-wide"><i aria-hidden="true" class="fas fa-cloud"></i>AWS</button>
+      <button data-do="undo" class="ws-small"><i aria-hidden="true" class="fas fa-undo"></i>元に戻す</button>
+      <button data-do="props" class="ws-small"><i aria-hidden="true" class="fas fa-sliders-h"></i><span id="ws-count">設定</span></button>
+    </div>
+    <div class="ws-stage" id="ws-stage">
+      <canvas id="ws-board" tabindex="0" aria-label="作図キャンバス"></canvas>
+      <div id="ws-hint" role="status"></div>
+      <div id="ws-pen-options" hidden>
+        <input id="ws-pen-color" type="color" value="#395880" aria-label="ペンの色">
+        <select id="ws-pen-width" aria-label="ペンの太さ">
+          <option value="1">細</option><option value="2" selected>標準</option>
+          <option value="4">太</option><option value="8">極太</option>
+        </select>
+      </div>
+      <div class="ws-view">
+        <button data-do="out" aria-label="縮小">−</button><small id="ws-zoom"></small>
+        <button data-do="in" aria-label="拡大">＋</button>
+        <button data-do="fit" aria-label="全体表示" title="全体表示"><i aria-hidden="true" class="fas fa-expand"></i></button>
+        <button data-do="grid">方眼</button>
+        <button data-do="snap" class="ws-wide">吸着</button>
+        <button data-do="focus" class="ws-wide" aria-label="集中表示" title="集中表示"><i aria-hidden="true" class="fas fa-columns"></i></button>
+      </div>
+    </div>
+    <div id="ws-side">
+      <aside id="ws-props">
+        <div class="ws-row"><h2 id="ws-selected">選択と操作</h2><button data-do="close" class="ws-small">閉じる</button></div>
+        <div class="ws-pair">
+          <button data-tool="range">範囲選択</button><button data-do="multi">追加選択</button>
+          <button data-do="all">全選択</button><button data-do="list">要素一覧</button>
+        </div>
+        <p id="ws-guide">「追加」から図形を選び、用紙をクリックして配置します。</p>
+        <div id="ws-actions" hidden>
+          <div class="ws-pair">
+            <button data-do="lock">ロック</button><button data-do="edit">文字を編集</button>
+          </div>
+          <fieldset id="ws-change">
+            <div class="ws-pair">
+              <button data-do="duplicate">複製</button><button data-do="delete">削除</button>
+              <button data-do="front">最前面</button><button data-do="back">最背面</button>
+              <button data-do="group">グループ化</button><button data-do="ungroup">解除</button>
+            </div>
+            <div id="ws-geometry" class="ws-pair">
+              <label>X<input data-prop="x" type="number" step="any" min="-100000" max="99999"></label>
+              <label>Y<input data-prop="y" type="number" step="any" min="-100000" max="99999"></label>
+              <label>幅<input data-prop="w" type="number" step="any" min="1" max="200000"></label>
+              <label>高さ<input data-prop="h" type="number" step="any" min="1" max="200000"></label>
+              <label>回転<input data-prop="angle" type="number" step="any" min="-360" max="360"></label>
+            </div>
+            <div id="ws-arrange">
+              <h3>配置</h3>
+              <div class="ws-pair">
+                <button data-do="left">左揃え</button><button data-do="right">右揃え</button>
+                <button data-do="top">上揃え</button><button data-do="bottom">下揃え</button>
+                <button data-do="middleX">中央・横</button><button data-do="middleY">中央・縦</button>
+                <button data-do="spaceX">横等間隔</button><button data-do="spaceY">縦等間隔</button>
+              </div>
+            </div>
+            <h3>スタイル</h3>
+            <div class="ws-pair">
+              <label>塗り<input data-prop="fill" type="color"></label>
+              <label>線色<input data-prop="stroke" type="color"></label>
+              <label>線幅<input data-prop="weight" type="number" min="1" max="16"></label>
+              <label>不透明度<input data-prop="alpha" min="0.05" max="1" step="0.05" type="number"></label>
+              <label><input data-prop="dashed" type="checkbox">破線</label><button data-do="clear">塗りなし</button>
+            </div>
+            <label id="ws-arrow">矢印<select data-prop="arrow"><option value="none">なし</option><option value="end">片矢印</option><option value="both">両矢印</option></select></label>
+            <label id="ws-route">接続<select data-prop="route"><option value="elbow">直角</option><option value="straight">直線</option></select></label>
+            <h3>文字</h3>
+            <div class="ws-pair">
+              <label>サイズ<input data-prop="font" type="number" min="8" max="96"></label>
+              <label>文字色<input data-prop="color" type="color"></label>
+              <label><input data-prop="bold" type="checkbox">太字</label>
+              <select data-prop="align" aria-label="文字揃え"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select>
+            </div>
+          </fieldset>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <dialog id="ws-sheet" aria-label="設定"></dialog>
+  <dialog id="ws-menu" aria-label="その他">
+    <h2>その他</h2>
+    <div class="ws-pair">
+      <button data-do="save">保存</button><button data-do="export">書き出し</button>
+      <button data-do="undo">元に戻す</button><button data-do="redo">やり直す</button>
+      <button data-do="grid">方眼</button><button data-do="snap">吸着</button>
+      <button data-do="multi">追加選択</button><button data-tool="range">範囲選択</button>
+      <button data-do="focus">集中表示</button><button data-do="list">要素一覧</button>
+      <button data-do="copy">コピー</button><button data-do="paste">貼り付け</button>
+      <button data-do="props">選択と操作</button><button data-do="close">閉じる</button>
+    </div>
+    <p>1図 1 MiB・1,000要素まで。図は個人用です。共有には書き出しを使います。</p>
+    {% if is_demo %}<button data-do="import">読み込み</button>{% else %}<a href="{% url 'workspace_list' %}">図の一覧へ</a>{% endif %}
+  </dialog>
+  <dialog id="ws-add" aria-label="追加">
+    <div class="ws-row"><h2>追加</h2><button data-do="close">閉じる</button></div>
+    <input type="search" id="ws-find" placeholder="図形やサービスを検索" aria-label="図形を検索">
+    <label><input type="checkbox" id="ws-at-center">画面の中央に追加</label>
+    <div id="ws-catalog"></div>
+  </dialog>
+  <dialog id="ws-list" aria-label="要素一覧">
+    <div class="ws-row"><h2>要素一覧</h2><button data-do="close">閉じる</button></div><div id="ws-items"></div>
+  </dialog>
+  <dialog id="ws-text" aria-label="文字を編集">
+    <h2>文字を編集</h2>
+    <textarea rows="6" id="ws-value" aria-label="文字" placeholder="文字を入力"></textarea>
+    <small>改行はEnter、確定はCtrl / ⌘ ＋ Enter</small>
+    <div id="ws-text-error" class="ws-error" role="alert"></div>
+    <div class="ws-row"><button data-do="close">キャンセル</button><button class="ws-primary" id="ws-accept">確定</button></div>
+  </dialog>
+  <dialog id="ws-leave" aria-label="未保存の変更">
+    <h2>未保存の変更があります</h2>
+    <div class="ws-row"><button data-do="close" autofocus>編集を続ける</button><button id="ws-discard">変更を破棄</button>
+      <button class="ws-primary" id="ws-save-go">保存して移動</button></div>
+  </dialog>
+  <dialog id="ws-output" aria-label="書き出し">
+    <div class="ws-row"><h2>書き出し</h2><button data-do="close">閉じる</button></div>
+    <label>形式<select id="ws-format"><option value="png">PNG 画像</option><option value="pdf">PDF（A4）</option><option value="json">Workspace JSON</option></select></label>
+    <div id="ws-image">
+      <label><input type="checkbox" id="ws-selection">選択範囲と内部接続のみ</label>
+      <div id="ws-png">
+        <label>倍率<select id="ws-scale"><option value="1">1倍</option><option value="2">2倍</option></select></label>
+        <label><input type="checkbox" id="ws-transparent">背景を透明にする</label>
+      </div>
+      <label id="ws-pdf"><input type="checkbox" id="ws-vertical">縦向き（既定は横向き）</label>
+      <label><input type="checkbox" id="ws-export-grid">方眼を含める</label>
+    </div>
+    <p id="ws-plain">図全体の文字も平文で含まれます。共有先を確認してください。</p>
+    <div class="ws-row"><span id="ws-estimate" role="status"></span><button id="ws-download" class="ws-primary">ダウンロード</button></div>
+  </dialog>
+{% endblock %}
+{% block modules %}
+  <script defer src="{% static 'app/diagrams/persistence.js' %}"></script>
+  <script defer src="{% static 'app/diagrams/editing.js' %}"></script>
+  <script defer src="{% static 'app/diagrams/board.js' %}"></script>
+  <script defer src="{% static 'app/diagrams/editor.js' %}"></script>
+{% endblock %}

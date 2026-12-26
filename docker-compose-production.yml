@@ -33,6 +33,7 @@ services:
     environment:
       - DJANGO_SETTINGS_MODULE=project.settings.production
       - MAINTENANCE_MODE=${MAINTENANCE_MODE:-False}
+      - WORKSPACE_IMPORT_ENABLED=${WORKSPACE_IMPORT_ENABLED:-False}
       - APP_LOG_DIR=/var/log/carbohydratepro
     depends_on:
       - db

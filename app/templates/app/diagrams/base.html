@@ -1,0 +1,25 @@
+{% extends 'app/base.html' %}
+{% load static l10n %}
+{% block title %}Workspace | Life management{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'app/diagrams/workspace.css' %}">{% endblock %}
+{% block content %}
+<section id="ws-root" class="ws {% block mode %}{% endblock %}" data-base="{% url 'workspace_list' %}"
+         {% if is_demo %}data-demo="yes"{% else %}data-owner="{{ user.pk|unlocalize }}"{% endif %}>
+  {% if not is_demo %}{% csrf_token %}{% endif %}
+  {% block workspace %}{% endblock %}
+  {% if not is_demo %}
+    <dialog id="ws-lock" aria-label="ログイン状態の確認">
+      <h2>ログイン状態を確認しています</h2>
+      <p>再開できない場合は、別のタブで同じアカウントにログインしてください。</p>
+      <div class="ws-row">
+        <a target="_blank" rel="noopener noreferrer" href="/login/">ログイン</a>
+        <button class="ws-primary" id="ws-resume">再確認</button>
+      </div>
+    </dialog>
+  {% endif %}
+</section>
+<script defer src="{% static 'app/diagrams/core.js' %}"></script>
+<script defer src="{% static 'app/diagrams/render.js' %}"></script>
+<script defer src="{% static 'app/diagrams/files.js' %}"></script>
+{% block modules %}{% endblock %}
+{% endblock %}

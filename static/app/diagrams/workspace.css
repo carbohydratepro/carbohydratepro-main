@@ -1,0 +1,485 @@
+.ws {
+    --accent: #305b9b;
+    --rule: #d6dfea;
+    color: #1e344c;
+    font-size: 14px;
+}
+.ws [hidden] {
+    display: none !important;
+}
+.ws button,
+.ws .ws-primary,
+.ws input:not([type='checkbox']),
+.ws select,
+.ws textarea {
+    font: inherit;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: inherit;
+    background: #fff;
+    min-width: 0;
+    min-height: 36px;
+}
+.ws button,
+.ws .ws-primary {
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+.ws button:hover:not(:disabled),
+.ws [aria-pressed='true'] {
+    color: #234d92;
+    background: #e7f0ff;
+    border-color: #bbd0f1;
+}
+.ws button:disabled {
+    opacity: 0.46;
+    cursor: default;
+}
+.ws .ws-primary,
+.ws .ws-primary:hover:not(:disabled) {
+    color: white;
+    background: var(--accent);
+    border-color: var(--accent);
+}
+.ws .ws-danger {
+    background: #ae293e;
+    color: white;
+}
+.ws :focus-visible:not(canvas) {
+    outline: 3px solid #86b8fc;
+    outline-offset: 1px;
+}
+.ws input[type='checkbox'] {
+    margin-right: 6px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+}
+.ws small {
+    color: #576c85;
+    font-size: 12px;
+}
+.ws h1,
+.ws h2,
+.ws h3 {
+    margin: 0;
+    color: #203550;
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-weight: 600;
+}
+.ws h1 {
+    font-size: 24px;
+    margin-right: auto;
+}
+.ws h2 {
+    font-size: 17px;
+}
+.ws h3 {
+    font-size: 14px;
+    margin: 16px 0 6px;
+}
+.ws p,
+.ws-error {
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+.ws-error {
+    color: #aa2838;
+}
+.ws-error:empty {
+    display: none;
+}
+.ws-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+}
+.ws-list {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 24px;
+}
+.ws-search {
+    margin: 24px 0 16px;
+}
+.ws-search input {
+    flex: 1;
+    max-width: 340px;
+}
+.ws-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 14px;
+}
+.ws-card,
+#ws-empty {
+    background: #fff;
+    border: 1px solid var(--rule);
+    padding: 18px;
+    border-radius: 10px;
+}
+.ws-card {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    flex-direction: column;
+}
+.ws-card i,
+#ws-empty i {
+    color: var(--accent);
+    font-size: 20px;
+}
+.ws-card a {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+    color: #203550;
+    font-weight: 600;
+}
+.ws-card .ws-row {
+    margin-top: auto;
+    padding-top: 8px;
+}
+.ws-card button {
+    font-size: 13px;
+}
+#ws-empty {
+    padding: 56px 14px;
+    text-align: center;
+    color: #546987;
+}
+#ws-empty i {
+    font-size: 32px;
+    margin-bottom: 18px;
+}
+.ws dialog {
+    width: min(94vw, 450px);
+    max-height: 88dvh;
+    overflow: auto;
+    border: 0;
+    border-radius: 14px;
+    color: inherit;
+    padding: 22px;
+    box-shadow: 0 22px 80px #192d4b38;
+}
+.ws dialog::backdrop {
+    background: #152c4961;
+}
+.ws dialog .ws-row:last-child {
+    margin-top: 14px;
+}
+.ws dialog :is(textarea, input:not([type='checkbox']), select),
+#ws-preview {
+    width: 100%;
+    margin: 6px 0;
+}
+.ws dialog label {
+    display: block;
+    margin: 12px 0;
+}
+.ws-locked .ws > :not(#ws-lock),
+.ws-locked .ws dialog:not(#ws-lock),
+.ws-locked .app-topbar {
+    visibility: hidden !important;
+}
+body:has(.ws-editor) {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: 0 !important;
+}
+body:has(.ws-editor) :is(.site-footer, .app-bottomnav, .app-sidebar) {
+    display: none !important;
+}
+body:has(.ws-editor) .app-topbar {
+    flex-shrink: 0;
+}
+body:has(.ws-editor) :is(.app-shell, .app-main) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+}
+.ws-editor {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    background: #fff;
+}
+.ws-head,
+.ws-view,
+.ws-tools {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.ws-head {
+    border-bottom: 1px solid var(--rule);
+    padding: 8px 14px;
+    background: #f7f9fc;
+}
+.ws-head a {
+    padding: 8px;
+    color: inherit;
+}
+.ws-head #ws-title {
+    flex: 1;
+    font-weight: 600;
+    border-color: transparent;
+    background: transparent;
+    text-overflow: ellipsis;
+}
+.ws-head #ws-title:hover,
+.ws-head #ws-title:focus {
+    background: white;
+    border-color: var(--rule);
+}
+#ws-status {
+    white-space: nowrap;
+    margin-right: 6px;
+}
+.ws-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+.ws-tools {
+    flex-direction: column;
+    padding: 10px 7px;
+    border-right: 1px solid var(--rule);
+    overflow: auto;
+    flex-shrink: 0;
+}
+.ws-tools button {
+    flex-direction: column;
+    min-width: 56px;
+    font-size: 12px;
+    min-height: 54px;
+    padding: 5px 3px;
+    border-color: transparent;
+}
+.ws-tools i {
+    font-size: 17px;
+}
+.ws-stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+#ws-board {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    outline: none;
+    user-select: none;
+}
+#ws-board:focus-visible {
+    box-shadow: inset 0 0 0 2px #94baf4;
+}
+.ws-view,
+#ws-hint {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 10px;
+    box-shadow: 0 3px 16px #233f6421;
+    border: 1px solid var(--rule);
+    background: #fff;
+}
+.ws-view {
+    bottom: 16px;
+    padding: 4px;
+    gap: 3px;
+}
+.ws-view button {
+    border-color: transparent;
+}
+.ws-view small {
+    min-width: 36px;
+    text-align: center;
+}
+#ws-hint {
+    top: 14px;
+    padding: 8px 12px;
+    font-size: 13px;
+    pointer-events: none;
+    width: max-content;
+    max-width: 92%;
+    text-align: center;
+}
+#ws-hint:empty {
+    display: none;
+}
+#ws-side {
+    width: 230px;
+    overflow-y: auto;
+    border-left: 1px solid var(--rule);
+}
+#ws-side #ws-props {
+    padding: 16px 12px;
+}
+#ws-props {
+    font-size: 13px;
+}
+#ws-props h2 {
+    font-size: 15px;
+}
+#ws-props p {
+    color: #576c85;
+    line-height: 1.7;
+}
+#ws-props label {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin: 0;
+    white-space: nowrap;
+}
+#ws-props :is(input:not([type='checkbox']), select) {
+    padding: 4px;
+    flex: 1;
+    width: 100%;
+    margin: 0;
+}
+#ws-props button {
+    padding: 5px 3px;
+}
+.ws-pair,
+.ws-library {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 10px 0;
+}
+.ws-library {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ws-library button {
+    flex-direction: column;
+    white-space: normal;
+    line-height: 1.3;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.ws-library canvas {
+    width: 62px;
+    height: 42px;
+}
+#ws-items button {
+    width: 100%;
+    justify-content: start;
+    margin-top: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#ws-warning {
+    background: #fff3cd;
+    padding: 6px;
+    max-height: 28vh;
+    overflow: auto;
+}
+#ws-warning button {
+    margin: 3px;
+}
+.ws .ws-small,
+.ws-focus #ws-side,
+body:has(.ws-focus) .app-topbar {
+    display: none;
+}
+@media (max-width: 850px) {
+    .ws-list {
+        padding: 14px 10px;
+    }
+    .ws-list h1 {
+        width: 100%;
+        font-size: 22px;
+    }
+    .ws .ws-wide,
+    #ws-side {
+        display: none;
+    }
+    .ws .ws-small {
+        display: inline-flex;
+    }
+    .ws-body {
+        flex-direction: column-reverse;
+    }
+    .ws-head {
+        padding: 5px;
+        gap: 3px;
+    }
+    .ws-head #ws-title {
+        font-size: 16px;
+        padding: 4px;
+    }
+    .ws-tools {
+        flex-direction: row;
+        padding: 4px 3px max(4px, env(safe-area-inset-bottom));
+        border-top: 1px solid var(--rule);
+        gap: 2px;
+        justify-content: space-around;
+    }
+    .ws-tools button {
+        min-width: 0;
+        flex: 1;
+        padding: 4px 1px;
+        font-size: 11px;
+    }
+    .ws-view {
+        bottom: 8px;
+    }
+    .ws button {
+        min-height: 40px;
+    }
+    .ws dialog {
+        padding: 16px;
+        max-height: 84dvh;
+    }
+    .ws dialog:not(#ws-lock) {
+        margin: auto auto 0;
+        width: 100%;
+        max-width: 540px;
+        border-radius: 14px 14px 0 0;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+    .ws textarea,
+    .ws input:not([type='checkbox']) {
+        font-size: 16px;
+    }
+    #ws-props {
+        font-size: 14px;
+    }
+}
+#ws-pen-options {
+    position: absolute;
+    left: 12px;
+    top: 62px;
+    display: flex;
+    gap: 6px;
+}
+#ws-pen-color {
+    padding: 3px;
+    width: 42px;
+}
+#ws-pen-options:has(:focus) {
+    z-index: 1;
+}
+.ws-locked .ws dialog:not(#ws-lock)::backdrop {
+    background: none;
+}

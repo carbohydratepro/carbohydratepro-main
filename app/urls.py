@@ -1,10 +1,11 @@
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import RedirectView
 from . import views
 from .memo import directory_views as memo_directory_views
 
 
 urlpatterns = [
+    path('workspace/', include('app.diagrams.urls')),
     path('', RedirectView.as_view(url='home/', permanent=False), name='app_root'),
     # ホーム（統合ダッシュボード）
     path('home/', views.dashboard, name='dashboard'),

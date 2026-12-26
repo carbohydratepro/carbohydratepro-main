@@ -57,6 +57,7 @@
     <script src="{% static 'app/toast.js' %}"></script>
     <script src="{% static 'app/bulk_delete.js' %}" defer></script>
     <script src="{% static 'app/app.js' %}"></script>
+    {% if user.is_authenticated and not is_demo %}<script defer src="{% static 'app/diagrams/session.js' %}"></script>{% endif %}
     <script src="{% static 'app/demo-guard.js' %}"></script>
     <script src="{% static 'app/skeleton.js' %}" defer></script>
 

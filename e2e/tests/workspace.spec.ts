@@ -1,0 +1,235 @@
+import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../fixtures/base";
+import { getCredentialsOrSkip, login, logout } from "../fixtures/auth";
+import { uniqueName } from "../fixtures/http";
+
+const base = "/carbohydratepro/workspace/";
+const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
+const canvas = (p: Page) => p.getByLabel("作図キャンバス");
+async function start(p: Page, name: string) {
+  await login(p, getCredentialsOrSkip());
+  await p.goto(base + "new/");
+  await p.getByLabel("図の名前").fill(name);
+  await p.getByLabel("図の名前").press("Enter");
+}
+async function saved(p: Page) {
+  await expect(p.getByText("保存済み", { exact: true })).toBeVisible();
+}
+async function remove(p: Page, name: string) {
+  await p.goto(base);
+  const cards = p.getByRole("article").filter({ hasText: name });
+  while (await cards.count()) {
+    const count = await cards.count();
+    await cards.first().getByRole("button", { name: "削除" }).click();
+    await p.getByRole("dialog").getByRole("button", { name: "削除" }).click();
+    await expect(cards).toHaveCount(count - 1);
+  }
+}
+async function download(p: Page, format: string, selection = false) {
+  await button(p, "書き出し").click();
+  await p.getByLabel("形式").selectOption(format);
+  if (selection) await p.getByLabel("選択範囲と内部接続のみ").check();
+  const event = p.waitForEvent("download");
+  await button(p, "ダウンロード").click();
+  const file = await event;
+  return readFile(await file.path());
+}
+async function drag(p: Page, x: number, y: number, dx: number, dy: number) {
+  const b = (await canvas(p).boundingBox())!;
+  await p.mouse.move(b.x + x, b.y + y);
+  await p.mouse.down();
+  await p.mouse.move(b.x + x + dx, b.y + y + dy, { steps: 8 });
+  await p.mouse.up();
+}
+
+test("E2E-WS-001 図形・AWS記号・接続線をまとめて編集し共有ファイルを往復できる", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-ws");
+  await start(page, name);
+  await button(page, "追加").click();
+  await button(page, "四角").click();
+  await canvas(page).click({ position: { x: 200, y: 220 } });
+  await button(page, "文字を編集").click();
+  const text = page.getByRole("textbox", { name: "文字", exact: true });
+  await text.fill("顧客\nデータ");
+  await text.press("Control+Enter");
+  await button(page, "AWS").click();
+  await button(page, "EC2").click();
+  await canvas(page).click({ position: { x: 520, y: 220 } });
+  await button(page, "接続線").click();
+  for (const x of [200, 520]) await canvas(page).click({ position: { x, y: 220 } });
+  await drag(page, 80, 110, 550, 230);
+  await expect(page.getByRole("heading", { name: "3件を選択" })).toBeVisible();
+  await button(page, "上揃え").click();
+  await button(page, "グループ化").click();
+  await button(page, "複製").click();
+  await button(page, "削除").click();
+  await button(page, "元に戻す").click();
+  await button(page, "方眼").click();
+  await saved(page);
+  const original = page.url();
+  await page.reload();
+  await expect(button(page, "方眼")).toHaveAttribute("aria-pressed", "false");
+  await expect(button(page, "吸着")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "全選択").click();
+  const png = await download(page, "png", true);
+  expect(png.toString("ascii", 1, 4)).toBe("PNG");
+  const pdf = await download(page, "pdf");
+  expect(pdf.toString("ascii", 0, 5)).toBe("%PDF-");
+  const file = await download(page, "json");
+  const doc = JSON.parse(file.toString());
+  expect(Object.keys(doc).sort()).toEqual(["format", "grid", "items", "snap", "title", "version"]);
+  expect(doc.items).toHaveLength(6);
+  expect(doc.items[0].text).toBe("顧客\nデータ");
+  expect(doc.items[1].icon).toBe("ec2");
+  expect(doc.items[5].start).toBe(doc.items[3].id);
+  expect(doc.items[5].end).toBe(doc.items[4].id);
+  await page.goto(base);
+  if (await button(page, "読み込み").isVisible()) {
+    const chooser = page.waitForEvent("filechooser");
+    await button(page, "読み込み").click();
+    await (await chooser).setFiles({ name: "example.workspace.json", mimeType: "application/json", buffer: file });
+    await button(page, "新しい図として読み込む").click();
+    await saved(page);
+    expect(page.url()).not.toBe(original);
+    expect(JSON.parse((await download(page, "json")).toString())).toEqual(doc);
+  }
+  await remove(page, name);
+});
+
+test("E2E-WS-002 ペンを取り消してやり直し、競合を別の図に保存する", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-ws");
+  await start(page, name);
+  await saved(page);
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await button(page, "ペン").click();
+  await drag(page, 150, 200, 120, 50);
+  await button(page, "元に戻す").click();
+  await expect(button(page, "やり直す")).toBeEnabled();
+  await button(page, "やり直す").click();
+  await saved(page);
+  await button(second, "方眼").click();
+  await expect(second.getByText("競合", { exact: true })).toBeVisible();
+  await button(second, "別の図として保存").click();
+  await saved(second);
+  expect(second.url()).not.toBe(page.url());
+  await second.close();
+  const doc = JSON.parse((await download(page, "json")).toString());
+  expect(doc.items[0].kind).toBe("ink");
+  await remove(page, name);
+});
+
+test.describe("タッチ", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 660 } });
+  test("E2E-WS-003 狭い画面で図形を置き一括操作・保存・書き出しができる", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#workspace
+    const name = uniqueName("e2e-ws");
+    await start(page, name);
+    for (const width of [320, 390, 768, 1280, 320]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(canvas(page)).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await button(page, "追加").tap();
+    await button(page, "楕円").tap();
+    await canvas(page).tap({ position: { x: 150, y: 200 } });
+    await button(page, "1件").tap();
+    await button(page, "複製").tap();
+    await button(page, "全選択").tap();
+    await expect(page.getByRole("heading", { name: "2件を選択" })).toBeVisible();
+    await button(page, "閉じる").tap();
+    await saved(page);
+    await button(page, "その他").tap();
+    expect(JSON.parse((await download(page, "json")).toString()).items).toHaveLength(2);
+    await remove(page, name);
+  });
+});
+
+test("E2E-WS-004 デモの閲覧と編集案内では個人用APIに通信しない", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const protectedRequests: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes(base)) protectedRequests.push(r.url());
+  });
+  await page.goto("/demo/workspace/");
+  await button(page, "拡大").click();
+  await button(page, "方眼").click();
+  await button(page, "追加").click();
+  await expect(page.getByRole("heading", { name: /この操作にはログイン/ })).toBeVisible();
+  expect(protectedRequests).toEqual([]);
+});
+
+test("E2E-WS-005 送信中の変更を順次保存し、通信失敗時に退避・再試行できる", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-ws");
+  await start(page, name);
+  await saved(page);
+  const state: boolean[][] = [];
+  let resume!: () => void;
+  const pause = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/workspace/*/save/", async (route) => {
+    const doc = route.request().postDataJSON();
+    state.push([doc.grid, doc.snap]);
+    if (state.length === 1) await pause;
+    if (state.length === 3) await route.fulfill({ status: 200, contentType: "text/html", body: "offline" });
+    else await route.continue();
+  });
+  await button(page, "方眼").click();
+  await button(page, "保存").click();
+  await expect.poll(() => state.length).toBe(1);
+  await button(page, "吸着").click();
+  await expect(page.getByText("保存中…", { exact: true })).toBeVisible();
+  resume();
+  await saved(page);
+  expect(state).toEqual([
+    [false, true],
+    [false, false],
+  ]);
+  await button(page, "方眼").click();
+  await button(page, "保存").click();
+  await expect(page.getByText("保存失敗", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "一覧へ戻る" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "編集を続ける" }).click();
+  const event = page.waitForEvent("download");
+  await button(page, "ファイルに退避").click();
+  expect((await event).suggestedFilename()).toContain(".workspace.json");
+  await button(page, "再試行").click();
+  await saved(page);
+  await page.reload();
+  await expect(button(page, "方眼")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "吸着")).toHaveAttribute("aria-pressed", "false");
+  await remove(page, name);
+});
+
+test("E2E-WS-006 一覧で複製と名前変更、再ログイン、複数タブでのログアウト", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-ws");
+  await start(page, name);
+  await saved(page);
+  const old = page.url();
+  await page.goto(base);
+  const card = page.getByRole("article").filter({ hasText: name });
+  await card.getByRole("button", { name: "名前変更" }).click();
+  await page.getByLabel("図の名前", { exact: true }).fill(name + "-改");
+  await button(page, "変更").click();
+  await expect(card.getByRole("link")).toHaveText(name + "-改");
+  await card.getByRole("button", { name: "複製" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "複製" }).click();
+  await saved(page);
+  expect(page.url()).not.toBe(old);
+  const editor = await context.newPage();
+  await editor.goto(old);
+  await logout(page);
+  await expect(editor).toHaveURL(/\/login\//);
+  await editor.close();
+  await login(page, getCredentialsOrSkip());
+  await page.goto(base);
+  await page.getByLabel("図を検索").fill(name);
+  await expect(card).toHaveCount(2);
+  await remove(page, name);
+});

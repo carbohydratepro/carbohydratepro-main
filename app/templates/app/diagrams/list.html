@@ -1,0 +1,51 @@
+{% extends 'app/diagrams/base.html' %}
+{% load static l10n %}
+{% block mode %}ws-list{% endblock %}
+{% block workspace %}
+  <div class="ws-row">
+    <h1>Workspace</h1>
+    {% if import_enabled %}
+      <button id="ws-import">読み込み</button>
+      <input id="ws-file" type="file" accept=".json" hidden>
+    {% endif %}
+    <a class="ws-primary" href="{% url 'workspace_new' %}">＋ 新規作成</a>
+  </div>
+  <div class="ws-row ws-search">
+    <input type="search" id="ws-search" aria-label="図を検索" placeholder="図の名前で検索">
+    <small>更新順　{{ diagrams|length }} / 100件</small>
+  </div>
+  {% if not import_enabled %}<small>現在、専用ファイルからの読み込みは停止中です。</small>{% endif %}
+  <div class="ws-error" id="ws-list-error" role="alert"></div>
+  <div class="ws-cards">
+    {% for diagram in diagrams %}
+      <article class="ws-card" data-revision="{{ diagram.revision|unlocalize }}">
+        <i class="fas fa-project-diagram" aria-hidden="true"></i>
+        <a href="{% url 'workspace_edit' diagram.public_id %}">{{ diagram.title }}</a>
+        <small>{{ diagram.updated_at|date:"Y/m/d H:i" }} 更新</small>
+        <div class="ws-row">
+          <button data-op="rename">名前変更</button>
+          <button data-op="duplicate">複製</button>
+          <button data-op="delete">削除</button>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+  <div id="ws-empty" {% if diagrams %}hidden{% endif %}>
+    {% if diagrams %}該当する図はありません。{% else %}
+      <i class="fas fa-project-diagram" aria-hidden="true"></i>
+      <h2>最初の図を作りましょう</h2>
+      <p>図形や文字を置き、線でつないで構成図やフローを作成できます。</p>
+      <a class="ws-primary" href="{% url 'workspace_new' %}">白紙から始める</a>
+    {% endif %}
+  </div>
+  <dialog id="ws-confirm" aria-labelledby="ws-action">
+    <form>
+      <h2 id="ws-action"></h2><p id="ws-info"></p>
+      <input id="ws-name" required maxlength="100" aria-label="図の名前">
+      <canvas width="720" height="400" id="ws-preview"></canvas>
+      <div class="ws-error" id="ws-confirm-error" role="alert"></div>
+      <div class="ws-row"><button type="button" id="ws-cancel">キャンセル</button><button class="ws-primary" id="ws-apply"></button></div>
+    </form>
+  </dialog>
+{% endblock %}
+{% block modules %}<script defer src="{% static 'app/diagrams/list.js' %}"></script>{% endblock %}

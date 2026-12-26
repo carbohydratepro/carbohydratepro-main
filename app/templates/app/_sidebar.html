@@ -9,6 +9,7 @@
       <a class="side-link {% if url_name == 'demo_board' %}active{% endif %}" href="{% url 'demo_board' %}">一時タスク</a>
       <a class="side-link {% if url_name == 'demo_habits' %}active{% endif %}" href="{% url 'demo_habits' %}">習慣</a>
       <a class="side-link {% if url_name == 'demo_memos' %}active{% endif %}" href="{% url 'demo_memos' %}">メモ</a>
+      <a class="side-link {% if url_name == 'demo_workspace' %}active{% endif %}" href="{% url 'demo_workspace' %}">Workspace</a>
       <a class="side-link {% if url_name == 'demo_shopping' %}active{% endif %}" href="{% url 'demo_shopping' %}">買いものリスト</a>
       <a class="side-link {% if url_name == 'demo_cooking' %}active{% endif %}" href="{% url 'demo_cooking' %}">料理記録</a>
     {% else %}
@@ -18,6 +19,7 @@
       <a class="side-link {% if url_name == 'temp_task_board' %}active{% endif %}" href="{% url 'temp_task_board' %}">一時タスク</a>
       <a class="side-link {% if url_name == 'habit_dashboard' %}active{% endif %}" href="{% url 'habit_dashboard' %}">習慣</a>
       <a class="side-link {% if url_name|slice:':5' == 'memo_' %}active{% endif %}" href="{% url 'memo_list' %}">メモ</a>
+      <a class="side-link {% if url_name|slice:':10' == 'workspace_' %}active{% endif %}" href="{% url 'workspace_list' %}">Workspace</a>
       <a class="side-link {% if url_name == 'shopping_list' %}active{% endif %}" href="{% url 'shopping_list' %}">買いものリスト</a>
       <a class="side-link {% if url_name|slice:':8' == 'cooking_' %}active{% endif %}" href="{% url 'cooking_list' %}">料理記録</a>
       <div class="side-divider"></div>

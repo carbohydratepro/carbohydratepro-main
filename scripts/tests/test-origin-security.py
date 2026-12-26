@@ -80,6 +80,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+    def do_POST(self):
+        self.rfile.read(int(self.headers['Content-Length']))
+        self.do_GET()
     def log_message(self,*args): pass
 server=http.server.ThreadingHTTPServer(('0.0.0.0',8000),Handler)
 server.serve_forever()
@@ -88,8 +91,8 @@ server.serve_forever()
 import json, os, ssl, urllib.error, urllib.request
 context=ssl.create_default_context(cafile='/test/certificates/live/lightsail.carbohydratepro.com/fullchain.pem')
 token=open('/test/security/origin-token').read().strip()
-def request(headers, path='/'):
-    req=urllib.request.Request('https://carbohydratepro.com'+path,headers=headers)
+def request(headers, path='/', data=None):
+    req=urllib.request.Request('https://carbohydratepro.com'+path,headers=headers,data=data)
     try:
         with urllib.request.urlopen(req,context=context,timeout=5) as r:
             return r.status,dict(r.headers),r.read()
@@ -108,6 +111,15 @@ if os.environ['TRUSTED']=='1':
     assert forwarded['x-real-ip']=='203.0.113.9'
     assert forwarded['x-forwarded-proto']=='https','Spoofed protocol forwarded'
     assert 'x-carbohydratepro-origin' not in forwarded,'Secret leaked to application'
+    workspace='/carbohydratepro/workspace/import/'
+    identity={**good,'X-Workspace-User':'1001','If-Match':'"5"'}
+    status,headers,body=request(identity,workspace,b'{}'.ljust(1024*1024))
+    assert status==200,'Workspace limit should include exactly 1 MiB'
+    ws_headers={k.lower():v for k,v in json.loads(body).items()}
+    assert ws_headers['x-workspace-user']=='1001' and ws_headers['if-match']=='"5"'
+    assert ws_headers['x-forwarded-proto']=='https' and 'x-carbohydratepro-origin' not in ws_headers
+    assert request(good,workspace,b'{}'.ljust(1024*1024+1))[0]==413,'Workspace size limit missing'
+    print('PASS: Workspace limit and forwarding headers')
     status,headers,body=request(good,'/static/app.012345abcdef.css')
     assert status==200 and 'immutable' in headers['Cache-Control']
     for path in [

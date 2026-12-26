@@ -2,6 +2,8 @@
 
 ## 現在の作業
 
+2026-12-27、メモのフォルダー機能を含むmain（16696c9）から feature/workspace を作成。個人用作図画面と専用ファイル共有を実装。仕様・読み込み停止方法は docs/workspace-spec.md に記載。図はCanvasで描き、AWSは12サービスを自作の汎用記号とサービス名で示す。図の保存と復元には app.0039_workspace_diagrams、読み込みの公開には WORKSPACE_IMPORT_ENABLED=True が必要。
+
 2026-12-27、feature/memo-folders でメモの完了通知の重複と320px幅での「選択」の折り返しを修正。隔離したローカル環境で確認済み。未コミット、本番未反映。
 
 2026-12-27、最新main（7b3d56b）からメモの階層管理を feature/memo-folders 専用の作業ツリーに分離。隔離DBとChromiumで検証済み。変更はこの作業ツリーに未コミットで保持し、本番には反映していない。

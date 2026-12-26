@@ -4,6 +4,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 
 from .expenses.models import PaymentMethod, Category, Transaction
 from .memo.models import Memo
+from .diagrams.models import Diagram, DiagramImportWindow  # noqa: F401
 from .shopping.models import ShoppingItem
 from .task.models import TaskLabel, Task
 from .habit.models import Habit, HabitRecord

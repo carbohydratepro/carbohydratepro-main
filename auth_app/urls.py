@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views, demo_views
+from app.diagrams.views import demo as demo_workspace
 
 urlpatterns = [
     path('', views.Login.as_view(), name='login'),
@@ -19,6 +20,7 @@ urlpatterns = [
     path('demo/budget/', demo_views.demo_budget, name='demo_budget'),
     path('demo/tasks/', demo_views.demo_tasks, name='demo_tasks'),
     path('demo/habits/', demo_views.demo_habits, name='demo_habits'),
+    path('demo/workspace/', demo_workspace, name='demo_workspace'),
     path('demo/memos/', demo_views.demo_memos, name='demo_memos'),
     path('demo/shopping/', demo_views.demo_shopping, name='demo_shopping'),
     path('demo/cooking/', demo_views.demo_cooking, name='demo_cooking'),

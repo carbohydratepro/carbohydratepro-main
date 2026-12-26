@@ -15,6 +15,9 @@ from .expenses.models import RecurringPayment, Transaction
 from .habit.models import Habit, HabitRecord
 from .memo.models import Memo, MemoFolder
 from .models import DeletedItem
+from .diagrams.models import Diagram
+from .diagrams.services import ensure_capacity, lock_owner
+from .diagrams.validation import Invalid, validate
 from .shopping.models import ShoppingItem
 from .task.models import Task, TempTaskItem, TempTaskSet
 
@@ -64,6 +67,7 @@ DELETION_SPECS = (
     DeletionSpec("task", "予定", Task, _title_name),
     DeletionSpec("temp_task", "一時タスク", TempTaskItem, _title_name),
     DeletionSpec("temp_task_set", "一時タスクセット", TempTaskSet, _set_name),
+    DeletionSpec("diagram", "Workspace", Diagram, _title_name),
     DeletionSpec("memo", "メモ", Memo, _title_name),
     DeletionSpec("memo_folder", "メモフォルダー", MemoFolder, _set_name),
     DeletionSpec("shopping_item", "買いもの", ShoppingItem, _title_name),
@@ -309,8 +313,22 @@ def restore_deleted_item(deleted_item: DeletedItem, user: AbstractBaseUser) -> m
         raise RestoreError("復元データの形式が不正です。")
 
     with transaction.atomic():
-        locked_item = DeletedItem.objects.select_for_update().get(pk=deleted_item.pk, user=user)
+        if spec.model is Diagram:
+            lock_owner(user)
+        locked_item = DeletedItem.objects.select_for_update().filter(pk=deleted_item.pk, user=user).first()
+        if locked_item is None:
+            raise RestoreError("すでに復元されたか、履歴がありません。")
         overrides = {}
+        if spec.model is Diagram:
+            try:
+                fields = locked_item.payload["object"]["fields"]
+                ensure_capacity(user)
+                validate(fields["document"])
+                if fields["title"] != fields["document"]["title"]:
+                    raise RestoreError("図の名前が一致しません。")
+                overrides["revision"] = int(fields["revision"]) + 1
+            except (Invalid, KeyError, TypeError, ValueError) as exc:
+                raise RestoreError("図の形式または保存可能件数を確認してください。") from exc
         # 親だけを後から削除した場合も、本文を失わずルートへ復元できるようにする。
         relation_key = 'folder_id' if spec.model == Memo else 'parent_id' if spec.model == MemoFolder else None
         if relation_key:

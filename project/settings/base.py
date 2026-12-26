@@ -17,6 +17,7 @@ env = environ.Env()
 env.read_env(os.path.join(BASE_DIR, 'secret.env'))
 
 SECRET_KEY = env('SECRET_KEY')
+WORKSPACE_IMPORT_ENABLED = env.bool('WORKSPACE_IMPORT_ENABLED', default=False)
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
 # Application definition

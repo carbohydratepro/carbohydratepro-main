@@ -105,3 +105,39 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   await expect(page.getByText("メモを削除しました。ごみ箱から元に戻せます。", { exact: true })).toBeVisible();
   await expect(page.locator("#messageDialog")).toHaveCount(0);
 });
+
+test("E2E-MEMO-UI-003 圏外でも編集中の本文を保持し、復帰後に一度だけ送る", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-memo-ui-003
+  await login(page, getCredentialsOrSkip());
+  await page.goto("/carbohydratepro/memos/");
+  const title = uniqueName("offline-memo");
+  const text = "日本語の下書き".repeat(300);
+  await page.getByRole("button", { name: /新規メモ/ }).click();
+  const modal = page.locator("#createMemoModal");
+  const submit = modal.getByRole("button", { name: "登録", exact: true });
+  const content = modal.getByLabel("詳細", { exact: true });
+  await modal.getByLabel("タイトル", { exact: true }).fill(title);
+  await modal.getByLabel("種別", { exact: true }).selectOption({ label: "メモ" });
+  const sizes: number[] = [];
+  page.on("request", r => {
+    if (r.method() === "POST" && r.url().endsWith("/memos/create/")) sizes.push(r.postDataBuffer()!.length);
+  });
+  await context.setOffline(true);
+  try {
+    await expect(modal.getByRole("status")).toContainText("オフライン");
+    await content.fill(text);
+    await submit.click();
+    await expect(content).toHaveValue(text);
+    expect(sizes).toHaveLength(0);
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(modal.getByRole("status")).toBeHidden();
+  await submit.click();
+  const entry = page.getByRole("link", { name: title });
+  await expect(entry).toBeVisible();
+  expect(sizes).toHaveLength(1);
+  expect(sizes[0]).toBeLessThan(Buffer.byteLength(text) + 2000);
+  await entry.click();
+  await expect(page.getByRole("article", { name: "メモ本文" })).toContainText(text);
+});

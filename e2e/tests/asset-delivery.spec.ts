@@ -42,3 +42,31 @@ test("E2E-UI-011 オフライン案内だけを保持し古いアプリキャッ
     await context.setOffline(false);
   }
 });
+
+test("E2E-PERF-001 スマホの初回ホームは外部ライブラリ不要で200KB以内", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-perf-001
+  await page.setViewportSize({ width: 390, height: 844 });
+  const failures: string[] = [];
+  page.on("response", response => {
+    if (response.status() >= 400) failures.push(new URL(response.url()).pathname);
+  });
+  await page.goto("/demo/home/");
+  const result = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const resources = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+    return {
+      bytes: resources.reduce((n, r) => n + r.transferSize, nav.transferSize),
+      thirdParty: resources.filter(r => new URL(r.name).origin !== location.origin).map(r => r.name),
+      logo: document.querySelector<HTMLImageElement>(".topbar-brand img")!.naturalWidth,
+      font: document.fonts.check("900 16px AppIcons"),
+    };
+  });
+  expect(failures).toEqual([]);
+  expect(result.thirdParty).toEqual([]);
+  expect(result.logo).toBe(80);
+  expect(result.font).toBeTruthy();
+  expect(result.bytes).toBeGreaterThan(0);
+  expect(result.bytes).toBeLessThan(200000);
+  await expect(page.locator('script[src*="bulk_delete"]')).toHaveCount(0);
+});

@@ -186,7 +186,7 @@ var Workspace;
             window.addEventListener('pagehide', () => channel.close());
         }
         async function verify() {
-            if (checking || (document.hidden && !changed))
+            if (checking || !navigator.onLine || (document.hidden && !changed))
                 return;
             checking = true;
             const recheck = changed;
@@ -198,8 +198,9 @@ var Workspace;
                     locked = false;
                     Workspace.dialog('lock').close();
                     document.body.classList.remove('ws-locked');
-                    document.dispatchEvent(new Event('ws-resume'));
                 }
+                if (!locked && !changed && !document.hidden)
+                    document.dispatchEvent(new Event('ws-verified'));
             }
             catch (e) {
                 if (e instanceof Failure && (e.status === 403 || (recheck && e.status === 401))) {
@@ -223,6 +224,7 @@ var Workspace;
         });
         document.addEventListener('visibilitychange', () => (document.hidden ? lock() : void verify()));
         window.addEventListener('focus', () => void verify());
+        window.addEventListener('online', () => void verify());
         window.setInterval(verify, 30000);
     }
 })(Workspace || (Workspace = {}));

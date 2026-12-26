@@ -1,8 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.vary import vary_on_headers
 
 from .forms import MemoForm, MemoTypeForm
 from .models import Memo, MemoType, MemoFolder
@@ -11,8 +14,12 @@ from . import selectors, services
 
 
 @login_required
+@never_cache
+@vary_on_headers('X-Requested-With')
 def memo_list(request: HttpRequest) -> HttpResponse:
     """メモ一覧表示（ページネーション付き）"""
+    fragment = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    template = 'app/memo/_list.html' if fragment else 'app/memo/list.html'
     services.ensure_default_memo_types()
     memo_type_filter = request.GET.get('memo_type', '')
     search_query = request.GET.get('search', '')
@@ -33,7 +40,7 @@ def memo_list(request: HttpRequest) -> HttpResponse:
     paginator = Paginator(memos, per_page)
     page_obj = paginator.get_page(request.GET.get('page'))
 
-    return render(request, 'app/memo/list.html', {
+    return render(request, template, {
         'page_obj': page_obj,
         'memo_type_filter': memo_type_filter,
         'search_query': search_query,
@@ -71,9 +78,16 @@ def create_memo(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@transaction.atomic
 def edit_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
     """メモ編集"""
-    memo = get_object_or_404(Memo, id=memo_id, user=request.user)
+    records = Memo.objects.select_for_update() if request.method == 'POST' else Memo.objects.all()
+    memo = get_object_or_404(records, id=memo_id, user=request.user)
+    version = request.POST.get('memo_version')
+    if version is not None and version != memo.updated_date.isoformat():
+        return JsonResponse({'success': False, 'errors': {
+            '__all__': ['別の画面で更新されています。入力内容を控えて、最新のメモを開き直してください。'],
+        }}, status=409)
     services.ensure_default_memo_types()
 
     if request.method == 'POST':
@@ -122,9 +136,9 @@ def bulk_delete_memos(request: HttpRequest) -> JsonResponse:
 def toggle_memo_favorite(request: HttpRequest, memo_id: int) -> JsonResponse:
     """メモのお気に入り状態を切り替え（Ajax用）"""
     if request.method == 'POST':
-        memo = get_object_or_404(Memo, id=memo_id, user=request.user)
+        memo = get_object_or_404(Memo.objects.only('is_favorite'), id=memo_id, user=request.user)
         memo.is_favorite = not memo.is_favorite
-        memo.save()
+        memo.save(update_fields=['is_favorite', 'updated_date'])
         return JsonResponse({
             'success': True,
             'is_favorite': memo.is_favorite

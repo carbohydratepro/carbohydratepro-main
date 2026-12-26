@@ -10,7 +10,8 @@ for (const touch of [false, true]) {
       // Spec: docs/e2e/release-test-spec.md#e2e-ui-013
       for (const path of ["expenses", "tasks", "shopping", "memos"]) {
         await page.goto(`/demo/${path}/`);
-        const buttons = page.locator(".page-heading-row .btn:visible");
+        const toolbar = path === "memos" ? ".memo-toolbar" : ".page-heading-row";
+        const buttons = page.locator(toolbar + " .btn:visible");
         expect(await buttons.count()).toBeGreaterThan(0);
         for (const button of await buttons.all()) {
           const dimensions = await button.evaluate(el => ({
@@ -54,7 +55,7 @@ test("E2E-UI-002 ホームの補助情報は必要なときだけ展開できる
 test("E2E-UI-003 PCの主要画面は共通レイアウトと先行CSSを使用する", async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#e2e-ui-003
   await page.setViewportSize({ width: 1440, height: 1000 });
-  for (const [path, asset] of [["expenses", "transaction"], ["tasks", "task"], ["memos", "memo"]]) {
+  for (const [path, asset] of [["expenses", "transaction"], ["tasks", "task"], ["memos", "memo-directory"]]) {
     await page.goto(`/demo/${path}/`);
     await expect(page.getByRole("navigation", { name: "メイン", exact: true })).toBeVisible();
     await expect(page.locator(`head link[href*="/app/${asset}."]`)).toHaveCount(1);

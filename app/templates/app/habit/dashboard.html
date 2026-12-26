@@ -341,5 +341,5 @@ var habitToday = '{{ today }}';
 var habitSelectedDate = '{{ selected_date }}';
 var habitSelectedYear = {% if selected_year %}{{ selected_year|stringformat:"d" }}{% else %}null{% endif %};
 </script>
-<script src="{% static 'app/habit.js' %}"></script>
+<script defer src="{% static 'app/habit.js' %}"></script>
 {% endblock %}

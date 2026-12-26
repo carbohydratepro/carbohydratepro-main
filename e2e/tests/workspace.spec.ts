@@ -233,3 +233,62 @@ test("E2E-WS-006 一覧で複製と名前変更、再ログイン、複数タブ
   await expect(card).toHaveCount(2);
   await remove(page, name);
 });
+
+test("E2E-WS-007 圏外での編集を接続回復後に差分保存する", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-offline");
+  await start(page, name);
+  await button(page, "追加").click();
+  await button(page, "四角").click();
+  await canvas(page).click({ position: { x: 240, y: 160 } });
+  for (let i = 0; i < 5; i++) await button(page, "複製").click();
+  await button(page, "保存").click();
+  await saved(page);
+  const initial = await download(page, "json");
+  const patches: string[] = [];
+  page.on("request", req => {
+    if (req.url().endsWith("/patch/")) patches.push(req.postData()!);
+  });
+  await context.setOffline(true);
+  try {
+    await button(page, "方眼").click();
+    await button(page, "保存").click();
+    await expect(page.getByText("オフライン・未保存", { exact: true })).toBeVisible();
+    await expect(page.getByText(/再接続後に保存します/)).toBeVisible();
+    expect(patches).toHaveLength(0);
+  } finally {
+    await context.setOffline(false);
+  }
+  await saved(page);
+  expect(patches).toHaveLength(1);
+  expect(Buffer.byteLength(patches[0])).toBeLessThan(initial.length / 4);
+  expect(JSON.parse(patches[0]).items).toEqual([0, 1, 2, 3, 4, 5]);
+  await page.reload();
+  const result = JSON.parse((await download(page, "json")).toString());
+  expect(result).toEqual({ ...JSON.parse(initial.toString()), grid: false });
+  await remove(page, name);
+});
+
+test("E2E-WS-008 新規図の応答消失後は復帰しても自動で重複作成しない", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#workspace
+  const name = uniqueName("e2e-uncertain");
+  let attempts = 0;
+  await page.route("**/workspace/create/", async route => {
+    attempts++;
+    await route.fetch();
+    await route.fulfill({ status: 200, contentType: "text/html", body: "" });
+  });
+  await start(page, name);
+  await button(page, "保存").click();
+  await expect(page.getByText(/再送前に別タブで一覧/)).toBeVisible();
+  await context.setOffline(true);
+  const verified = page.waitForResponse(r => r.url().endsWith("/workspace/session/") && r.ok());
+  await context.setOffline(false);
+  await verified;
+  await expect(page.getByText("保存失敗", { exact: true })).toBeVisible();
+  expect(attempts).toBe(1);
+  await page.getByRole("link", { name: "一覧へ戻る" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /破棄/ }).click();
+  await expect(page.getByRole("article").filter({ hasText: name })).toHaveCount(1);
+  await remove(page, name);
+});

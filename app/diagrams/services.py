@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Diagram, DiagramImportWindow
-from .validation import MAX_DIAGRAMS, Invalid, validate
+from .validation import MAX_DIAGRAMS, Invalid, require, validate
 
 
 def lock_owner(user) -> None:
@@ -37,3 +37,22 @@ def create_diagram(user, document: dict) -> Diagram:
     lock_owner(user)
     ensure_capacity(user)
     return Diagram.objects.create(user=user, title=document["title"], document=document)
+
+
+def expand_changes(previous: dict, changes: dict) -> dict:
+    """同一所有者・同一リビジョンの図だけを参照する。数値は変更前の配列の添字。"""
+    items = changes.get("items")
+    require(isinstance(items, list) and len(items) <= 1000)
+    old = previous["items"]
+    seen: set[int] = set()
+    expanded = []
+    for entry in items:
+        if isinstance(entry, dict):
+            expanded.append(entry)
+        else:
+            require(type(entry) is int and 0 <= entry < len(old) and entry not in seen)
+            seen.add(entry)
+            expanded.append(old[entry])
+    document = dict(changes, items=expanded)
+    validate(document)
+    return document

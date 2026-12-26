@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -65,14 +65,12 @@ def build_dashboard_context(user: Any) -> dict[str, Any]:
     month_transactions = Transaction.objects.filter(
         user=user, date__gte=month_start, date__lt=next_month,
     )
-    income_total = (
-        month_transactions.filter(transaction_type='income')
-        .aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    totals = month_transactions.aggregate(
+        income=Sum('amount', filter=Q(transaction_type='income')),
+        expense=Sum('amount', filter=Q(transaction_type='expense')),
     )
-    expense_total = (
-        month_transactions.filter(transaction_type='expense')
-        .aggregate(total=Sum('amount'))['total'] or Decimal('0')
-    )
+    income_total = totals['income'] or Decimal('0')
+    expense_total = totals['expense'] or Decimal('0')
 
     # 今月の予算消化（全体予算が設定されている場合のみカード表示）
     from .expenses import selectors as expense_selectors
@@ -80,14 +78,17 @@ def build_dashboard_context(user: Any) -> dict[str, Any]:
 
     # 買い物リスト（未購入）
     shopping_qs = ShoppingItem.objects.filter(user=user, is_checked=False)
-    shopping_count = shopping_qs.count()
-    shopping_insufficient_count = shopping_qs.filter(status='insufficient').count()
+    counts = shopping_qs.aggregate(
+        total=Count('pk'), insufficient=Count('pk', filter=Q(status='insufficient')),
+    )
+    shopping_count = counts['total']
+    shopping_insufficient_count = counts['insufficient']
     shopping_items = list(shopping_qs[:DASHBOARD_SHOPPING_LIMIT])
 
     # 最近のメモ
     recent_memos = list(
         Memo.objects.filter(user=user)
-        .select_related('memo_type')
+        .select_related('memo_type').defer('content')
         .order_by('-updated_date')[:DASHBOARD_MEMO_LIMIT]
     )
 

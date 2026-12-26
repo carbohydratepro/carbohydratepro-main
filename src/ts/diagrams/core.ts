@@ -238,7 +238,7 @@ namespace Workspace {
             window.addEventListener('pagehide', () => channel.close());
         }
         async function verify(): Promise<void> {
-            if (checking || (document.hidden && !changed)) return;
+            if (checking || !navigator.onLine || (document.hidden && !changed)) return;
             checking = true;
             const recheck = changed;
             changed = false;
@@ -249,8 +249,9 @@ namespace Workspace {
                     locked = false;
                     dialog('lock').close();
                     document.body.classList.remove('ws-locked');
-                    document.dispatchEvent(new Event('ws-resume'));
                 }
+                if (!locked && !changed && !document.hidden)
+                    document.dispatchEvent(new Event('ws-verified'));
             } catch (e) {
                 if (e instanceof Failure && (e.status === 403 || (recheck && e.status === 401))) {
                     // 別アカウントに切り替わったページは履歴・コピーを含めて破棄する。
@@ -270,6 +271,7 @@ namespace Workspace {
         });
         document.addEventListener('visibilitychange', () => (document.hidden ? lock() : void verify()));
         window.addEventListener('focus', () => void verify());
+        window.addEventListener('online', () => void verify());
         window.setInterval(verify, 30000);
     }
 }

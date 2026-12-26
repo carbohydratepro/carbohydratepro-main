@@ -98,9 +98,9 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js" integrity="sha384-9MhbyIRcBVQiiC7FSd7T38oJNj2Zh+EfxS7/vjhBi4OOT78NlHSnzM31EZRWR1LZ" crossorigin="anonymous"></script>
+<script defer src="{% static 'app/vendor/chart.umd.js' %}"></script>
 <script>
-(function () {
+document.addEventListener('DOMContentLoaded', function () {
     var statsUrl = '{% url "manage_users_stats_api" %}';
     var chart = null;
     var currentPeriod = 'daily';
@@ -173,6 +173,6 @@
     });
 
     fetchAndRender();
-})();
+});
 </script>
 {% endblock %}

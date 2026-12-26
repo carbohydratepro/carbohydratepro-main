@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="{% static 'app/shopping.css' %}">
 {% endblock %}
 
+{% block list_scripts %}<script defer src="{% static 'app/bulk_delete.js' %}"></script>{% endblock %}
 {% block content %}
 <div class="container mt-2 workspace-list" data-bulk-container data-bulk-url="{% url 'bulk_delete_shopping_items' %}">
     <div class="page-heading-row">
@@ -172,7 +173,7 @@
 </div>
 
 <p class="text-muted small text-center mt-2"><i class="fas fa-info-circle"></i> 長押し（0.5秒）で削除、ダブルタップで編集</p>
-<script src="{% static 'app/shopping.js' %}"></script>
+<script defer src="{% static 'app/shopping.js' %}"></script>
 
 <!-- 編集モーダル -->
 <div class="modal fade" id="editShoppingModal" tabindex="-1" role="dialog" aria-hidden="true">

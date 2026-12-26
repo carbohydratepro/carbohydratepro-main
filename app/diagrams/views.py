@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from app.deletion import archive_and_delete
 from .models import Diagram
-from .services import allow_import, create_diagram, lock_owner
+from .services import allow_import, create_diagram, expand_changes, lock_owner
 from .validation import MAX_BYTES, Invalid, check_title, decode, require, validate
 
 
@@ -122,12 +122,17 @@ def change(request: HttpRequest, uid, action: str) -> JsonResponse:
         require(set(doc) == {"title"})
         check_title(doc["title"])
     else:
-        require(action in ("delete", "duplicate") and not doc)
+        require(action == "patch" or (action in ("delete", "duplicate") and not doc))
     with transaction.atomic():
         lock_owner(request.user)
-        diagram = get_object_or_404(Diagram.objects.select_for_update(), user=request.user, public_id=uid)
+        records = Diagram.objects.select_for_update()
+        if action == "save":
+            records = records.defer("document")
+        diagram = get_object_or_404(records, user=request.user, public_id=uid)
         if request.headers.get("If-Match") != f'"{diagram.revision}"':
             return error("別の画面で更新されています。", 409)
+        if action == "patch":
+            doc = expand_changes(diagram.document, doc)
         if action == "delete":
             archive_and_delete(diagram, request.user)
             return JsonResponse({"deleted": True})

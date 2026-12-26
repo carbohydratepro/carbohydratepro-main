@@ -20,8 +20,7 @@ test("E2E-UI-016 日付欄の幅と開始終了の配置を揃える", async ({ 
         <select aria-label="${label}分" class="form-control form-control-sm time-minute-select"><option>00</option></select>
       </div></div></div>`).join("")}
     </div></div></div></div>`);
-  await page.addStyleTag({ url: "https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" });
-  for (const file of ["styles.css", "task.css", "ui-components.css"]) {
+  for (const file of ["vendor/bootstrap.min.css", "styles.css", "task.css", "ui-components.css"]) {
     await page.addStyleTag({ path: path.resolve("static/app", file) });
   }
   for (const width of [320, 390, 430, 768, 1440]) {

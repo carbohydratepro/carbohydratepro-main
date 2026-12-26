@@ -8,6 +8,7 @@
     <form id="editMemoForm" method="post" action="{% url 'edit_memo' memo.id %}">
         <div class="modal-body">
             {% csrf_token %}
+            <input type="hidden" name="memo_version" value="{{ memo.updated_date.isoformat }}">
             {% for field in form %}
                 <div class="form-group {% if field.name == 'is_favorite' %}form-check{% endif %}">
                     {% if field.name == 'is_favorite' %}

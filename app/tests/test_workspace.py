@@ -37,6 +37,29 @@ class WorkspaceTests(TestCase):
         return self.client.post(self.base + path, obj, content_type="application/json",
                                 HTTP_X_WORKSPACE_USER=str((user or self.owner).pk), HTTP_IF_MATCH=f'"{revision}"')
 
+    def test_partial_save_preserves_order_and_checks_owner_revision_and_limits(self):
+        diagram = create_diagram(self.owner, self.doc)
+        path = f"{diagram.public_id}/patch/"
+        delta = dict(self.doc, items=[1, dict(shape(), x=20), 2], grid=False)
+        self.assertEqual(self.post(path, delta, user=self.other).status_code, 403)
+        self.client.force_login(self.other)
+        self.assertEqual(self.post(path, delta, user=self.other).status_code, 404)
+        self.client.force_login(self.owner)
+        for invalid in ([0, 0], [False], [-1], [4], [2], [None], [0] * 1001,
+                        [dict(shape(), text="x" * 2001)], [dict(shape(), extra="bad")]):
+            with self.subTest(invalid=str(invalid)[:40]):
+                self.assertEqual(self.post(path, dict(delta, items=invalid)).status_code, 400)
+        diagram.refresh_from_db()
+        self.assertEqual(diagram.document, self.doc)
+        self.assertEqual(self.post(path, delta).json()["revision"], 2)
+        self.assertEqual(self.post(path, delta).status_code, 409)
+        diagram.refresh_from_db()
+        self.assertEqual(diagram.document, dict(delta, items=[
+            self.doc["items"][1], dict(shape(), x=20), self.doc["items"][2],
+        ]))
+        self.assertEqual(self.post("create/", delta).status_code, 400)
+        self.assertEqual(self.post("import/", delta).status_code, 400)
+
     def test_create_list_edit_conflict_rename_copy_delete_restore(self):
         self.assertEqual(self.client.get(self.base+"new/").status_code, 200)
         self.assertFalse(Diagram.objects.exists())

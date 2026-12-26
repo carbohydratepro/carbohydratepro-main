@@ -2,6 +2,8 @@
 
 ## 現在の作業
 
+2026-12-27、低速回線向けに共通資産を自前配信し、メモは部分取得、Workspaceは同一版の未変更要素を参照する差分保存に変更。認証済みページや下書きは端末に永続化しない。ロゴの再生成は node scripts/build-brand.mjs、アイコンを追加した際は npm ci 後に fonttools[woff] を入れた環境で python scripts/build-icons.py を実行し、配信用ファイルも更新する。
+
 2026-12-27、Workspace は cb36c9f で本番反映済み。ローカルの資料を用途別に整理し、案内を docs/README.md にまとめた。タスクの起点は docs/tasks/backlog.md。
 
 2026-12-27、メモのフォルダー機能を含むmain（16696c9）から feature/workspace を作成。個人用作図画面と専用ファイル共有を実装。仕様・読み込み停止方法は docs/features/workspace-spec.md に記載。図はCanvasで描き、AWSは12サービスを自作の汎用記号とサービス名で示す。図の保存と復元には app.0039_workspace_diagrams、読み込みの公開には WORKSPACE_IMPORT_ENABLED=True が必要。

@@ -5,7 +5,9 @@ from django.db import IntegrityError
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.vary import vary_on_headers
 
 from .directories import descendants, folder_path, owned_folder
 from .directory_forms import DirectoryActionForm
@@ -18,18 +20,26 @@ def folder_url(folder_id: int | None) -> str:
 
 
 @login_required
+@never_cache
+@vary_on_headers('X-Requested-With')
 def memo_detail(request: HttpRequest, memo_id: int) -> HttpResponse:
+    fragment = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    template = 'app/memo/_detail.html' if fragment else 'app/memo/detail.html'
     memo = get_object_or_404(Memo.objects.select_related('memo_type', 'folder'), pk=memo_id, user=request.user)
-    folders = list(MemoFolder.objects.filter(user=request.user))
-    return render(request, 'app/memo/detail.html', {
-        'memo': memo, 'breadcrumbs': folder_path(memo.folder, folders) if memo.folder else [],
+    folders = list(MemoFolder.objects.filter(user=request.user)) if memo.folder_id and not fragment else []
+    return render(request, template, {
+        'fragment': fragment, 'memo': memo, 'breadcrumbs': folder_path(memo.folder, folders) if folders else [],
         'back_url': folder_url(memo.folder_id),
     })
 
 
 @login_required
+@never_cache
+@vary_on_headers('X-Requested-With')
 @require_http_methods(['GET', 'POST'])
 def directory_action(request: HttpRequest, kind: str, action: str, object_id: int | None = None) -> HttpResponse:
+    fragment = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    template = 'app/memo/_directory_action.html' if fragment else 'app/memo/directory_action.html'
     if kind not in ('folder', 'memo') or action not in ('create', 'edit', 'copy', 'delete'):
         raise Http404
     if action == 'create' and kind != 'folder':
@@ -54,7 +64,7 @@ def directory_action(request: HttpRequest, kind: str, action: str, object_id: in
             return redirect(back_url)
         subtree = descendants(source, folders) if kind == 'folder' else []
         count = Memo.objects.filter(user=request.user, folder_id__in=[item.pk for item in subtree]).count() if subtree else 1
-        return render(request, 'app/memo/directory_action.html', {
+        return render(request, template, {
             'action': action, 'name': name, 'back_url': back_url, 'memo_count': count,
             'folder_count': len(subtree), 'heading': '削除の確認',
         })
@@ -73,7 +83,7 @@ def directory_action(request: HttpRequest, kind: str, action: str, object_id: in
             return redirect(folder_url(result.parent_id if kind == 'folder' else result.folder_id))
     if request.method == 'POST' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return JsonResponse({'success': False, 'errors': form.errors})
-    return render(request, 'app/memo/directory_action.html', {
+    return render(request, template, {
         'form': form, 'action': action, 'back_url': back_url,
         'heading': {'create': '新しいフォルダー', 'edit': '名前・保存先を変更', 'copy': '複製'}[action],
     })

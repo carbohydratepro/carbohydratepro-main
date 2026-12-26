@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="{% static 'app/modal.css' %}">
 <link rel="stylesheet" href="{% static 'app/transaction.css' %}">
 {% endblock %}
+{% block list_scripts %}<script defer src="{% static 'app/bulk_delete.js' %}"></script>{% endblock %}
 {% block content %}
 <div class="container mt-2 workspace-list" data-bulk-container data-bulk-url="{% url 'bulk_delete_expenses' %}">
     <div class="page-heading-row">

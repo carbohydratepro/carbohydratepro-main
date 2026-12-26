@@ -179,7 +179,7 @@ function guardMemoChanges(modal, form) {
     return release;
 }
 async function openMemoEditor(url, modalId) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     if (requireDemoLogin())
         return;
     if (memoOpening)
@@ -242,12 +242,28 @@ async function openMemoEditor(url, modalId) {
             else
                 (_a = document.querySelector('[data-bulk-toggle]')) === null || _a === void 0 ? void 0 : _a.focus({ preventScroll: true });
         });
+        const connection = document.createElement('div');
+        connection.setAttribute('role', 'status');
+        connection.className = 'alert alert-warning';
+        ((_f = form.querySelector('.modal-body')) !== null && _f !== void 0 ? _f : form).prepend(connection);
+        const updateConnection = () => {
+            connection.hidden = navigator.onLine;
+            connection.textContent = navigator.onLine ? '' :
+                'オフラインです。この画面で編集を続け、接続が戻ったら保存してください。';
+        };
+        updateConnection();
+        window.addEventListener('offline', updateConnection);
+        window.addEventListener('online', updateConnection);
+        $(modalId).one('hidden.bs.modal', () => {
+            window.removeEventListener('offline', updateConnection);
+            window.removeEventListener('online', updateConnection);
+        });
         const release = guardMemoChanges(dialog.closest('.modal'), form);
         $(modalId).modal('show');
         form.addEventListener('submit', async (event) => {
             var _a, _b, _c;
             event.preventDefault();
-            if (form.dataset.saving === 'true')
+            if (form.dataset.saving === 'true' || !navigator.onLine)
                 return;
             form.dataset.saving = 'true';
             form.setAttribute('aria-busy', 'true');
@@ -259,7 +275,9 @@ async function openMemoEditor(url, modalId) {
             });
             const submit = form.querySelector('[type="submit"]');
             const label = (_a = submit === null || submit === void 0 ? void 0 : submit.textContent) !== null && _a !== void 0 ? _a : '保存';
-            const body = serializeMemoForm(form);
+            // 長文の日本語をパーセントエンコードで3倍に膨らませない。
+            const encoded = serializeMemoForm(form);
+            const body = encoded.length > 2048 ? new FormData(form) : new URLSearchParams(encoded);
             // 保存中は閉じる・編集を止めて、結果と画面の食い違いを防ぐ。
             const controls = Array.from(dialog.querySelectorAll('input, button, select, textarea'));
             const enabled = controls.filter(el => !el.disabled);
@@ -270,10 +288,10 @@ async function openMemoEditor(url, modalId) {
             try {
                 const response = await fetch(form.action, {
                     method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     body,
                 });
-                if (!response.ok || response.redirected)
+                if ((!response.ok && response.status !== 409) || response.redirected)
                     throw new Error('save');
                 const data = await response.json();
                 if (data.success) {

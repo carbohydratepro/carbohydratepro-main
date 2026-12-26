@@ -23,6 +23,31 @@ class MemoDirectoryTests(TestCase):
     def action(self, kind: str, pk: int, action: str) -> str:
         return reverse('memo_directory_action', args=[kind, pk, action])
 
+    def test_private_fragments_and_edit_conflict(self) -> None:
+        headers = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest"}
+        for url in (reverse("memo_list"), reverse("memo_detail", args=[self.memo.pk]),
+                    self.action("folder", self.folder.pk, "edit")):
+            full = self.client.get(url)
+            part = self.client.get(url, **headers)
+            self.assertNotContains(part, "<script")
+            self.assertNotContains(part, "app-topbar")
+            self.assertLess(len(part.content), len(full.content))
+            self.assertIn("no-store", part["Cache-Control"])
+            self.assertIn("X-Requested-With", part["Vary"])
+        detail = self.client.get(reverse("memo_detail", args=[self.memo.pk]), **headers)
+        self.assertContains(detail, "本文", count=2)  # aria-label と本文のソースのみ
+        url = reverse("edit_memo", args=[self.memo.pk])
+        version = self.memo.updated_date.isoformat()
+        self.assertContains(self.client.get(url, **headers), version)
+        fields = {"title": "初回", "content": "本文", "memo_type": self.memo_type.pk, "memo_version": version}
+        self.assertTrue(self.client.post(url, fields, **headers).json()["success"])
+        stale = self.client.post(url, dict(fields, title="古い画面"), **headers)
+        self.assertEqual(stale.status_code, 409)
+        self.memo.refresh_from_db()
+        self.assertEqual(self.memo.title, "初回")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse("memo_detail", args=[self.memo.pk]), **headers).status_code, 404)
+
     def test_browse_and_open(self) -> None:
         root = self.client.get(reverse('memo_list'))
         self.assertContains(root, '既存メモ')

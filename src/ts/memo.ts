@@ -225,11 +225,27 @@ async function openMemoEditor(url: string, modalId: string): Promise<void> {
             if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
             else document.querySelector<HTMLElement>('[data-bulk-toggle]')?.focus({ preventScroll: true });
         });
+        const connection = document.createElement('div');
+        connection.setAttribute('role', 'status');
+        connection.className = 'alert alert-warning';
+        (form.querySelector('.modal-body') ?? form).prepend(connection);
+        const updateConnection = (): void => {
+            connection.hidden = navigator.onLine;
+            connection.textContent = navigator.onLine ? '' :
+                'オフラインです。この画面で編集を続け、接続が戻ったら保存してください。';
+        };
+        updateConnection();
+        window.addEventListener('offline', updateConnection);
+        window.addEventListener('online', updateConnection);
+        $(modalId).one('hidden.bs.modal', () => {
+            window.removeEventListener('offline', updateConnection);
+            window.removeEventListener('online', updateConnection);
+        });
         const release = guardMemoChanges(dialog.closest<HTMLElement>('.modal')!, form);
         $(modalId).modal('show');
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (form.dataset.saving === 'true') return;
+            if (form.dataset.saving === 'true' || !navigator.onLine) return;
             form.dataset.saving = 'true';
             form.setAttribute('aria-busy', 'true');
             notice.classList.add('d-none');
@@ -240,7 +256,9 @@ async function openMemoEditor(url: string, modalId: string): Promise<void> {
             });
             const submit = form.querySelector<HTMLButtonElement>('[type="submit"]');
             const label = submit?.textContent ?? '保存';
-            const body = serializeMemoForm(form);
+            // 長文の日本語をパーセントエンコードで3倍に膨らませない。
+            const encoded = serializeMemoForm(form);
+            const body = encoded.length > 2048 ? new FormData(form) : new URLSearchParams(encoded);
             // 保存中は閉じる・編集を止めて、結果と画面の食い違いを防ぐ。
             const controls = Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input, button, select, textarea'));
             const enabled = controls.filter(el => !el.disabled);
@@ -250,10 +268,10 @@ async function openMemoEditor(url: string, modalId: string): Promise<void> {
             try {
                 const response = await fetch(form.action, {
                     method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
                     body,
                 });
-                if (!response.ok || response.redirected) throw new Error('save');
+                if ((!response.ok && response.status !== 409) || response.redirected) throw new Error('save');
                 const data: MemoModalResponse = await response.json();
                 if (data.success) {
                     saved = true;

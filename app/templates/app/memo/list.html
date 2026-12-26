@@ -1,249 +1,70 @@
-{% extends "app/base.html" %}
-{% load l10n %}
-{% load static %}
-{% load app_filters %}
-{% block title %}{% if is_demo %}メモデモ | Life management{% else %}メモ | Life management{% endif %}{% endblock %}
-{% block meta_description %}{% if is_demo %}メモ機能のデモです。Markdown対応のメモ作成、種別管理、お気に入り機能などを体験できます。{% endif %}{% endblock %}
-{% block meta_robots %}{% if is_demo %}index, follow{% else %}noindex, nofollow{% endif %}{% endblock %}
-{% block og_title %}{% if is_demo %}メモデモ | Life management{% else %}メモ | Life management{% endif %}{% endblock %}
-{% block og_description %}{% if is_demo %}メモ機能のデモ。Markdown対応のメモ作成、種別管理、お気に入り機能を体験できます。{% endif %}{% endblock %}
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'app/modal.css' %}">
-<link rel="stylesheet" href="{% static 'app/memo.css' %}">
-{% endblock %}
+{% extends 'app/base.html' %}
+{% load static l10n %}
+{% block title %}メモ | Life management{% endblock %}
 {% block page_messages %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'app/memo-directory.css' %}">{% endblock %}
 {% block content %}
 {% for message in messages %}<span hidden data-memo-notice data-notice-type="{{ message.tags }}">{{ message }}</span>{% endfor %}
-<div class="container mt-2 workspace-list memo-workspace" data-bulk-container data-bulk-url="{% url 'bulk_delete_memos' %}">
-    <div class="page-heading-row">
-        <h2>メモ <button type="button" class="btn btn-link btn-sm p-0" aria-label="説明を表示" data-toggle="collapse" data-target="#memoDescription" aria-expanded="false"><i class="fas fa-info-circle text-info"></i></button></h2>
-        <div class="page-actions">
-            <button onclick="openCreateMemoModal()" class="btn btn-primary btn-sm">
-                <i class="fas fa-plus"></i> <span class="mobile-action-label">新規メモ</span>
-            </button>
-            <div class="dropdown page-actions-menu">
-                <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="メモのその他の操作">
-                    <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
-                </button>
-                <div class="dropdown-menu dropdown-menu-right">
-                    <button type="button" class="dropdown-item page-secondary-action bulk-toggle-btn" data-bulk-toggle aria-pressed="false">
-                        <i class="fas fa-check-square"></i> 選択
-                    </button>
-                    <button type="button" class="dropdown-item page-secondary-action" id="markdownToggleOn" onclick="setMarkdownMode(true)">
-                        <i class="fas fa-paragraph"></i> Markdown表示
-                    </button>
-                    <button type="button" class="dropdown-item page-secondary-action" id="markdownToggleOff" onclick="setMarkdownMode(false)">
-                        <i class="fas fa-align-left"></i> テキスト表示
-                    </button>
-                    <div class="dropdown-divider"></div>
-                    <a href="{% url 'memo_settings' %}" class="dropdown-item page-secondary-action">
-                        <i class="fas fa-cog"></i> 種別設定
-                    </a>
-                </div>
-            </div>
-        </div>
+<div class="container py-3 memo-explorer" data-bulk-container data-bulk-select-links data-bulk-url="{% url 'bulk_delete_memos' %}">
+  <div class="memo-toolbar mb-3">
+    <h1 class="h4 mb-0">メモ</h1>
+    <div class="memo-toolbar-actions">
+      <a href="{% url 'memo_folder_create' %}{% if current_folder %}?folder={{ current_folder.pk|unlocalize }}{% endif %}" class="btn btn-outline-secondary btn-sm">新しいフォルダー</a>
+      <button type="button" onclick="openCreateMemoModal()" class="btn btn-primary btn-sm">新規メモ作成</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-bulk-toggle aria-pressed="false">選択</button>
     </div>
-    <div class="collapse mb-2" id="memoDescription">
-        <div class="alert alert-info py-1 mb-1 small">テキストやMarkdownでメモを作成・管理します。長押し（0.5秒）で削除、ダブルタップで編集できます。</div>
-    </div>
-
-    <!-- 検索・絞り込み機能 -->
-    <div class="card mb-3">
-        <div class="card-header py-2">
-            <button class="btn btn-link btn-sm p-0" type="button" data-toggle="collapse" data-target="#memoSearchFilterCollapse" aria-expanded="false">
-                <i class="fas fa-search"></i> 検索・絞り込み
-            </button>
-        </div>
-        <div class="collapse" id="memoSearchFilterCollapse">
-            <div class="card-body py-2">
-                <form id="filterForm" method="GET">
-                    {% csrf_token %}
-                    <div class="row">
-                        <div class="col-md-4 mb-2">
-                            <label for="search" class="form-label small">検索</label>
-                            <input type="text" id="search" name="search" class="form-control form-control-sm" 
-                                   placeholder="タイトルまたは内容で検索..." value="{{ search_query }}">
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label for="memo_type_filter" class="form-label small">種別</label>
-                            <select id="memo_type_filter" name="memo_type" class="form-control form-control-sm">
-                                <option value="">すべて</option>
-                                {% for type in memo_type_choices %}
-                                <option value="{{ type.id|unlocalize }}" {% if memo_type_filter == type.id|stringformat:"s" %}selected{% endif %}>{{ type.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-3 mb-2">
-                            <label for="favorite_filter" class="form-label small">お気に入り</label>
-                            <select id="favorite_filter" name="favorite" class="form-control form-control-sm">
-                                <option value="">すべて</option>
-                                <option value="true" {% if favorite_filter == 'true' %}selected{% endif %}>お気に入りのみ</option>
-                            </select>
-                        </div>
-                        <div class="col-md-2 mb-2 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary btn-sm mr-2">検索</button>
-                            <a href="{% url 'memo_list' %}" class="btn btn-secondary btn-sm">クリア</a>
-                        </div>
-                        <div class="col-md-2 mb-2 d-flex align-items-end">
-                            <label for="per_page" class="form-label small mr-2 mb-0">表示件数</label>
-                            <select name="per_page" id="per_page" class="form-control form-control-sm" onchange="document.getElementById('filterForm').submit()">
-                                {% for size in per_page_options %}
-                                <option value="{{ size }}" {% if per_page|stringformat:"s" == size %}selected{% endif %}>{{ size }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- 検索結果表示 -->
-    {% if search_query or memo_type_filter or favorite_filter %}
-    <div class="alert alert-info py-2">
-        <strong>検索結果:</strong> {{ page_obj.paginator.count }}件のメモが見つかりました
-        {% if search_query %}（検索キーワード: "{{ search_query }}"）{% endif %}
-    </div>
-    {% endif %}
-
-    <!-- メモリスト -->
-    <div class="row">
-        {% for memo in page_obj %}
-        <div class="col-lg-6 col-md-12 mb-3">
-            <div class="card memo-card h-100 lp-delete-item bulk-item"
-                 data-delete-url="{% url 'delete_memo' memo.id %}"
-                 data-item-id="{{ memo.id|unlocalize }}"
-                 data-bulk-id="{{ memo.id|unlocalize }}">
-                <div class="lp-delete-overlay"><i class="fas fa-trash-alt"></i> 削除</div>
-                <div class="card-body">
-                    <!-- 1行目: タイトル（左寄せ）と更新日（右寄せ） -->
-                    <div class="d-flex justify-content-between memo-card-heading">
-                        <input type="checkbox" class="bulk-check" aria-label="このメモを選択">
-                        <h6 class="card-title mb-0 flex-grow-1 mr-2">{{ memo.title|truncatechars:30|highlight:search_query }}</h6>
-                        <span class="text-muted small" style="white-space: nowrap;">
-                            <i class="far fa-clock"></i> {{ memo.updated_date|date:"m/d H:i" }}
-                        </span>
-                    </div>
-
-                    <!-- 2行目: ラベル（左寄せ）とお気に入りボタン（右寄せ） -->
-                    <div class="d-flex justify-content-between align-items-center memo-card-meta">
-                        <div>
-                            <span class="badge" style="background-color: {{ memo.memo_type.color }}; color: #fff;">{{ memo.memo_type.name }}</span>
-                        </div>
-                        <div class="memo-card-controls">
-                            <button class="btn btn-outline-secondary"
-                                    onclick="event.stopPropagation(); toggleFavorite({{ memo.id|unlocalize }}, this)"
-                                    data-favorite="{{ memo.is_favorite|yesno:'true,false' }}"
-                                    aria-pressed="{{ memo.is_favorite|yesno:'true,false' }}"
-                                    aria-label="{{ memo.title }}のお気に入りを切り替え"
-                                    title="{% if memo.is_favorite %}お気に入り解除{% else %}お気に入り{% endif %}">
-                                <i class="{% if memo.is_favorite %}fas{% else %}far{% endif %} fa-star"></i>
-                            </button>
-                            <div class="dropdown memo-item-actions">
-                                <button type="button" class="btn btn-outline-secondary" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="{{ memo.title }}の操作"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>
-                                <div class="dropdown-menu dropdown-menu-right">
-                                    <button type="button" class="dropdown-item" onclick="openEditMemoModal('{{ memo.id|unlocalize }}')">編集する</button>
-                                    <button type="button" class="dropdown-item text-danger" data-toggle="modal" data-target="#deleteMemoModal" data-memo-delete-url="{% url 'delete_memo' memo.id %}" data-memo-title="{{ memo.title }}">削除する</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- 3行目・4行目: 詳細テキストボックス（枠線付き） -->
-                    <div class="memo-preview cursor-pointer border rounded p-2 bg-light" onclick="toggleMemoExpand({{ memo.id|unlocalize }})" style="min-height: 60px;">
-                        <p class="card-text text-muted small mb-2" id="preview-{{ memo.id|unlocalize }}">
-                            {{ memo.content|highlight:search_query|truncatechars:100 }}
-                        </p>
-                        <div class="memo-full-content card-text text-muted small mb-2" id="full-content-{{ memo.id|unlocalize }}" data-raw-id="memo-raw-{{ memo.id|unlocalize }}" style="display: none;"></div>
-                        <textarea id="memo-raw-{{ memo.id|unlocalize }}" class="d-none memo-raw-src">{{ memo.content }}</textarea>
-                        <div class="text-center">
-                            <i class="fas fa-chevron-down expand-icon" id="icon-{{ memo.id|unlocalize }}"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% empty %}
-        <div class="col-12">
-            <div class="alert alert-secondary text-center">
-                {% if search_query or memo_type_filter or favorite_filter %}
-                    検索条件に一致するメモが見つかりませんでした。
-                {% else %}
-                    メモが登録されていません。
-                {% endif %}
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-
-    <!-- ページネーション -->
-            {% if page_obj.has_other_pages %}
-            <nav aria-label="メモページネーション">
-                <ul class="pagination justify-content-center">
-                    {% if page_obj.has_previous %}
-                        <li class="page-item">
-                    <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if memo_type_filter %}&memo_type={{ memo_type_filter }}{% endif %}{% if favorite_filter %}&favorite={{ favorite_filter }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">&laquo; 最初</a>
-                        </li>
-                        <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if memo_type_filter %}&memo_type={{ memo_type_filter }}{% endif %}{% if favorite_filter %}&favorite={{ favorite_filter }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">前へ</a>
-                        </li>
-                    {% endif %}
-
-            {% for num in page_obj.paginator.page_range %}
-                {% if page_obj.number == num %}
-                    <li class="page-item active">
-                        <span class="page-link">{{ num }}</span>
-                    </li>
-                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
-                    <li class="page-item">
-                    <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if memo_type_filter %}&memo_type={{ memo_type_filter }}{% endif %}{% if favorite_filter %}&favorite={{ favorite_filter }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">{{ num }}</a>
-                    </li>
-                {% endif %}
-            {% endfor %}
-
-            {% if page_obj.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if memo_type_filter %}&memo_type={{ memo_type_filter }}{% endif %}{% if favorite_filter %}&favorite={{ favorite_filter }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">次へ</a>
-                </li>
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if memo_type_filter %}&memo_type={{ memo_type_filter }}{% endif %}{% if favorite_filter %}&favorite={{ favorite_filter }}{% endif %}{% if per_page %}&per_page={{ per_page }}{% endif %}">最後 &raquo;</a>
-                </li>
-            {% endif %}
-        </ul>
-    </nav>
-
-    <div class="text-center mt-2">
-        <small class="text-muted">
-            {{ page_obj.start_index }} - {{ page_obj.end_index }} / {{ page_obj.paginator.count }}件
-        </small>
-    </div>
-    {% endif %}
-
+    <a href="{% url 'memo_settings' %}" class="btn btn-link btn-sm memo-toolbar-settings" aria-label="メモ設定"><i class="fas fa-cog" aria-hidden="true"></i></a>
+  </div>
+  <nav aria-label="フォルダーの場所" class="memo-breadcrumb mb-3">
+    <a href="{% if is_demo %}{% url 'demo_memos' %}{% else %}{% url 'memo_list' %}{% endif %}">メモ</a>
+    {% for folder in breadcrumbs %}<span aria-hidden="true">/</span><a href="?folder={{ folder.pk|unlocalize }}" {% if forloop.last %}aria-current="page"{% endif %}>{{ folder.name }}</a>{% endfor %}
+  </nav>
+  <form method="get" id="filterForm" class="mb-3" role="search">
+    {% if current_folder %}<input type="hidden" name="folder" value="{{ current_folder.pk|unlocalize }}">{% endif %}
+    <div class="input-group"><input type="search" name="search" class="form-control" placeholder="すべてのメモを検索" aria-label="すべてのメモを検索" value="{{ search_query }}"><div class="input-group-append"><button type="submit" class="btn btn-outline-secondary">検索</button></div></div>
+    <details class="mt-2"><summary class="small text-muted">絞り込み</summary><div class="form-row mt-2">
+      <div class="col-sm-4"><label for="memo_type" class="small">種別</label><select name="memo_type" id="memo_type" class="form-control form-control-sm"><option value="">すべて</option>{% for type in memo_type_choices %}<option value="{{ type.id|unlocalize }}" {% if memo_type_filter == type.id|stringformat:'s' %}selected{% endif %}>{{ type.name }}</option>{% endfor %}</select></div>
+      <div class="col-sm-4"><label for="favorite" class="small">お気に入り</label><select name="favorite" id="favorite" class="form-control form-control-sm"><option value="">すべて</option><option value="true" {% if favorite_filter == 'true' %}selected{% endif %}>お気に入りのみ</option></select></div>
+      <div class="col-sm-4"><label for="per_page" class="small">表示件数</label><select name="per_page" id="per_page" class="form-control form-control-sm">{% for size in per_page_options %}<option value="{{ size }}" {% if per_page|stringformat:'s' == size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select></div>
+    </div><button type="submit" class="btn btn-outline-secondary btn-sm mt-2">適用</button></details>
+  </form>
+  {% if search_query %}<p class="small text-muted">検索結果: {{ page_obj.paginator.count }}件</p>{% endif %}
+  <div class="memo-directory" aria-label="フォルダーの内容">
+    {% if current_folder %}<div class="memo-entry"><a href="?{% if current_folder.parent_id %}folder={{ current_folder.parent_id|unlocalize }}{% endif %}" class="memo-entry-link"><i class="fas fa-level-up-alt" aria-hidden="true"></i>上の階層へ</a></div>{% endif %}
+    {% if not search_query %}{% for folder in folders %}
+      <div class="memo-entry bulk-item" data-folder-id="{{ folder.pk|unlocalize }}" data-bulk-id="folder:{{ folder.pk|unlocalize }}">
+        <input type="checkbox" class="bulk-check" aria-label="{{ folder.name }}を選択">
+        <a href="?folder={{ folder.pk|unlocalize }}" class="memo-entry-link"><i class="fas fa-folder memo-entry-icon" aria-hidden="true"></i><span class="memo-entry-name">{{ folder.name }}</span></a>
+        <span class="memo-entry-meta">フォルダー</span>
+        <div class="dropdown"><button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="{{ folder.name }}の操作"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-right">
+          <a class="dropdown-item" href="{% url 'memo_directory_action' 'folder' folder.pk 'edit' %}">名前変更・移動</a>
+          <a class="dropdown-item" href="{% url 'memo_directory_action' 'folder' folder.pk 'copy' %}">複製</a>
+          <a class="dropdown-item text-danger" href="{% url 'memo_directory_action' 'folder' folder.pk 'delete' %}">削除</a>
+        </div></div>
+      </div>
+    {% endfor %}{% endif %}
+    {% for memo in page_obj %}
+      <div class="memo-entry lp-delete-item bulk-item" data-item-id="{{ memo.id|unlocalize }}" data-bulk-id="{{ memo.id|unlocalize }}" data-delete-url="{% url 'delete_memo' memo.id %}">
+        <div class="lp-delete-overlay"><i class="fas fa-trash-alt" aria-hidden="true"></i>削除</div>
+        <input type="checkbox" class="bulk-check" aria-label="{{ memo.title }}を選択">
+        <a href="{% url 'memo_detail' memo.id %}" class="memo-entry-link"><i class="far fa-file-alt memo-entry-icon" aria-hidden="true"></i><span class="memo-entry-name">{{ memo.title }}</span></a>
+        <span class="memo-entry-meta">{% if search_query and memo.folder %}{{ memo.folder.name }} · {% endif %}{{ memo.updated_date|date:'Y/m/d' }}</span>
+        <button type="button" class="btn btn-link btn-sm" onclick="toggleFavorite('{{ memo.id|unlocalize }}', this)" aria-label="{{ memo.title }}のお気に入りを切り替え" aria-pressed="{{ memo.is_favorite|yesno:'true,false' }}" data-favorite="{{ memo.is_favorite|yesno:'true,false' }}"><i class="{% if memo.is_favorite %}fas{% else %}far{% endif %} fa-star" aria-hidden="true"></i></button>
+        <div class="dropdown memo-item-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="{{ memo.title }}の操作"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-right">
+          <button type="button" class="dropdown-item" onclick="openEditMemoModal('{{ memo.id|unlocalize }}')">編集する</button>
+          <a class="dropdown-item" href="{% url 'memo_directory_action' 'memo' memo.id 'edit' %}">名前変更・移動</a>
+          <a class="dropdown-item" href="{% url 'memo_directory_action' 'memo' memo.id 'copy' %}">複製</a>
+          <button type="button" class="dropdown-item text-danger" data-toggle="modal" data-target="#deleteMemoModal" data-memo-delete-url="{% url 'delete_memo' memo.id %}" data-memo-title="{{ memo.title }}">削除する</button>
+        </div></div>
+      </div>
+    {% empty %}{% if not folders or search_query %}<p class="text-muted p-4 mb-0">{% if search_query %}検索条件に一致するメモが見つかりませんでした。{% else %}このフォルダーは空です。{% endif %}</p>{% endif %}{% endfor %}
+  </div>
+  {% if page_obj.has_other_pages %}<nav aria-label="メモページネーション" class="d-flex justify-content-center align-items-center mt-3">
+    {% if page_obj.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?folder={{ current_folder.pk|default:''|unlocalize }}&page={{ page_obj.previous_page_number }}&search={{ search_query|urlencode }}&memo_type={{ memo_type_filter|urlencode }}&favorite={{ favorite_filter|urlencode }}&per_page={{ per_page }}">前へ</a>{% endif %}
+    <span class="mx-3">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?folder={{ current_folder.pk|default:''|unlocalize }}&page={{ page_obj.next_page_number }}&search={{ search_query|urlencode }}&memo_type={{ memo_type_filter|urlencode }}&favorite={{ favorite_filter|urlencode }}&per_page={{ per_page }}">次へ</a>{% endif %}
+  </nav>{% endif %}
 </div>
-
-<div class="modal fade" id="deleteMemoModal" tabindex="-1" role="dialog" aria-labelledby="deleteMemoTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" role="document"><div class="modal-content">
-    <div class="modal-header"><h5 id="deleteMemoTitle" class="modal-title">メモを削除しますか？</h5><button type="button" class="close" data-dismiss="modal" aria-label="閉じる">&times;</button></div>
-    <form method="post" id="deleteMemoForm">{% csrf_token %}
-      <div class="modal-body"><p id="deleteMemoName"></p><p class="text-muted mb-0">削除後もごみ箱から元に戻せます。</p></div>
-      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">キャンセル</button><button type="submit" class="btn btn-danger">削除する</button></div>
-    </form>
-  </div></div>
-</div>
-<script src="{% static 'app/markdown-lite.js' %}"></script>
-<script src="{% static 'app/memo.js' %}"></script>
-
-<!-- 編集モーダル -->
-<div class="modal fade" id="editMemoModal" tabindex="-1" role="dialog" aria-labelledby="editMemoModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
-        <!-- モーダルの内容はAjaxで読み込まれます -->
-    </div>
-</div>
-
-<!-- 新規作成モーダル -->
-<div class="modal fade" id="createMemoModal" tabindex="-1" role="dialog" aria-labelledby="createMemoModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
-        <!-- モーダルの内容はAjaxで読み込まれます -->
-    </div>
-</div>
+{% include 'app/memo/_editor_modals.html' %}
+<script src="{% static 'app/markdown-lite.js' %}"></script><script src="{% static 'app/memo.js' %}"></script><script src="{% static 'app/memo-explorer.js' %}"></script>
 {% endblock %}

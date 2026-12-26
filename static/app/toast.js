@@ -117,6 +117,7 @@ function showToast(message, type = 'info', durationMs = 4000) {
     if (durationMs > 0) {
         setTimeout(() => dismissToast(toast), durationMs);
     }
+    return toast;
 }
 // Undo付きトースト。削除の取り消しに使う。
 function showUndoToast(options) {

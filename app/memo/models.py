@@ -15,9 +15,26 @@ class MemoType(models.Model):
         return self.name
 
 
+class MemoFolder(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='memo_folders')
+    name = models.CharField(max_length=100, verbose_name='フォルダー名')
+    parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.CASCADE, related_name='children')
+
+    class Meta:
+        ordering = ['name', 'pk']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'parent', 'name'], name='memo_folder_sibling_name'),
+            models.UniqueConstraint(fields=['user', 'name'], condition=models.Q(parent__isnull=True), name='memo_folder_root_name'),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Memo(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='memos')
     title = models.CharField(max_length=200, verbose_name="タイトル")
+    folder = models.ForeignKey(MemoFolder, null=True, blank=True, on_delete=models.CASCADE, related_name='memos', verbose_name='フォルダー')
     memo_type = models.ForeignKey(MemoType, on_delete=models.PROTECT, related_name='memos', verbose_name="種別")
     content = models.TextField(verbose_name="詳細", blank=True)
     is_favorite = models.BooleanField(default=False, verbose_name="お気に入り")

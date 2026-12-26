@@ -1,5 +1,11 @@
 "use strict";
 // メモ管理用JavaScript
+// 一覧を更新しても残るメモの完了通知だけを置き換える。エラーや削除の取り消しには触れない。
+let memoSuccessToast;
+function showMemoSuccess(message) {
+    memoSuccessToast === null || memoSuccessToast === void 0 ? void 0 : memoSuccessToast.remove();
+    memoSuccessToast = showToast(message, 'success');
+}
 // メモの展開/折りたたみ
 function toggleMemoExpand(memoId) {
     const preview = document.getElementById(`preview-${memoId}`);
@@ -112,9 +118,10 @@ function toggleFavorite(memoId, button) {
                 button.setAttribute('data-favorite', 'false');
                 button.setAttribute('title', 'お気に入り');
             }
-            showToast(data.is_favorite ? 'お気に入りに追加しました。' : 'お気に入りを解除しました。', 'success');
-            if (!data.is_favorite && new URL(location.href).searchParams.get('favorite') === 'true')
-                location.reload();
+            showMemoSuccess(data.is_favorite ? 'お気に入りに追加しました。' : 'お気に入りを解除しました。');
+            if (!data.is_favorite && new URL(location.href).searchParams.get('favorite') === 'true') {
+                void refreshMemoExplorer().catch(() => showToast('変更しました。一覧を更新できませんでした。', 'error'));
+            }
         }
         else {
             throw new Error('request');
@@ -172,7 +179,7 @@ function guardMemoChanges(modal, form) {
     return release;
 }
 async function openMemoEditor(url, modalId) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e;
     if (requireDemoLogin())
         return;
     if (memoOpening)
@@ -188,7 +195,32 @@ async function openMemoEditor(url, modalId) {
         const dialog = document.querySelector(modalId + ' .modal-dialog');
         if (!dialog)
             return;
-        dialog.innerHTML = html;
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const pageForm = parsed.querySelector('form.card');
+        if (pageForm) {
+            const content = document.createElement('div');
+            content.className = 'modal-content';
+            const header = document.createElement('div');
+            header.className = 'modal-header';
+            const heading = document.createElement('h2');
+            heading.className = 'modal-title h5';
+            heading.textContent = (_d = (_c = parsed.querySelector('h1')) === null || _c === void 0 ? void 0 : _c.textContent) !== null && _d !== void 0 ? _d : 'メモ';
+            header.append(heading);
+            pageForm.action = url;
+            pageForm.className = 'modal-body';
+            pageForm.querySelectorAll('a').forEach(link => {
+                const cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.className = link.className;
+                cancel.textContent = link.textContent;
+                cancel.dataset.dismiss = 'modal';
+                link.replaceWith(cancel);
+            });
+            content.append(header, pageForm);
+            dialog.replaceChildren(content);
+        }
+        else
+            dialog.innerHTML = html;
         const form = dialog.querySelector('form');
         if (!form)
             return;
@@ -198,14 +230,17 @@ async function openMemoEditor(url, modalId) {
         const notice = document.createElement('div');
         notice.className = 'alert alert-danger d-none';
         notice.setAttribute('role', 'alert');
-        (_c = form.querySelector('.modal-body')) === null || _c === void 0 ? void 0 : _c.prepend(notice);
+        ((_e = form.querySelector('.modal-body')) !== null && _e !== void 0 ? _e : form).prepend(notice);
         $(modalId).one('shown.bs.modal', () => {
             var _a;
-            (_a = form.querySelector('[name="title"]')) === null || _a === void 0 ? void 0 : _a.focus();
+            (_a = form.querySelector('[name="title"], [name="name"]')) === null || _a === void 0 ? void 0 : _a.focus();
         });
         $(modalId).one('hidden.bs.modal', () => {
+            var _a;
             if (opener instanceof HTMLElement && opener.isConnected)
                 opener.focus();
+            else
+                (_a = document.querySelector('[data-bulk-toggle]')) === null || _a === void 0 ? void 0 : _a.focus({ preventScroll: true });
         });
         const release = guardMemoChanges(dialog.closest('.modal'), form);
         $(modalId).modal('show');
@@ -244,11 +279,14 @@ async function openMemoEditor(url, modalId) {
                 if (data.success) {
                     saved = true;
                     release();
-                    try {
-                        sessionStorage.setItem('memoSavedNotice', '1');
+                    form.dataset.saving = 'false';
+                    $(modalId).modal('hide');
+                    if (document.querySelector('[data-bulk-select-links]')) {
+                        await refreshMemoExplorer();
+                        showMemoSuccess('変更を反映しました。');
                     }
-                    catch ( /* 保存自体は成功済み */_d) { /* 保存自体は成功済み */ }
-                    location.reload();
+                    else
+                        location.reload();
                 }
                 else {
                     notice.textContent = '入力内容を確認してください。';
@@ -256,8 +294,10 @@ async function openMemoEditor(url, modalId) {
                     Object.entries((_b = data.errors) !== null && _b !== void 0 ? _b : {}).forEach(([name, errors]) => {
                         var _a;
                         const field = form.elements.namedItem(name);
-                        if (!(field instanceof HTMLElement))
+                        if (!(field instanceof HTMLElement)) {
+                            notice.textContent = errors.join(' ');
                             return;
+                        }
                         const error = document.createElement('div');
                         error.className = 'memo-field-error text-danger small mt-1';
                         error.id = modalId.slice(1) + '-' + name + '-error';
@@ -268,9 +308,13 @@ async function openMemoEditor(url, modalId) {
                     });
                 }
             }
-            catch (_e) {
-                notice.textContent = '保存結果を確認できませんでした。入力内容は残しています。再送前に別タブの一覧で保存済みか確認してください。';
-                notice.classList.remove('d-none');
+            catch (_d) {
+                if (saved)
+                    showToast('保存しましたが、一覧を更新できませんでした。再読み込みして確認してください。', 'error');
+                else {
+                    notice.textContent = '保存結果を確認できませんでした。入力内容は残しています。再送前に別タブの一覧で保存済みか確認してください。';
+                    notice.classList.remove('d-none');
+                }
             }
             finally {
                 if (!saved) {
@@ -293,10 +337,16 @@ async function openMemoEditor(url, modalId) {
     }
 }
 async function openEditMemoModal(memoId) {
+    if ($('#memoExplorerModal').hasClass('show')) {
+        $('#memoExplorerModal').one('hidden.bs.modal', () => { void openEditMemoModal(memoId); });
+        $('#memoExplorerModal').modal('hide');
+        return;
+    }
     await openMemoEditor('/carbohydratepro/memos/edit/' + memoId + '/', '#editMemoModal');
 }
 async function openCreateMemoModal() {
-    await openMemoEditor('/carbohydratepro/memos/create/', '#createMemoModal');
+    const folder = new URLSearchParams(location.search).get('folder');
+    await openMemoEditor('/carbohydratepro/memos/create/' + (folder ? '?folder=' + encodeURIComponent(folder) : ''), '#createMemoModal');
 }
 // フィルター関連のイベント処理
 function initializeMemoFilters() {
@@ -376,12 +426,16 @@ function initMemoDoubleClick() {
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-memo-notice]').forEach(notice => {
         var _a;
-        showToast((_a = notice.textContent) !== null && _a !== void 0 ? _a : '', notice.dataset.noticeType === 'error' ? 'error' : 'success');
+        const message = (_a = notice.textContent) !== null && _a !== void 0 ? _a : '';
+        if (notice.dataset.noticeType === 'error')
+            showToast(message, 'error');
+        else
+            showMemoSuccess(message);
         notice.remove();
     });
     if (sessionStorage.getItem('memoSavedNotice') === '1') {
         sessionStorage.removeItem('memoSavedNotice');
-        showToast('メモを保存しました。', 'success');
+        showMemoSuccess('メモを保存しました。');
     }
     document.addEventListener('click', event => {
         var _a, _b;
@@ -395,9 +449,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (name)
             name.textContent = (_b = target.dataset.memoTitle) !== null && _b !== void 0 ? _b : '';
     });
-    initializeMemoFilters();
+    if (!document.querySelector('[data-bulk-select-links]'))
+        initializeMemoFilters();
     const saved = localStorage.getItem('memoMarkdownEnabled');
     setMarkdownMode(saved === '1');
-    initLongPressDelete();
+    if (!document.querySelector('[data-bulk-select-links]'))
+        initLongPressDelete();
     initMemoDoubleClick();
 });

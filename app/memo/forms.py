@@ -1,7 +1,8 @@
 from typing import Optional
 from django import forms
 from django.db import models
-from .models import Memo, MemoType
+from .models import Memo, MemoType, MemoFolder
+from .directories import folder_choices
 
 
 class MemoTypeForm(forms.ModelForm):
@@ -17,7 +18,7 @@ class MemoTypeForm(forms.ModelForm):
 class MemoForm(forms.ModelForm):
     class Meta:
         model = Memo
-        fields = ['title', 'memo_type', 'content', 'is_favorite']
+        fields = ['title', 'folder', 'memo_type', 'content', 'is_favorite']
         widgets = {
             'title': forms.TextInput(attrs={'class': 'form-control'}),
             'memo_type': forms.Select(attrs={'class': 'form-control'}),
@@ -28,6 +29,15 @@ class MemoForm(forms.ModelForm):
     def __init__(self, *args: object, **kwargs: object) -> None:
         user: Optional[object] = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+
+        # 旧フォームからの更新は所属先を維持する。明示的な空値はルートへの移動。
+        if self.is_bound and self.instance.pk and 'folder' not in self.data:
+            self.data = self.data.copy()
+            self.data['folder'] = str(self.instance.folder_id or '')
+
+        folders = list(MemoFolder.objects.filter(user=user)) if user else []
+        self.fields['folder'].queryset = MemoFolder.objects.filter(user=user) if user else MemoFolder.objects.none()
+        self.fields['folder'].choices = folder_choices(folders)
 
         # メモ種別をユーザー専用＋共通で絞り込み
         if user:

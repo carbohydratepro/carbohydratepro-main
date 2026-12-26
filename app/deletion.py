@@ -13,7 +13,7 @@ from django.db import IntegrityError, models, transaction
 from .cooking.models import CookingDish, CookingHistory, CookingStep
 from .expenses.models import RecurringPayment, Transaction
 from .habit.models import Habit, HabitRecord
-from .memo.models import Memo
+from .memo.models import Memo, MemoFolder
 from .models import DeletedItem
 from .shopping.models import ShoppingItem
 from .task.models import Task, TempTaskItem, TempTaskSet
@@ -65,6 +65,7 @@ DELETION_SPECS = (
     DeletionSpec("temp_task", "一時タスク", TempTaskItem, _title_name),
     DeletionSpec("temp_task_set", "一時タスクセット", TempTaskSet, _set_name),
     DeletionSpec("memo", "メモ", Memo, _title_name),
+    DeletionSpec("memo_folder", "メモフォルダー", MemoFolder, _set_name),
     DeletionSpec("shopping_item", "買いもの", ShoppingItem, _title_name),
     DeletionSpec("habit", "習慣", Habit, _title_name),
     DeletionSpec("cooking_dish", "料理記録", CookingDish, _title_name),
@@ -98,7 +99,16 @@ def _build_payload(instance: models.Model) -> dict[str, Any]:
         "relations": {},
     }
 
-    if isinstance(instance, Habit):
+    if isinstance(instance, MemoFolder):
+        from .memo.directories import descendants
+        folders = descendants(instance, list(MemoFolder.objects.filter(user_id=instance.user_id)))
+        payload['relations']['folders'] = [_snapshot_instance(folder) for folder in folders[1:]]
+        payload['relations']['memos'] = [
+            _snapshot_instance(memo) for memo in Memo.objects.filter(
+                user_id=instance.user_id, folder_id__in=[folder.pk for folder in folders],
+            ).order_by('pk')
+        ]
+    elif isinstance(instance, Habit):
         payload["relations"]["records"] = [
             _snapshot_instance(record, excluded_fields={"habit"})
             for record in instance.records.order_by("pk")
@@ -300,9 +310,21 @@ def restore_deleted_item(deleted_item: DeletedItem, user: AbstractBaseUser) -> m
 
     with transaction.atomic():
         locked_item = DeletedItem.objects.select_for_update().get(pk=deleted_item.pk, user=user)
-        restored = _restore_snapshot(spec.model, locked_item.payload["object"], user)
+        overrides = {}
+        # 親だけを後から削除した場合も、本文を失わずルートへ復元できるようにする。
+        relation_key = 'folder_id' if spec.model == Memo else 'parent_id' if spec.model == MemoFolder else None
+        if relation_key:
+            parent_id = locked_item.payload['object']['fields'].get(relation_key)
+            if parent_id and not MemoFolder.objects.filter(pk=parent_id, user=user).exists():
+                overrides[relation_key] = None
+        restored = _restore_snapshot(spec.model, locked_item.payload["object"], user, overrides=overrides)
 
-        if isinstance(restored, Habit):
+        if isinstance(restored, MemoFolder):
+            for folder in relations.get('folders', []):
+                _restore_snapshot(MemoFolder, folder, user)
+            for memo in relations.get('memos', []):
+                _restore_snapshot(Memo, memo, user)
+        elif isinstance(restored, Habit):
             for record in relations.get("records", []):
                 _restore_snapshot(HabitRecord, record, user, overrides={"habit_id": restored.pk})
         elif isinstance(restored, Task):

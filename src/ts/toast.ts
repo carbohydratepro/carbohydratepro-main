@@ -124,7 +124,7 @@ function dismissToast(toast: HTMLElement): void {
 }
 
 // 単純な通知トースト
-function showToast(message: string, type: ToastType = 'info', durationMs = 4000): void {
+function showToast(message: string, type: ToastType = 'info', durationMs = 4000): HTMLDivElement {
     const container = ensureToastContainer();
     const toast = buildToast(type);
 
@@ -146,6 +146,7 @@ function showToast(message: string, type: ToastType = 'info', durationMs = 4000)
     if (durationMs > 0) {
         setTimeout(() => dismissToast(toast), durationMs);
     }
+    return toast;
 }
 
 // Undo付きトースト。削除の取り消しに使う。

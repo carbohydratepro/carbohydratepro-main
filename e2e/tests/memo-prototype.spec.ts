@@ -3,6 +3,7 @@ import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { expectNoHorizontalOverflow, uniqueName } from "../fixtures/http";
 
 test.use({ serviceWorkers: "block" });
+
 for (const width of [390, 1280]) {
   test(`E2E-MEMO-UI-002 変更したメモを閉じる前に破棄を確認する (${width}px)`, async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#e2e-memo-ui-002
@@ -71,12 +72,12 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   await page.getByRole("button", { name: "編集を続ける" }).click();
   await expect(modal.getByLabel("タイトル", { exact: true })).toHaveValue(title);
   await page.unroute("**/memos/create/");
-  await Promise.all([page.waitForEvent("load"), modal.getByRole("button", { name: "登録", exact: true }).click()]);
-  await expect(page.getByText("メモを保存しました。", { exact: true })).toBeVisible();
-  const card = page.locator(".memo-card", { hasText: title });
-  await card.locator(".memo-preview").click();
-  await expect(card.locator(".memo-full-content")).toContainText("<img src=x");
-  await expect(card.locator(".memo-full-content img")).toHaveCount(0);
+  await modal.getByRole("button", { name: "登録", exact: true }).click();
+  await expect(page.getByText("変更を反映しました。", { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: title, exact: true }).click();
+  await expect(page.getByRole('article', { name: 'メモ本文' })).toContainText('<img src=x');
+  await expect(page.locator('.memo-full-content img')).toHaveCount(0);
+  await page.locator('#memoExplorerModal').getByRole('button', { name: '閉じる' }).click();
   await page.evaluate(() => document.body.dataset.preserved = "yes");
   const favorite = page.getByRole("button", { name: `${title}のお気に入りを切り替え` });
   await favorite.click();
@@ -99,8 +100,8 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   const deletion = page.locator("#deleteMemoModal");
   await expect(deletion).toContainText(title);
   await expectNoHorizontalOverflow(page);
-  await Promise.all([page.waitForEvent("load"), deletion.getByRole("button", { name: "削除する", exact: true }).click()]);
-  await expect(page.locator(".memo-card", { hasText: title })).toHaveCount(0);
+  await deletion.getByRole("button", { name: "削除する", exact: true }).click();
+  await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
   await expect(page.getByText("メモを削除しました。ごみ箱から元に戻せます。", { exact: true })).toBeVisible();
   await expect(page.locator("#messageDialog")).toHaveCount(0);
 });

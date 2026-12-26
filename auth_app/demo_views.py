@@ -4,6 +4,7 @@ from django.shortcuts import render, redirect
 
 from . import demo_data
 from .demo_cooking import get_cooking_context
+from .demo_memo_directories import get_directory_context
 
 
 def demo_cooking(request: HttpRequest) -> HttpResponse:
@@ -53,7 +54,7 @@ def demo_habits(request: HttpRequest) -> HttpResponse:
 
 
 def demo_memos(request: HttpRequest) -> HttpResponse:
-    context = demo_data.get_memos_context()
+    context = get_directory_context(request.GET)
     context['is_demo'] = True
     return render(request, 'app/memo/list.html', context)
 

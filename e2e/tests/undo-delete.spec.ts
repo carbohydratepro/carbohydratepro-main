@@ -129,7 +129,9 @@ test.describe("選択モードの一括削除", () => {
     await modal.locator('[name="title"]').fill(title);
     await modal.locator('[name="memo_type"]').selectOption(memoType);
     await modal.locator('[name="content"]').fill("bulk delete test");
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await modal.getByRole("button", { name: /^登録$/ }).click();
+    await expect(modal).toBeHidden();
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
   }
 
   test("E2E-BULK-001 メモを選択モードでまとめて削除・取り消しできる", async ({ page }) => {

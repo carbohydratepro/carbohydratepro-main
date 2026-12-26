@@ -1,6 +1,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 from . import views
+from .memo import directory_views as memo_directory_views
 
 
 urlpatterns = [
@@ -56,6 +57,9 @@ urlpatterns = [
     path('tasks/board/api/clear/', views.temp_task_clear_api, name='temp_task_clear_api'),
     # メモ管理
     path('memos/', views.memo_list, name='memo_list'),
+    path('memos/detail/<int:memo_id>/', memo_directory_views.memo_detail, name='memo_detail'),
+    path('memos/folders/new/', memo_directory_views.directory_action, {'kind': 'folder', 'action': 'create'}, name='memo_folder_create'),
+    path('memos/entries/<str:kind>/<int:object_id>/<str:action>/', memo_directory_views.directory_action, name='memo_directory_action'),
     path('memos/create/', views.create_memo, name='create_memo'),
     path('memos/edit/<int:memo_id>/', views.edit_memo, name='edit_memo'),
     path('memos/delete/<int:memo_id>/', views.delete_memo, name='delete_memo'),

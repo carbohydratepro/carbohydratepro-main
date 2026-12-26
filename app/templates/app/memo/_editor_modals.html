@@ -1,0 +1,12 @@
+<div class="modal fade" id="editMemoModal" tabindex="-1" role="dialog" aria-labelledby="editMemoModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"></div></div>
+<div class="modal fade" id="createMemoModal" tabindex="-1" role="dialog" aria-labelledby="createMemoModalLabel" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"></div></div>
+<div class="modal fade" id="memoExplorerModal" tabindex="-1" role="dialog" aria-labelledby="memoExplorerTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="memoExplorerTitle"></h2><button type="button" class="close" data-dismiss="modal" aria-label="閉じる">&times;</button></div><div class="modal-body"></div></div></div></div>
+<div class="modal fade" id="deleteMemoModal" tabindex="-1" role="dialog" aria-labelledby="deleteMemoTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 id="deleteMemoTitle" class="modal-title">メモを削除しますか？</h5><button type="button" class="close" data-dismiss="modal" aria-label="閉じる">&times;</button></div>
+    <form method="post" id="deleteMemoForm">{% csrf_token %}
+      <div class="modal-body"><p id="deleteMemoName"></p><p>ごみ箱から元に戻せます。</p></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">キャンセル</button><button type="submit" class="btn btn-danger">削除する</button></div>
+    </form>
+  </div></div>
+</div>

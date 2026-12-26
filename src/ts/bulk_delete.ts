@@ -11,6 +11,8 @@
     }
 
     function initBulkContainer(container: HTMLElement): void {
+        if (container.dataset.bulkInitialized) return;
+        container.dataset.bulkInitialized = 'true';
         const url = container.dataset['bulkUrl'];
         const toggle = container.querySelector<HTMLElement>('[data-bulk-toggle]');
         if (!url || !toggle) return;
@@ -83,7 +85,7 @@
             const item = target.closest<HTMLElement>('.bulk-item');
             if (!item || !container.contains(item)) return;
             // リンクは通常どおり動かす
-            if (target.closest('a')) return;
+            if (target.closest('a') && !container.hasAttribute('data-bulk-select-links')) return;
             e.preventDefault();
             e.stopPropagation();
             const id = item.dataset['bulkId'];
@@ -140,6 +142,11 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll<HTMLElement>('[data-bulk-container]').forEach(initBulkContainer);
+    });
+    document.addEventListener('memo:refreshed', () => {
+        document.querySelectorAll('.bulk-action-bar').forEach(bar => bar.remove());
+        document.body.classList.remove('bulk-mode-active');
         document.querySelectorAll<HTMLElement>('[data-bulk-container]').forEach(initBulkContainer);
     });
 })();

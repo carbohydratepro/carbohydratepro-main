@@ -17,7 +17,7 @@
       <a class="side-link {% if url_name == 'task_list' %}active{% endif %}" href="{% url 'task_list' %}">スケジュール</a>
       <a class="side-link {% if url_name == 'temp_task_board' %}active{% endif %}" href="{% url 'temp_task_board' %}">一時タスク</a>
       <a class="side-link {% if url_name == 'habit_dashboard' %}active{% endif %}" href="{% url 'habit_dashboard' %}">習慣</a>
-      <a class="side-link {% if url_name == 'memo_list' %}active{% endif %}" href="{% url 'memo_list' %}">メモ</a>
+      <a class="side-link {% if url_name|slice:':5' == 'memo_' %}active{% endif %}" href="{% url 'memo_list' %}">メモ</a>
       <a class="side-link {% if url_name == 'shopping_list' %}active{% endif %}" href="{% url 'shopping_list' %}">買いものリスト</a>
       <a class="side-link {% if url_name|slice:':8' == 'cooking_' %}active{% endif %}" href="{% url 'cooking_list' %}">料理記録</a>
       <div class="side-divider"></div>

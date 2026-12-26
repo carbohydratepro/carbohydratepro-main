@@ -1,0 +1,21 @@
+{% extends 'app/base.html' %}
+{% block title %}{{ heading }} | メモ{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width:640px">
+  <a href="{{ back_url }}" class="btn btn-link px-0">メモに戻る</a>
+  <h1 class="h4">{{ heading }}</h1>
+  <form method="post" class="card card-body">{% csrf_token %}
+    {% if action == 'delete' %}
+      <p>「{{ name }}」を削除しますか？</p>
+      <p class="text-muted">{% if folder_count %}フォルダー{{ folder_count }}件と{% endif %}メモ{{ memo_count }}件を削除します。ごみ箱の直近10件からまとめて復元できます。</p>
+    {% else %}
+      {{ form.non_field_errors }}
+      {% for field in form %}<div class="form-group"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+    {% endif %}
+    <div class="d-flex justify-content-end">
+      <a href="{{ back_url }}" class="btn btn-outline-secondary mr-2">キャンセル</a>
+      <button type="submit" class="btn {% if action == 'delete' %}btn-danger{% else %}btn-primary{% endif %}">{% if action == 'delete' %}削除{% elif action == 'copy' %}複製{% else %}保存{% endif %}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

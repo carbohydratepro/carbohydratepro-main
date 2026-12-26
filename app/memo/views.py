@@ -5,7 +5,8 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import MemoForm, MemoTypeForm
-from .models import Memo, MemoType
+from .models import Memo, MemoType, MemoFolder
+from .directories import folder_path, owned_folder
 from . import selectors, services
 
 
@@ -21,6 +22,14 @@ def memo_list(request: HttpRequest) -> HttpResponse:
     per_page = int(per_page_raw) if per_page_raw in per_page_options else 20
 
     memos = selectors.get_memos(request.user, memo_type_filter, search_query, favorite_filter)
+    folders = list(MemoFolder.objects.filter(user=request.user))
+    current_folder = None
+    if request.GET.get('folder'):
+        current_folder = owned_folder(request.user, request.GET['folder'])
+    # 検索は全階層を対象にし、通常表示は現在のフォルダー直下だけを表示する。
+    if not search_query:
+        memos = memos.filter(folder=current_folder)
+    memos = memos.select_related('folder').defer('content')
     paginator = Paginator(memos, per_page)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -32,6 +41,9 @@ def memo_list(request: HttpRequest) -> HttpResponse:
         'memo_type_choices': selectors.get_memo_types(request.user),
         'per_page': per_page,
         'per_page_options': per_page_options,
+        'current_folder': current_folder,
+        'folders': [item for item in folders if item.parent_id == (current_folder.pk if current_folder else None)],
+        'breadcrumbs': folder_path(current_folder, folders) if current_folder else [],
     })
 
 
@@ -52,7 +64,8 @@ def create_memo(request: HttpRequest) -> HttpResponse:
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'success': False, 'errors': form.errors})
     else:
-        form = MemoForm(user=request.user)
+        initial_folder = owned_folder(request.user, request.GET['folder']) if request.GET.get('folder') else None
+        form = MemoForm(user=request.user, initial={'folder': initial_folder})
 
     return render(request, 'app/memo/create_modal.html', {'form': form})
 
@@ -87,9 +100,13 @@ def delete_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
     memo = get_object_or_404(Memo, id=memo_id, user=request.user)
 
     if request.method == 'POST':
+        from .directory_views import folder_url
+        destination = folder_url(memo.folder_id)
         archive_and_delete(memo, request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'success': True})
         messages.success(request, 'メモを削除しました。ごみ箱から元に戻せます。')
-        return redirect('memo_list')
+        return redirect(destination)
 
     return redirect('memo_list')
 
@@ -97,8 +114,8 @@ def delete_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
 @login_required
 def bulk_delete_memos(request: HttpRequest) -> JsonResponse:
     """メモの一括削除（選択モード用）"""
-    from ..bulk_delete import bulk_delete_response
-    return bulk_delete_response(request, Memo)
+    from .directory_bulk import bulk_delete_entries
+    return bulk_delete_entries(request)
 
 
 @login_required

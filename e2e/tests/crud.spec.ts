@@ -31,7 +31,8 @@ test.describe("主要CRUDとAPI", () => {
     await modal.locator('[name="memo_type"]').selectOption(memoType);
     await modal.locator('[name="content"]').fill("Markdown **content**\n特殊文字 <script>alert(1)</script>");
     await modal.locator('[name="is_favorite"]').check();
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await modal.getByRole("button", { name: /^登録$/ }).click();
+    await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible();
 
     await page.goto(`/carbohydratepro/memos/?search=${encodeURIComponent(title)}`);
     await expect(page.getByText(title, { exact: true }).first()).toBeVisible();

@@ -16,9 +16,11 @@ def account_switcher(request: HttpRequest) -> dict[str, Any]:
         }
 
     memberships = services.get_account_memberships(request)
+    others = [membership for membership in memberships if membership.user_id != request.user.pk]
+    # 表示の判定だけに使い、切替時の認証状態はサーバー側で再検証する。
+    active_ids = request.session.get(services.ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY, [])
     return {
         'account_switcher_memberships': memberships,
-        'account_switcher_other_memberships': [
-            membership for membership in memberships if membership.user_id != request.user.pk
-        ],
+        'account_switcher_other_memberships': others,
+        'account_switcher_can_switch': any(item.user_id in active_ids for item in others),
     }

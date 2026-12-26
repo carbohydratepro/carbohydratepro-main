@@ -218,6 +218,42 @@ class AccountSwitchViewTest(TestCase):
         }
         self.assertEqual(third_related, {self.third_user.pk, self.other_user.pk})
 
+    def test_logout_all_ends_only_this_session_and_retains_links(self) -> None:
+        other_browser = Client()
+        other_browser.force_login(self.user)
+        self.client.post(reverse('account_add'), {
+            'form_type': 'existing',
+            'existing-email': self.other_user.email,
+            'existing-password': self.password,
+        })
+        home = self.client.get(reverse('dashboard'))
+        self.assertContains(home, '全アカウントからログアウト')
+        self.assertContains(home, 'このアカウントだけログアウト')
+        self.assertIn('no-store', home['Cache-Control'])
+        old_session = self.client.session
+
+        self.assertRedirects(self.client.post(reverse('logout_all')), reverse('login'))
+        self.assertFalse(old_session.exists(old_session.session_key))
+        for key in ('_auth_user_id', services.ACCOUNT_GROUP_SESSION_KEY,
+                    services.ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY, services.ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY):
+            self.assertNotIn(key, self.client.session)
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 302)
+        self.assertEqual(other_browser.get(reverse('dashboard')).status_code, 200)
+        self.assertTrue(AccountGroupLink.objects.exists())
+
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse('dashboard')), 'このアカウントだけログアウト')
+        switch = self.client.post(reverse('account_switch', args=[self.other_user.pk]))
+        self.assertTrue(switch.url.startswith(reverse('login')))
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+
+    def test_logout_all_requires_post_and_csrf(self) -> None:
+        self.assertEqual(self.client.get(reverse('logout_all')).status_code, 405)
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(self.user)
+        self.assertEqual(browser.post(reverse('logout_all')).status_code, 403)
+        self.assertEqual(browser.get(reverse('dashboard')).status_code, 200)
+
     def test_current_account_logout_switches_to_next_and_requires_login_only_for_logged_out_account(self) -> None:
         group = services.link_accounts(self.user, self.other_user, created_by=self.user)
         services.link_accounts(self.user, self.third_user, created_by=self.user)

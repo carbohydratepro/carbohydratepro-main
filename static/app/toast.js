@@ -8,7 +8,7 @@ const pendingCommits = new Set();
 // アプリ内の確認ダイアログ（window.confirm の代替）。
 // window.confirm はブラウザ操作をブロックし固着することがあるため、これに置き換える。
 function showConfirm(options) {
-    var _a, _b;
+    var _a, _b, _c;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const overlay = document.createElement('div');
     overlay.className = 'app-confirm-overlay';
@@ -33,7 +33,7 @@ function showConfirm(options) {
     actions.append(cancelBtn, confirmBtn);
     dialog.append(text, actions);
     overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    ((_c = options.container) !== null && _c !== void 0 ? _c : document.body).appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('show'));
     let settled = false;
     const close = (confirmed) => {
@@ -41,7 +41,7 @@ function showConfirm(options) {
         if (settled)
             return;
         settled = true;
-        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('focusin', keepFocus);
         overlay.classList.remove('show');
         if (previousFocus === null || previousFocus === void 0 ? void 0 : previousFocus.isConnected)
@@ -55,6 +55,7 @@ function showConfirm(options) {
     function onKey(e) {
         if (e.key === 'Escape') {
             e.preventDefault();
+            e.stopPropagation();
             close(false);
         }
         if (e.key === 'Tab') {
@@ -70,7 +71,8 @@ function showConfirm(options) {
     confirmBtn.addEventListener('click', () => close(true));
     overlay.addEventListener('click', (e) => { if (e.target === overlay)
         close(false); });
-    document.addEventListener('keydown', onKey);
+    // 親モーダルのEscで開いた直後に、同じキーで閉じないようにする。
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', keepFocus);
     cancelBtn.focus();
 }

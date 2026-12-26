@@ -87,7 +87,7 @@ test.describe("複数アカウント切替", () => {
     // 現在のアカウント（サブ）のみログアウト → メインへ自動切替
     await dismissMessageDialog(page);
     await openAccountMenu(page);
-    await page.getByRole("button", { name: "ログアウト" }).click();
+    await page.getByRole("button", { name: /このアカウントだけログアウト/ }).click();
     await expect(page).toHaveURL(/\/carbohydratepro\/home\/?$/);
     await expect(page.getByText(/現在のアカウントからログアウトし、.*に切り替えました/)).toBeVisible();
 
@@ -102,5 +102,33 @@ test.describe("複数アカウント切替", () => {
     // 後片付け: 解除して完全にログアウトするとログイン画面になる
     await unlinkAccount(page, secondary.email);
     await logout(page);
+  });
+
+  test("E2E-ACC-003 このブラウザーの全アカウントをログアウトし、再認証を求める", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#e2e-acc-003
+    const main = getCredentialsOrSkip();
+    const secondary = getSecondaryCredentialsOrSkip();
+    await login(page, main);
+    await addSecondaryAccount(page, secondary.email, secondary.password);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openAccountMenu(page);
+    const all = page.getByRole("button", { name: /全アカウントからログアウト/ });
+    await expect(all).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: /このアカウントだけログアウト/ })).toBeVisible();
+    // 横向きで高さが足りなくても、メニュー内をスクロールしてボタンを押せる。
+    await page.setViewportSize({ width: 568, height: 320 });
+    await all.scrollIntoViewIfNeeded();
+    await expect(all).toBeInViewport({ ratio: 1 });
+    await all.click();
+    await expect(page).toHaveURL(/\/login\/$/);
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "ログイン" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "アカウントメニュー" })).toHaveCount(0);
+    await page.goto("/carbohydratepro/home/");
+    await expect(page).toHaveURL(/\/login\/\?next=/);
+    await login(page, main);
+    await page.goto("/accounts/edit/");
+    await expect(accountRow(page, secondary.email)).toContainText("ログアウト済み");
+    await unlinkAccount(page, secondary.email);
   });
 });

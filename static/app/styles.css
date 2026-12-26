@@ -623,7 +623,19 @@ body.has-bottomnav .skeleton-overlay {
 }
 
 .account-dropdown {
-    min-width: 18rem;
+    min-width: min(18rem, 100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - var(--topbar-height) - 12px);
+    max-height: calc(100dvh - var(--topbar-height) - 12px);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 767.98px) {
+    .account-dropdown {
+        max-height: calc(100vh - var(--topbar-height) - var(--bottomnav-height) - 12px);
+        max-height: calc(100dvh - var(--topbar-height) - var(--bottomnav-height) - env(safe-area-inset-bottom) - 12px);
+    }
 }
 
 .account-switch-item {

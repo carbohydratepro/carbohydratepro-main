@@ -37,11 +37,17 @@ function boardCanLeave() {
 }
 function boardRefreshControls() {
     document.getElementById('boardSaveRetry').hidden = !tasks.some(t => t.savedState === 'error');
+    const unavailable = boardLoading || boardMutation || currentSetId === null || !document.getElementById('boardRetry').hidden;
+    document.getElementById('kanbanBoard').setAttribute('aria-busy', String(boardLoading));
     document.querySelectorAll('.kanban-input, .kanban-add-btn').forEach(el => {
-        el.disabled = boardLoading || boardMutation || currentSetId === null || !document.getElementById('boardRetry').hidden;
+        el.disabled = unavailable;
     });
-    document.querySelectorAll('.set-tab, .set-add-btn').forEach(el => {
-        el.disabled = boardMutation || tasks.some(t => t.savedState !== 'saved');
+    const unsaved = tasks.some(t => t.savedState !== 'saved');
+    document.querySelectorAll('.set-add-btn, #tempTaskContainer .dropdown-item').forEach(el => {
+        el.disabled = unavailable || unsaved;
+    });
+    document.querySelectorAll('.set-tab').forEach(el => {
+        el.disabled = boardLoading || boardMutation || unsaved;
     });
     document.querySelectorAll('.kanban-task-card').forEach(card => {
         const task = getTaskByLocalId(card.dataset.localId || '');
@@ -122,12 +128,7 @@ function initializeBoardExperience() {
             sheet.close(); }));
     });
     document.getElementById('boardRetry').addEventListener('click', () => {
-        void (async () => {
-            if (currentSetId === null)
-                await initSets();
-            if (currentSetId !== null)
-                await loadFromServer();
-        })();
+        void loadFromServer();
     });
     document.getElementById('boardSaveRetry').addEventListener('click', () => { void retryFailedTasks(); });
     window.addEventListener('beforeunload', event => {
@@ -598,9 +599,13 @@ async function loadFromServer() {
     const requestId = ++boardLoadVersion;
     boardLoading = true;
     document.getElementById('boardRetry').hidden = true;
-    boardFeedback('読み込んでいます…');
+    document.getElementById('boardProgressText').textContent = 'タスクを読み込んでいます…';
+    boardFeedback('');
     boardRefreshControls();
     try {
+        // 初回と再試行はセットとタスクの両方が揃うまで操作を有効にしない。
+        if (currentSetId === null)
+            await initSets();
         const serverTasks = await apiGetTasks();
         if (requestId !== boardLoadVersion)
             return;
@@ -618,7 +623,8 @@ async function loadFromServer() {
     catch (_a) {
         if (requestId !== boardLoadVersion)
             return;
-        boardFeedback('読み込めませんでした。通信を確認して再試行してください。');
+        document.getElementById('boardProgressText').textContent = '読み込みに失敗しました';
+        boardFeedback('通信を確認して再試行してください。');
         document.getElementById('boardRetry').hidden = false;
         return;
     }
@@ -630,27 +636,13 @@ async function loadFromServer() {
     }
 }
 async function initSets() {
-    try {
-        sets = await apiGetSets();
-    }
-    catch (_a) {
-        sets = [];
-        boardLoading = false;
-        boardFeedback('セットを読み込めませんでした。通信を確認して再試行してください。');
-        document.getElementById('boardRetry').hidden = false;
-        boardRefreshControls();
-        return;
-    }
-    // localStorage から前回のセットIDを復元
-    const saved = localStorage.getItem(SET_STORAGE_KEY);
-    const savedId = saved ? parseInt(saved, 10) : NaN;
-    if (!isNaN(savedId) && sets.some(s => s.id === savedId)) {
-        currentSetId = savedId;
-    }
-    else if (sets.length > 0) {
-        currentSetId = sets[0].id;
-    }
+    sets = await apiGetSets();
+    if (!sets.length)
+        throw new Error('セットを取得できませんでした');
+    const savedId = Number(localStorage.getItem(SET_STORAGE_KEY));
+    currentSetId = sets.some(s => s.id === savedId) ? savedId : sets[0].id;
     renderSetTabs();
+    boardRefreshControls();
 }
 // =========================================================
 // レンダリング
@@ -1014,11 +1006,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeDeleteZone();
     initializeColumnDropZones();
     initializeInputs();
-    void (async () => {
-        await initSets();
-        if (currentSetId !== null)
-            await loadFromServer();
-    })();
+    void loadFromServer();
     // Escape キーで削除モードキャンセル
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && deletePendingLocalId) {

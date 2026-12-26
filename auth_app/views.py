@@ -5,6 +5,7 @@ from django.contrib.auth.views import (
     LoginView, PasswordChangeView, PasswordChangeDoneView,
     PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 )
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect, resolve_url
 from django.views import generic
 from django.contrib.auth import get_user_model, login, logout
@@ -432,6 +433,13 @@ def account_remove(request, pk: int):
     else:
         messages.error(request, '現在のアカウントは解除できません。')
     return redirect('account_edit')
+
+
+@require_POST
+def account_logout_all(request: HttpRequest) -> HttpResponse:
+    """連携を維持したまま、このブラウザーの全アカウントの認証状態を破棄する。"""
+    logout(request)
+    return redirect('login')
 
 
 @require_POST

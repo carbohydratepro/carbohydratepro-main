@@ -5,6 +5,7 @@ urlpatterns = [
     path('', views.Login.as_view(), name='login'),
     path('login/', views.Login.as_view(), name='login'),
     path('logout/', views.account_logout_current, name='logout'),
+    path('logout/all/', views.account_logout_all, name='logout_all'),
     path('accounts/edit/', views.account_edit, name='account_edit'),
     path('accounts/select/', views.account_select, name='account_select'),
     path('accounts/add/', views.account_add, name='account_add'),

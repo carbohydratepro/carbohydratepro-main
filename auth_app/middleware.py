@@ -4,6 +4,7 @@ from collections.abc import Callable
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, Http404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.contrib import messages
 from django.shortcuts import redirect
 
@@ -83,6 +84,19 @@ class AdminSecurityMiddleware:
         else:
             ip = request.META.get('REMOTE_ADDR')
         return ip
+
+
+class PrivatePageCacheMiddleware:
+    """ログアウトやアカウント切替後に認証済みのHTMLを再利用させない。"""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        if request.user.is_authenticated and response.get('Content-Type', '').startswith('text/html'):
+            add_never_cache_headers(response)
+        return response
 
 
 class EmailVerificationMiddleware:

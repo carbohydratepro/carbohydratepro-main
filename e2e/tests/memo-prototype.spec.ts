@@ -3,6 +3,51 @@ import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { expectNoHorizontalOverflow, uniqueName } from "../fixtures/http";
 
 test.use({ serviceWorkers: "block" });
+for (const width of [390, 1280]) {
+  test(`E2E-MEMO-UI-002 変更したメモを閉じる前に破棄を確認する (${width}px)`, async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#e2e-memo-ui-002
+    await login(page, getCredentialsOrSkip());
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/carbohydratepro/memos/");
+    const create = page.getByRole("button", { name: /新規メモ/ });
+    const modal = page.locator("#createMemoModal");
+    const title = modal.getByLabel("タイトル", { exact: true });
+    const content = modal.getByLabel("詳細", { exact: true });
+    const confirm = page.getByRole("alertdialog", { name: /破棄しますか/ });
+    const resume = confirm.getByRole("button", { name: "編集を続ける" });
+    await create.click();
+    await expect(title).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await create.click();
+    await expect(title).toBeFocused();
+    await title.fill("作業中のメモ");
+    await content.fill("消さない本文");
+    await modal.getByLabel("お気に入り").check();
+    await page.keyboard.press("Escape");
+    await expect(resume).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    await expect(modal).toBeVisible();
+    await modal.getByRole("button", { name: "閉じる" }).click();
+    await resume.click();
+    await expect(confirm).toBeHidden();
+    await expect(title).toHaveValue("作業中のメモ");
+    await expect(content).toHaveValue("消さない本文");
+    await expect(modal.getByLabel("お気に入り")).toBeChecked();
+    await modal.click({ position: { x: 2, y: 2 } });
+    await confirm.getByRole("button", { name: "破棄する" }).click();
+    await expect(modal).toBeHidden();
+    await create.click();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveValue("");
+    await expect(content).toHaveValue("");
+    await modal.getByRole("button", { name: "キャンセル" }).click();
+    await expect(modal).toBeHidden();
+  });
+}
+
 test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを確認する", async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#e2e-memo-ui-001
   await login(page, getCredentialsOrSkip());
@@ -12,7 +57,7 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   await page.getByRole("button", { name: /新規メモ/ }).click();
   const modal = page.locator("#createMemoModal");
   await modal.getByLabel("タイトル", { exact: true }).fill(title);
-  await modal.locator('[name="memo_type"]').selectOption({ label: "E2Eメモ" });
+  await modal.getByLabel("種別", { exact: true }).selectOption({ label: "メモ" });
   await modal.locator('[name="content"]').fill('<img src=x onerror="window.memoUnsafe=true"> 試作メモ');
   await page.route("**/memos/create/", async route => {
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -22,6 +67,9 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   await expect(modal.getByRole("button", { name: "保存中…", exact: true })).toBeDisabled();
   await expect(modal.locator('[name="title"]')).toHaveAttribute("aria-invalid", "true");
   await expect(modal.locator('[name="title"]')).toHaveValue(title);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "編集を続ける" }).click();
+  await expect(modal.getByLabel("タイトル", { exact: true })).toHaveValue(title);
   await page.unroute("**/memos/create/");
   await Promise.all([page.waitForEvent("load"), modal.getByRole("button", { name: "登録", exact: true }).click()]);
   await expect(page.getByText("メモを保存しました。", { exact: true })).toBeVisible();
@@ -37,7 +85,14 @@ test("E2E-MEMO-UI-001 メモの保存状態・エラー・操作メニューを�
   await page.getByRole("button", { name: `${title}の操作`, exact: true }).click();
   await page.getByRole("button", { name: "編集する", exact: true }).click();
   await expect(page.locator("#editMemoModal").getByRole("heading", { name: "メモ編集" })).toBeVisible();
-  await page.locator("#editMemoModal").getByRole("button", { name: "キャンセル" }).click();
+  const edit = page.locator("#editMemoModal");
+  const editTitle = edit.getByLabel("タイトル", { exact: true });
+  await editTitle.fill(title + "変更");
+  await edit.getByRole("button", { name: "キャンセル" }).click();
+  await page.getByRole("button", { name: "編集を続ける" }).click();
+  await expect(editTitle).toHaveValue(title + "変更");
+  await editTitle.fill(title);
+  await edit.getByRole("button", { name: "キャンセル" }).click();
   await expect(page.locator("#editMemoModal")).toBeHidden();
   await page.getByRole("button", { name: `${title}の操作`, exact: true }).click();
   await page.getByRole("button", { name: "削除する", exact: true }).click();

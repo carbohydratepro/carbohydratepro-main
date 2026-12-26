@@ -130,6 +130,47 @@ function serializeMemoForm(form) {
 }
 // 試作: 共通の読み込み・保存状態と、入力を失わないエラー表示。
 let memoOpening = false;
+// Esc・背景・閉じるボタンをBootstrapの同じイベントで扱う。下書きは端末に保存しない。
+function guardMemoChanges(modal, form) {
+    const initial = serializeMemoForm(form);
+    const changed = () => serializeMemoForm(form) !== initial;
+    let confirming = false;
+    const onLeave = (event) => {
+        if (form.dataset.saving !== 'true' && !changed())
+            return;
+        event.preventDefault();
+        event.returnValue = '';
+    };
+    const release = () => {
+        $(modal).off('hide.bs.modal', onHide);
+        window.removeEventListener('beforeunload', onLeave);
+    };
+    const onHide = (event) => {
+        if (form.dataset.saving === 'true' || confirming) {
+            event.preventDefault();
+            return;
+        }
+        if (!changed())
+            return;
+        event.preventDefault();
+        confirming = true;
+        showConfirm({
+            container: modal,
+            message: '保存していない変更を破棄しますか？',
+            cancelLabel: '編集を続ける',
+            confirmLabel: '破棄する',
+            danger: true,
+            onCancel: () => { confirming = false; },
+            onConfirm: () => {
+                release();
+                $(modal).modal('hide');
+            },
+        });
+    };
+    $(modal).on('hide.bs.modal', onHide).one('hidden.bs.modal', release);
+    window.addEventListener('beforeunload', onLeave);
+    return release;
+}
 async function openMemoEditor(url, modalId) {
     var _a, _b, _c;
     if (requireDemoLogin())
@@ -166,6 +207,7 @@ async function openMemoEditor(url, modalId) {
             if (opener instanceof HTMLElement && opener.isConnected)
                 opener.focus();
         });
+        const release = guardMemoChanges(dialog.closest('.modal'), form);
         $(modalId).modal('show');
         form.addEventListener('submit', async (event) => {
             var _a, _b, _c;
@@ -189,9 +231,6 @@ async function openMemoEditor(url, modalId) {
             enabled.forEach(el => { el.disabled = true; });
             if (submit)
                 submit.textContent = '保存中…';
-            const preventClose = (e) => { if (form.dataset.saving === 'true')
-                e.preventDefault(); };
-            $(modalId).on('hide.bs.modal', preventClose);
             let saved = false;
             try {
                 const response = await fetch(form.action, {
@@ -204,6 +243,7 @@ async function openMemoEditor(url, modalId) {
                 const data = await response.json();
                 if (data.success) {
                     saved = true;
+                    release();
                     try {
                         sessionStorage.setItem('memoSavedNotice', '1');
                     }
@@ -241,7 +281,6 @@ async function openMemoEditor(url, modalId) {
                         submit.textContent = label;
                     (_c = form.querySelector('[aria-invalid="true"]')) === null || _c === void 0 ? void 0 : _c.focus();
                 }
-                $(modalId).off('hide.bs.modal', preventClose);
             }
         });
     }

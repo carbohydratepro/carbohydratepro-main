@@ -99,6 +99,50 @@ test('E2E-BOARD-UI-004 セット追加と名前変更をパネル内で操作す
   await expect(page.getByRole('button', { name: name + '改', exact: true })).toBeVisible();
 });
 
+test('E2E-BOARD-UI-006 セットとタスクの取得が終わるまで追加操作を無効にする', async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#board-mobile
+  const input = page.getByRole('textbox', { name: 'やること にタスクを追加' });
+  const addSet = page.getByRole('button', { name: 'セットを追加', exact: true });
+  const addTask = page.locator('#col-todo .kanban-add-btn');
+  for (const pattern of ['**/tasks/board/api/sets/', '**/tasks/board/api/?set_id=*']) {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(pattern, async route => {
+      await gate;
+      await route.continue();
+    }, { times: 1 });
+    const pending = page.waitForRequest(pattern);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await pending;
+    try {
+      await expect(input).toBeDisabled();
+      await expect(addTask).toBeDisabled();
+      await expect(addSet).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(input).toBeEnabled();
+    await expect(addTask).toBeEnabled();
+    await expect(addSet).toBeEnabled();
+  }
+  await addSet.tap();
+  await expect(page.getByRole('dialog', { name: 'セットを追加' })).toBeVisible();
+});
+
+test('E2E-BOARD-UI-007 読み込み失敗後も再試行で操作可能になる', async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#board-mobile
+  await page.route('**/tasks/board/api/sets/', route => route.fulfill({ json: { sets: [] } }), { times: 1 });
+  await page.reload();
+  const retry = page.getByRole('button', { name: 'もう一度読み込む' });
+  const input = page.getByRole('textbox', { name: 'やること にタスクを追加' });
+  await expect(retry).toBeVisible();
+  await expect(input).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'セットを追加' })).toBeDisabled();
+  await retry.tap();
+  await expect(input).toBeEnabled();
+  await expect(retry).toBeHidden();
+});
+
 test.describe('デスクトップとデモ', () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
   test('E2E-BOARD-UI-005 PCの3列・キーボード編集とデモを維持する', async ({ page }) => {
@@ -108,6 +152,8 @@ test.describe('デスクトップとデモ', () => {
     await page.locator('#input-todo').press('Enter');
     const task = page.getByRole('button', { name: title, exact: true });
     await expect(task).toBeEnabled();
+    await page.reload();
+    await expect(task).toHaveCount(1);
     await expect(page.locator('.kanban-column:visible')).toHaveCount(3);
     await task.focus();
     await page.keyboard.press('Enter');

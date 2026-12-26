@@ -13,6 +13,7 @@ interface UndoToastOptions {
 }
 
 interface ConfirmOptions {
+    container?: HTMLElement;  // モーダル内ではフォーカスをその内側に保つ
     message: string;
     confirmLabel?: string;
     cancelLabel?: string;
@@ -57,14 +58,14 @@ function showConfirm(options: ConfirmOptions): void {
     actions.append(cancelBtn, confirmBtn);
     dialog.append(text, actions);
     overlay.appendChild(dialog);
-    document.body.appendChild(overlay);
+    (options.container ?? document.body).appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('show'));
 
     let settled = false;
     const close = (confirmed: boolean): void => {
         if (settled) return;
         settled = true;
-        document.removeEventListener('keydown', onKey);
+        document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('focusin', keepFocus);
         overlay.classList.remove('show');
         if (previousFocus?.isConnected) previousFocus.focus();
@@ -74,7 +75,11 @@ function showConfirm(options: ConfirmOptions): void {
     };
 
     function onKey(e: KeyboardEvent): void {
-        if (e.key === 'Escape') { e.preventDefault(); close(false); }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            close(false);
+        }
         if (e.key === 'Tab') {
             e.preventDefault();
             (document.activeElement === cancelBtn ? confirmBtn : cancelBtn).focus();
@@ -88,7 +93,8 @@ function showConfirm(options: ConfirmOptions): void {
     cancelBtn.addEventListener('click', () => close(false));
     confirmBtn.addEventListener('click', () => close(true));
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(false); });
-    document.addEventListener('keydown', onKey);
+    // 親モーダルのEscで開いた直後に、同じキーで閉じないようにする。
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('focusin', keepFocus);
     cancelBtn.focus();
 }

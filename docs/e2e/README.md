@@ -71,7 +71,7 @@ E2E_ALLOW_AUTH_SKIP=1 npm run test:e2e -- e2e/tests/public.spec.ts
 
 ## 仕様との紐づけ
 
-- リリース前の包括チェックリスト: `test.md`
+- [リリース前の確認項目](release-checklist.md)
 - Playwright 化ルール: `docs/e2e/rules.md`
 - 自動化ケースの詳細仕様: `docs/e2e/release-test-spec.md`
 - テストコード: `e2e/tests/*.spec.ts`

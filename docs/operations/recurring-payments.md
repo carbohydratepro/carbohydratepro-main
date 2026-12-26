@@ -14,7 +14,9 @@
 - **実行時刻**: 毎日0時（日本時間）
 - **実行コマンド**: `python manage.py execute_recurring_payments`
 
-### cronコンテナの起動
+### 開発環境でのcronコンテナの起動
+
+以下のコマンドは開発用です。本番の構成と操作は[本番運用・容量管理](production-maintenance.md)を参照してください。
 
 ```bash
 docker-compose -f docker-compose-dev.yml up -d

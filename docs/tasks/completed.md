@@ -5,7 +5,7 @@
 - **実装日時**: 2026-07-11 01:30
 
 ## UXバグまとめ修正（タイトル・全削除確認・削除a11y・デモ通知）
-- **実装内容**: task.md の確定バグ4件をまとめて修正。①プロフィール編集/パスワード変更のページタイトルが「サインアップ」のままだった問題（共用テンプレート `user_form.html` に `page_title` を渡して修正）。②一時タスクの「全削除」「セット削除」の `window.confirm` 依存（ブラウザ固着の恐れ）を、`toast.ts` に追加したアプリ内確認ダイアログ `showConfirm` に置き換え。③一時タスクの削除オーバーレイを `<div>` から `aria-label` 付き `<button>` に変更（キーボード・支援技術・テストから操作可能に）。④デモの家計簿登録で意図的な reject が原因のエラーalert/コンソールエラーが出ていたのを抑制（サインアップモーダルのみ表示）。あわせて、UI刷新でモバイルの固定フッター被りが解消済み、本番は `DEBUG=False` で404が内部情報を出さないことを確認し、task.md の該当2項目も整理。Djangoテスト3件・E2E 3件（E2E-UNDO-003/004、E2E-DEMO-002）追加。
+- **実装内容**: docs/tasks/backlog.md の確定バグ4件をまとめて修正。①プロフィール編集/パスワード変更のページタイトルが「サインアップ」のままだった問題（共用テンプレート `user_form.html` に `page_title` を渡して修正）。②一時タスクの「全削除」「セット削除」の `window.confirm` 依存（ブラウザ固着の恐れ）を、`toast.ts` に追加したアプリ内確認ダイアログ `showConfirm` に置き換え。③一時タスクの削除オーバーレイを `<div>` から `aria-label` 付き `<button>` に変更（キーボード・支援技術・テストから操作可能に）。④デモの家計簿登録で意図的な reject が原因のエラーalert/コンソールエラーが出ていたのを抑制（サインアップモーダルのみ表示）。あわせて、UI刷新でモバイルの固定フッター被りが解消済み、本番は `DEBUG=False` で404が内部情報を出さないことを確認し、docs/tasks/backlog.md の該当2項目も整理。Djangoテスト3件・E2E 3件（E2E-UNDO-003/004、E2E-DEMO-002）追加。
 - **実装日時**: 2026-07-10 06:00
 
 ## 削除のUndoトーストと選択モード一括削除
@@ -49,7 +49,7 @@
 - **実装日時**: 2026-03-15 22:39
 
 ## トップ画面の改修
-- **実装内容**: ①ログイン済みユーザーのCTAを「家計簿へ」から「マイページへ」に変更。②各画面（家計簿・タスク管理・メモ・習慣トラッカー・買い物リスト・一時タスク）の説明カードを追加。③更新履歴をシンプルなリスト形式に変更し、max-height: 180px でスクロール表示に。④done.md の内容をもとに更新履歴を最新化（粒度は月単位）。
+- **実装内容**: ①ログイン済みユーザーのCTAを「家計簿へ」から「マイページへ」に変更。②各画面（家計簿・タスク管理・メモ・習慣トラッカー・買い物リスト・一時タスク）の説明カードを追加。③更新履歴をシンプルなリスト形式に変更し、max-height: 180px でスクロール表示に。④docs/tasks/completed.md の内容をもとに更新履歴を最新化（粒度は月単位）。
 - **実装日時**: 2026-03-15 00:00
 
 ## マイページ画面の改善
@@ -109,11 +109,11 @@
 - **実装日時**: 2026-03-01 02:30
 
 ## 監視スクリプトの状態確認と改善
-- **実装内容**: 監視スクリプト（check_security_log, check_debug_log）の状況を確認し、Docker環境に統合。ホスト環境にcronがインストールされておらず、監視スクリプトが過去に一度も実行されていないことを確認。crontabにセキュリティログ監視（1分ごと）とデバッグログ監視（5分ごと）を追加。SECURITY_MONITORING_SETUP.mdをDocker環境向けに全面改訂（Windows環境の記述を削除、Docker環境での手動テスト方法を追記、トラブルシューティングをDocker向けに更新）。非推奨のcheck_security.sh/batと不要なbatファイル（check_security_only.bat, check_debug_only.bat）をすべて削除。スクリプトファイルに実行権限を付与。Docker管理方式を推奨実装として確定。
+- **実装内容**: 監視スクリプト（check_security_log, check_debug_log）の状況を確認し、Docker環境に統合。ホスト環境にcronがインストールされておらず、監視スクリプトが過去に一度も実行されていないことを確認。crontabにセキュリティログ監視（1分ごと）とデバッグログ監視（5分ごと）を追加。[当時の監視手順書](../archive/notes/SECURITY_MONITORING_SETUP.md)をDocker環境向けに全面改訂（Windows環境の記述を削除、Docker環境での手動テスト方法を追記、トラブルシューティングをDocker向けに更新）。非推奨のcheck_security.sh/batと不要なbatファイル（check_security_only.bat, check_debug_only.bat）をすべて削除。スクリプトファイルに実行権限を付与。Docker管理方式を推奨実装として確定。
 - **実装日時**: 2026-02-15 19:07
 
 ## 家計簿機能の定期支払仕様変更
-- **実装内容**: 定期支払いをcronで自動実行する仕組みを実装。本番環境・ローカル環境の両方にcronサービスを追加（docker-compose.yml、docker-compose-dev.yml）。Dockerfile.cronとcrontabファイルを作成し、毎日0時に自動実行されるよう設定。CRON_SETUP.mdを作成してcron設定の詳細と手動テスト方法を記載。定期支払い画面（recurring_list.html）から手動実行ボタンを削除し、自動実行される旨の説明を追加。views.pyとurls.pyから手動実行用のexecute_recurring_paymentsビュー・URL設定を削除。本番環境への変更ルール（.claude/rules/production.md）を追加。
+- **実装内容**: 定期支払いをcronで自動実行する仕組みを実装。本番環境・ローカル環境の両方にcronサービスを追加（docker-compose.yml、docker-compose-dev.yml）。Dockerfile.cronとcrontabファイルを作成し、毎日0時に自動実行されるよう設定。[定期支払いの手順書](../operations/recurring-payments.md)を作成してcron設定の詳細と手動テスト方法を記載。定期支払い画面（recurring_list.html）から手動実行ボタンを削除し、自動実行される旨の説明を追加。views.pyとurls.pyから手動実行用のexecute_recurring_paymentsビュー・URL設定を削除。本番環境への変更ルール（.claude/rules/production.md）を追加。
 - **実装日時**: 2026-02-15 02:14
 
 ## タスク管理機能の改善

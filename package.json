@@ -13,7 +13,7 @@
     "@playwright/test": "^1.60.0",
     "@types/jquery": "^3.5.32",
     "@types/node": "^25.9.3",
-    "bootstrap": "4.6.2",
+    "bootstrap": "5.3.9",
     "chart.js": "4.5.1",
     "jquery": "3.7.1",
     "popper.js": "1.16.1",

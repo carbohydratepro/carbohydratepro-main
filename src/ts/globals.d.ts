@@ -107,6 +107,7 @@ declare class Chart {
   data: ChartData;
   options: ChartOptions;
   constructor(ctx: CanvasRenderingContext2D, config: ChartConfig);
+  destroy(): void;
   resize(): void;
   update(mode?: string): void;
 }

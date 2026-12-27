@@ -1,0 +1,7 @@
+{% load l10n %}
+<title>{% block title %}{% endblock %}</title>
+{% block extra_css %}{% endblock %}
+<main class="app-main" id="mainContent" tabindex="-1" data-screen="{{ request.app_screen }}" data-owner="{{ user.pk|unlocalize }}">
+  {% block list_scripts %}{% endblock %}
+  {% block content %}{% endblock %}
+</main>

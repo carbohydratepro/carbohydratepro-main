@@ -139,14 +139,12 @@ def get_transactions(
 
 def get_summary(transactions_qs: QuerySet) -> dict[str, Decimal | float]:
     """月合計の収入・支出・純残高を返す。"""
-    total_income: Decimal = (
-        transactions_qs.filter(transaction_type='income').aggregate(Sum('amount'))['amount__sum']
-        or Decimal('0')
+    sums = transactions_qs.aggregate(
+        income=Sum('amount', filter=Q(transaction_type='income')),
+        expense=Sum('amount', filter=Q(transaction_type='expense')),
     )
-    total_expense: Decimal = (
-        transactions_qs.filter(transaction_type='expense').aggregate(Sum('amount'))['amount__sum']
-        or Decimal('0')
-    )
+    total_income = sums['income'] or Decimal('0')
+    total_expense = sums['expense'] or Decimal('0')
     net_balance: float = float(total_income) - float(total_expense)
     return {'total_income': total_income, 'total_expense': total_expense, 'net_balance': net_balance}
 

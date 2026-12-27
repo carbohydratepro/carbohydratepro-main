@@ -1,4 +1,4 @@
-{% extends "app/base.html" %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load static %}
 {% load app_filters %}
 {% load l10n %}
@@ -8,8 +8,8 @@
 {% block og_title %}{% if is_demo %}家計簿デモ | Life management{% else %}家計簿 | Life management{% endif %}{% endblock %}
 {% block og_description %}{% if is_demo %}家計簿機能のデモ。収入・支出の記録、月別グラフ、カテゴリ別集計を体験できます。{% endif %}{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'app/modal.css' %}">
-<link rel="stylesheet" href="{% static 'app/transaction.css' %}">
+<link data-screen-style rel="stylesheet" href="{% static 'app/modal.css' %}">
+<link data-screen-style rel="stylesheet" href="{% static 'app/transaction.css' %}">
 {% endblock %}
 {% block list_scripts %}<script defer src="{% static 'app/bulk_delete.js' %}"></script>{% endblock %}
 {% block content %}
@@ -64,7 +64,7 @@
             <input type="hidden" name="view_mode" value="{{ view_mode }}">
             {% if view_mode == 'year' %}
             {% localize off %}
-            <select id="target_date" name="target_date" class="date-filter-control form-control form-control-sm" onchange="this.form.submit()">
+            <select id="target_date" name="target_date" class="date-filter-control form-control form-control-sm" onchange="this.form.requestSubmit()">
                 {% for y in year_range %}
                 <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}年</option>
                 {% endfor %}
@@ -72,7 +72,7 @@
             {% endlocalize %}
             {% else %}
             <input type="month" id="target_date" name="target_date" aria-label="対象月" class="date-filter-control form-control form-control-sm"
-                   value="{{ default_target_date }}" onchange="this.form.submit()">
+                   value="{{ default_target_date }}" onchange="this.form.requestSubmit()">
             {% endif %}
         </form>
     </div>
@@ -164,7 +164,7 @@
                         </div>
                         <div class="col-6 col-md-3 mt-1 d-flex align-items-center">
                             <label for="per_page" class="form-label small mb-0 mr-2">件数</label>
-                            <select name="per_page" id="per_page" class="form-control form-control-sm" onchange="this.form.submit()" style="max-width: 100px;">
+                            <select name="per_page" id="per_page" class="form-control form-control-sm" onchange="this.form.requestSubmit()" style="max-width: 100px;">
                                 {% for size in per_page_options %}
                                 <option value="{{ size }}" {% if per_page|stringformat:"s" == size %}selected{% endif %}>{{ size }}</option>
                                 {% endfor %}
@@ -353,17 +353,15 @@
 
 <script src="{% static 'app/vendor/chart.umd.js' %}" defer></script>
 <script src="{% static 'app/transaction.js' %}" defer></script>
-<script>
+<div hidden id="expense-chart-data"
     {% if view_mode == 'year' %}
-    window.monthlyData = JSON.parse('{{ monthly_chart_data_json|escapejs }}');
+      data-monthly-data="{{ monthly_chart_data_json }}"
     {% else %}
-    window.categoryData = JSON.parse('{{ category_data_json|escapejs }}');
-    window.expenseData = JSON.parse('{{ expense_data_json|escapejs }}');
-    window.balanceData = JSON.parse('{{ balance_data_json|escapejs }}');
-    window.majorCategoryData = JSON.parse('{{ major_category_data_json|escapejs }}');
-    window.comparisonData = JSON.parse('{{ comparison_data_json|escapejs }}');
-    {% endif %}
-</script>
+      data-category-data="{{ category_data_json }}" data-expense-data="{{ expense_data_json }}"
+      data-balance-data="{{ balance_data_json }}" data-major-category-data="{{ major_category_data_json }}"
+      data-comparison-data="{{ comparison_data_json }}"
+    {% endif %}></div>
+
 
 <p class="text-muted small text-center mt-2"><i class="fas fa-info-circle"></i> 長押し（0.5秒）で削除、ダブルタップで編集</p>
 

@@ -99,11 +99,20 @@ test('E2E-BOARD-UI-004 セット追加と名前変更をパネル内で操作す
   await expect(page.getByRole('button', { name: name + '改', exact: true })).toBeVisible();
 });
 
+// 旧形式のHTML（初期データなし）も段階配信・再試行時に利用できることを確認する。
+async function withoutInitialBoard(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => document.getElementById('initial-board')?.remove(),
+      { capture: true, once: true });
+  });
+}
+
 test('E2E-BOARD-UI-006 セットとタスクの取得が終わるまで追加操作を無効にする', async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#board-mobile
   const input = page.getByRole('textbox', { name: 'やること にタスクを追加' });
   const addSet = page.getByRole('button', { name: 'セットを追加', exact: true });
   const addTask = page.locator('#col-todo .kanban-add-btn');
+  await withoutInitialBoard(page);
   for (const pattern of ['**/tasks/board/api/sets/', '**/tasks/board/api/?set_id=*']) {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
@@ -131,6 +140,7 @@ test('E2E-BOARD-UI-006 セットとタスクの取得が終わるまで追加操
 
 test('E2E-BOARD-UI-007 読み込み失敗後も再試行で操作可能になる', async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#board-mobile
+  await withoutInitialBoard(page);
   await page.route('**/tasks/board/api/sets/', route => route.fulfill({ json: { sets: [] } }), { times: 1 });
   await page.reload();
   const retry = page.getByRole('button', { name: 'もう一度読み込む' });

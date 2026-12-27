@@ -13,6 +13,8 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.timezone import make_aware
 
+from app.panels import panel
+
 from .expenses.models import Transaction
 from .habit import selectors as habit_selectors
 from .memo.models import Memo
@@ -122,6 +124,7 @@ def build_dashboard_context(user: Any) -> dict[str, Any]:
 
 
 @login_required
+@panel
 def dashboard(request: HttpRequest) -> HttpResponse:
     """統合ダッシュボードを表示する。"""
     context = build_dashboard_context(request.user)

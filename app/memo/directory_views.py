@@ -10,6 +10,8 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.vary import vary_on_headers
 
 from .directories import descendants, folder_path, owned_folder
+from app.panels import with_list
+from .views import memo_list
 from .directory_forms import DirectoryActionForm
 from .directory_services import change_directory
 from .models import Memo, MemoFolder
@@ -36,6 +38,7 @@ def memo_detail(request: HttpRequest, memo_id: int) -> HttpResponse:
 @login_required
 @never_cache
 @vary_on_headers('X-Requested-With')
+@with_list(memo_list)
 @require_http_methods(['GET', 'POST'])
 def directory_action(request: HttpRequest, kind: str, action: str, object_id: int | None = None) -> HttpResponse:
     fragment = request.headers.get('X-Requested-With') == 'XMLHttpRequest'

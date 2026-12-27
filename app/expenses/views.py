@@ -11,6 +11,8 @@ from django.utils import timezone
 
 from app.ordering import move_owned_item, next_sort_order
 
+from app.panels import panel, with_list
+
 from .forms import CategoryForm, PaymentMethodForm, RecurringPaymentForm, TransactionForm
 from .models import Budget, Category, PaymentMethod, RecurringPayment, Transaction
 from . import selectors, services
@@ -55,7 +57,7 @@ def _render_expenses_list(
     """グラフ絞り込み時は取引一覧だけを返す。"""
     template_name = (
         'app/expenses/_transaction_list.html'
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' and request.method == 'GET'
         else 'app/expenses/list.html'
     )
     return render(request, template_name, context)
@@ -111,6 +113,7 @@ def budget_view(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@panel
 def expenses_list(request: HttpRequest) -> HttpResponse:
     from datetime import datetime as dt
     view_mode = request.GET.get('view_mode', 'month')
@@ -174,9 +177,14 @@ def expenses_list(request: HttpRequest) -> HttpResponse:
     if view_mode == 'year':
         start_date, end_date, current_year = selectors.get_year_date_range(target_date_str)
         transactions_qs = selectors.get_transactions(request.user, start_date, end_date, **common_filter_kwargs)
-        transactions_count = transactions_qs.count()
         paginator = Paginator(transactions_qs, per_page)
         transactions_page = paginator.get_page(request.GET.get('page'))
+        transactions_count = paginator.count
+        if request.method == 'GET' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return _render_expenses_list(request, {
+                'transactions_count': transactions_count, 'transactions_page': transactions_page,
+                **filter_context,
+            })
         summary = selectors.get_summary(transactions_qs)
         monthly_chart_data_json = selectors.build_monthly_chart_data(transactions_qs, current_year)
         current_month_str = dt.now().strftime('%Y-%m')
@@ -210,9 +218,14 @@ def expenses_list(request: HttpRequest) -> HttpResponse:
     # 月表示モード
     start_date, end_date, date_range = selectors.get_date_range(target_date_str)
     transactions_qs = selectors.get_transactions(request.user, start_date, end_date, **common_filter_kwargs)
-    transactions_count = transactions_qs.count()
     paginator = Paginator(transactions_qs, per_page)
     transactions_page = paginator.get_page(request.GET.get('page'))
+    transactions_count = paginator.count
+    if request.method == 'GET' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return _render_expenses_list(request, {
+            'transactions_count': transactions_count, 'transactions_page': transactions_page,
+            **filter_context,
+        })
     summary = selectors.get_summary(transactions_qs)
 
     category_data_json = selectors.build_category_chart_data(transactions_qs)
@@ -257,6 +270,7 @@ def expenses_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(expenses_list)
 def create_expenses(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         form = TransactionForm(request.POST, user=request.user)
@@ -369,6 +383,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(expenses_list)
 def edit_expenses(request: HttpRequest, transaction_id: int) -> HttpResponse:
     transaction = get_object_or_404(Transaction, id=transaction_id, user=request.user)
     if request.method == 'POST':
@@ -388,12 +403,15 @@ def edit_expenses(request: HttpRequest, transaction_id: int) -> HttpResponse:
 
 
 @login_required
+@with_list(expenses_list)
 def delete_expenses(request: HttpRequest, transaction_id: int) -> HttpResponse:
     from ..deletion import archive_and_delete
 
     transaction = get_object_or_404(Transaction, id=transaction_id, user=request.user)
     if request.method == 'POST':
         archive_and_delete(transaction, request.user)
+        if request.headers.get('X-App-View') == '1':
+            return JsonResponse({'success': True})
         messages.success(request, '取引を削除しました。ごみ箱から元に戻せます。')
     return redirect('expense_list')
 

@@ -7,12 +7,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from app.panels import panel, private_data
+
 from .forms import HabitForm
 from .models import Habit, HabitRecord
 from . import selectors
 
 
 @login_required
+@panel
 def habit_dashboard(request: HttpRequest) -> HttpResponse:
     today = timezone.localdate()
     min_date = today - timedelta(days=6)
@@ -142,6 +145,7 @@ def toggle_habit(request: HttpRequest) -> JsonResponse:
 
 
 @login_required
+@private_data
 def habit_status_json(request: HttpRequest) -> JsonResponse:
     """指定日の習慣状態を返す AJAX エンドポイント。週/年ビューの詳細表示にも使用するため過去全日付に対応。"""
     today = timezone.localdate()
@@ -168,6 +172,7 @@ def habit_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@private_data
 def habit_heatmap_json(request: HttpRequest) -> JsonResponse:
     """年指定のヒートマップデータを返す AJAX エンドポイント。"""
     today = timezone.localdate()

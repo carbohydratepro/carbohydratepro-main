@@ -92,44 +92,37 @@ function toggleFavorite(memoId, button) {
         return;
     if (!(button instanceof HTMLButtonElement) || button.disabled)
         return;
+    const original = button.dataset.favorite === 'true';
+    const paint = (favorite) => {
+        button.setAttribute('aria-pressed', String(favorite));
+        button.dataset.favorite = String(favorite);
+        button.title = favorite ? 'お気に入り解除' : 'お気に入り';
+        const icon = button.querySelector('i');
+        if (icon)
+            icon.className = favorite ? 'fas fa-star' : 'far fa-star';
+    };
     button.disabled = true;
-    fetch(`/carbohydratepro/memos/toggle-favorite/${memoId}/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': ((_a = document.querySelector('[name=csrfmiddlewaretoken]')) === null || _a === void 0 ? void 0 : _a.value) || '',
-            'Content-Type': 'application/json',
-        },
-    })
-        .then(response => { if (!response.ok)
-        throw new Error('request'); return response.json(); })
-        .then(data => {
-        if (data.success) {
-            button.setAttribute('aria-pressed', String(data.is_favorite));
-            const icon = button.querySelector('i');
-            if (data.is_favorite) {
-                if (icon)
-                    icon.className = 'fas fa-star';
-                button.setAttribute('data-favorite', 'true');
-                button.setAttribute('title', 'お気に入り解除');
-            }
-            else {
-                if (icon)
-                    icon.className = 'far fa-star';
-                button.setAttribute('data-favorite', 'false');
-                button.setAttribute('title', 'お気に入り');
-            }
-            showMemoSuccess(data.is_favorite ? 'お気に入りに追加しました。' : 'お気に入りを解除しました。');
-            if (!data.is_favorite && new URL(location.href).searchParams.get('favorite') === 'true') {
-                void refreshMemoExplorer().catch(() => showToast('変更しました。一覧を更新できませんでした。', 'error'));
-            }
-        }
-        else {
-            throw new Error('request');
-        }
-    })
-        .catch(error => { if (!(error instanceof Error && error.message === 'demo'))
-        showToast('変更できませんでした。もう一度お試しください。', 'error'); })
-        .then(() => { button.disabled = false; });
+    paint(!original);
+    void fetch('/carbohydratepro/memos/toggle-favorite/' + memoId + '/', {
+        method: 'POST', redirect: 'error',
+        headers: { 'X-CSRFToken': ((_a = document.querySelector('[name=csrfmiddlewaretoken]')) === null || _a === void 0 ? void 0 : _a.value) || '' },
+        body: new URLSearchParams({ favorite: original ? '0' : '1' }),
+    }).then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.success)
+            throw new Error('favorite');
+        if (!button.isConnected)
+            return;
+        paint(data.is_favorite);
+        showMemoSuccess(data.is_favorite ? 'お気に入りに追加しました。' : 'お気に入りを解除しました。');
+        if (!data.is_favorite && new URL(location.href).searchParams.get('favorite') === 'true')
+            void refreshMemoExplorer().catch(() => showToast('変更しました。一覧を更新できませんでした。', 'error'));
+    }).catch(() => {
+        if (!button.isConnected)
+            return;
+        paint(original);
+        showToast('変更結果を確認できませんでした。表示を元に戻しました。', 'error');
+    }).then(() => { button.disabled = false; });
 }
 // フォームデータをURLSearchParams形式に変換
 function serializeMemoForm(form) {
@@ -188,7 +181,9 @@ async function openMemoEditor(url, modalId) {
     const active = document.activeElement;
     const opener = (_b = (_a = active === null || active === void 0 ? void 0 : active.closest('.memo-item-actions')) === null || _a === void 0 ? void 0 : _a.querySelector('[data-toggle="dropdown"]')) !== null && _b !== void 0 ? _b : active;
     try {
-        const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const response = await fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: AppPage.signal(),
+        });
         if (!response.ok || response.redirected)
             throw new Error('load');
         const html = await response.text();
@@ -261,7 +256,7 @@ async function openMemoEditor(url, modalId) {
         const release = guardMemoChanges(dialog.closest('.modal'), form);
         $(modalId).modal('show');
         form.addEventListener('submit', async (event) => {
-            var _a, _b, _c;
+            var _a, _b, _c, _d;
             event.preventDefault();
             if (form.dataset.saving === 'true' || !navigator.onLine)
                 return;
@@ -286,21 +281,23 @@ async function openMemoEditor(url, modalId) {
                 submit.textContent = '保存中…';
             let saved = false;
             try {
-                const response = await fetch(form.action, {
+                const list = document.querySelector('[data-bulk-select-links]');
+                const response = await fetch(list ? AppPage.action(form.action) : form.action, {
                     method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    headers: list ? memoHeaders() : { 'X-Requested-With': 'XMLHttpRequest' },
                     body,
                 });
                 if ((!response.ok && response.status !== 409) || response.redirected)
                     throw new Error('save');
-                const data = await response.json();
+                const updated = !!list && response.headers.get('X-App-Owner') === ((_b = document.getElementById('mainContent')) === null || _b === void 0 ? void 0 : _b.dataset.owner);
+                const data = updated ? { success: true } : await response.json();
                 if (data.success) {
                     saved = true;
                     release();
                     form.dataset.saving = 'false';
                     $(modalId).modal('hide');
                     if (document.querySelector('[data-bulk-select-links]')) {
-                        await refreshMemoExplorer();
+                        await refreshMemoExplorer(location.href, false, updated ? response : undefined);
                         showMemoSuccess('変更を反映しました。');
                     }
                     else
@@ -309,7 +306,7 @@ async function openMemoEditor(url, modalId) {
                 else {
                     notice.textContent = '入力内容を確認してください。';
                     notice.classList.remove('d-none');
-                    Object.entries((_b = data.errors) !== null && _b !== void 0 ? _b : {}).forEach(([name, errors]) => {
+                    Object.entries((_c = data.errors) !== null && _c !== void 0 ? _c : {}).forEach(([name, errors]) => {
                         var _a;
                         const field = form.elements.namedItem(name);
                         if (!(field instanceof HTMLElement)) {
@@ -326,7 +323,7 @@ async function openMemoEditor(url, modalId) {
                     });
                 }
             }
-            catch (_d) {
+            catch (_e) {
                 if (saved)
                     showToast('保存しましたが、一覧を更新できませんでした。再読み込みして確認してください。', 'error');
                 else {
@@ -341,12 +338,14 @@ async function openMemoEditor(url, modalId) {
                     enabled.forEach(el => { el.disabled = false; });
                     if (submit)
                         submit.textContent = label;
-                    (_c = form.querySelector('[aria-invalid="true"]')) === null || _c === void 0 ? void 0 : _c.focus();
+                    (_d = form.querySelector('[aria-invalid="true"]')) === null || _d === void 0 ? void 0 : _d.focus();
                 }
             }
         });
     }
     catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError')
+            return;
         if (!(error instanceof Error && error.message === 'demo'))
             showToast('メモを読み込めませんでした。もう一度お試しください。', 'error');
     }
@@ -441,7 +440,8 @@ function initMemoDoubleClick() {
     });
 }
 // ページ読み込み時にフィルターを初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['memo_list'], () => {
+    var _a;
     document.querySelectorAll('[data-memo-notice]').forEach(notice => {
         var _a;
         const message = (_a = notice.textContent) !== null && _a !== void 0 ? _a : '';
@@ -455,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sessionStorage.removeItem('memoSavedNotice');
         showMemoSuccess('メモを保存しました。');
     }
-    document.addEventListener('click', event => {
+    (_a = document.getElementById('mainContent')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', event => {
         var _a, _b;
         const target = event.target instanceof Element ? event.target.closest('[data-memo-delete-url]') : null;
         if (!target)

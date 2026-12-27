@@ -47,7 +47,7 @@ function syncExpenseFilterForm(url) {
     });
 }
 async function updateExpenseList(url) {
-    var _a;
+    var _a, _b;
     const listRegion = document.getElementById('transactionListRegion');
     if (!(listRegion instanceof HTMLElement))
         return;
@@ -64,15 +64,15 @@ async function updateExpenseList(url) {
         status.textContent = '記録一覧を更新しています…';
     try {
         const response = await fetch(url.toString(), {
-            headers: {
-                'Accept': 'text/html',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
+            headers: Object.assign(Object.assign({}, AppPage.headers()), { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' }),
             signal: controller.signal,
         });
         if (!response.ok || response.redirected) {
             throw new Error(`ステータス: ${response.status}`);
         }
+        const owner = (_b = document.getElementById('mainContent')) === null || _b === void 0 ? void 0 : _b.dataset.owner;
+        if (owner && response.headers.get('X-App-Owner') !== owner)
+            throw new Error('owner');
         const html = await response.text();
         if (expenseListAbortController !== controller)
             return;
@@ -204,30 +204,7 @@ async function submitModalForm(form, modalSelector) {
     // エラー表示をクリア
     document.querySelectorAll('.field-error').forEach(el => el.remove());
     document.querySelectorAll('input, select, textarea').forEach(el => el.classList.remove('is-invalid'));
-    try {
-        const response = await fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: serializeForm(form),
-        });
-        const data = await response.json();
-        if (data.success) {
-            $(modalSelector).modal('hide');
-            location.reload();
-        }
-        else if (data.errors) {
-            displayFormErrors(data.errors);
-        }
-        else {
-            alert('エラーが発生しました。入力内容を確認してください。');
-        }
-    }
-    catch (_a) {
-        alert('保存に失敗しました。');
-    }
+    await AppPage.save(form.action, new URLSearchParams(serializeForm(form)), modalSelector, displayFormErrors);
 }
 // 編集モーダル関連
 async function openEditModal(transactionId) {
@@ -296,7 +273,7 @@ async function openCreateModal(createUrl = '/carbohydratepro/expenses/create/') 
     }
 }
 // 入力フィールドの初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['expenses_list'], () => {
     // 日付フィールドのdatepicker設定
     document.querySelectorAll('.datepicker').forEach(el => {
         el.addEventListener('click', () => el.showPicker());
@@ -494,9 +471,7 @@ function initializeExpenseChartCollapses() {
             });
         });
     });
-    window.matchMedia('(min-width: 768px)').addEventListener('change', () => {
-        initializeVisibleExpenseCharts();
-    });
+    window.matchMedia('(min-width: 768px)').addEventListener('change', initializeVisibleExpenseCharts, { signal: AppPage.signal() });
 }
 let expenseComparisonChart = null;
 const EXPENSE_COMPARISON_STORAGE_KEY = 'expenseComparisonVisible';
@@ -777,7 +752,20 @@ function initTransactionDoubleClick(container = document) {
     });
 }
 // ページ読み込み後にグラフとフィルターを初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['expenses_list'], () => {
+    const source = document.getElementById('expense-chart-data');
+    const keys = ['categoryData', 'expenseData', 'balanceData', 'majorCategoryData', 'comparisonData', 'monthlyData'];
+    for (const key of keys) {
+        const value = source.dataset[key];
+        Reflect.set(window, key, value ? JSON.parse(value) : undefined);
+    }
+    AppPage.signal().addEventListener('abort', () => {
+        expenseListAbortController === null || expenseListAbortController === void 0 ? void 0 : expenseListAbortController.abort();
+        activeExpenseCharts.forEach(chart => chart.destroy());
+        activeExpenseCharts.length = activeBarCharts.length = 0;
+        expenseComparisonChart = null;
+        keys.forEach(key => Reflect.deleteProperty(window, key));
+    });
     initializeVisibleExpenseCharts();
     initializeExpenseFilters();
     initializeExpenseComparisonToggle();

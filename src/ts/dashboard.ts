@@ -60,7 +60,7 @@ const displayWeather = async (latitude: number, longitude: number, status: HTMLE
   status.textContent = `${label} ${Math.round(current.temperature_2m)}℃ ${ranges} ${rainText}`.trim();
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['dashboard'], () => {
   const panel = document.querySelector<HTMLElement>('[data-weather-panel]');
   const status = panel?.querySelector<HTMLElement>('[data-weather-status]');
   const button = panel?.querySelector<HTMLButtonElement>('[data-weather-load]');

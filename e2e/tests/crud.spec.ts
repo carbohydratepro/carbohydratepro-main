@@ -9,6 +9,7 @@ import {
   postForm,
   postJson,
   submitAndWaitForNavigation,
+  submitAndWaitForPanel,
   putJson,
   uniqueName,
 } from "../fixtures/http";
@@ -58,7 +59,7 @@ test.describe("主要CRUDとAPI", () => {
     await modal.locator('[name="remaining_count"]').fill("0");
     await modal.locator('[name="threshold_count"]').fill("0");
     await modal.locator('[name="memo"]').fill("E2E temporary item");
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await submitAndWaitForPanel(page, modal.getByRole("button", { name: /^登録$/ }));
 
     await page.goto(`/carbohydratepro/shopping/?search=${encodeURIComponent(title)}`);
     await expect(page.getByText(title)).toBeVisible();
@@ -86,7 +87,7 @@ test.describe("主要CRUDとAPI", () => {
     await modal.locator('[name="priority"]').selectOption("medium");
     await modal.locator('[name="status"]').selectOption("not_started");
     await modal.locator('[name="description"]').fill("E2E all day task");
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await submitAndWaitForPanel(page, modal.getByRole("button", { name: /^登録$/ }));
 
     await page.goto(`/carbohydratepro/tasks/?view_mode=day&target_date=${date}`);
     await expect(page.getByText(title).first()).toBeVisible();
@@ -152,7 +153,7 @@ test.describe("主要CRUDとAPI", () => {
     await modal.locator('[name="major_category"]').selectOption("variable");
     await modal.locator('[name="category"]').selectOption(category);
     await modal.locator('[name="payment_method"]').selectOption(paymentMethod);
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await submitAndWaitForPanel(page, modal.getByRole("button", { name: /^登録$/ }));
 
     await page.goto(
       `/carbohydratepro/expenses/?view_mode=month&target_date=${targetMonth}&search=${encodeURIComponent(purpose)}`,
@@ -164,7 +165,7 @@ test.describe("主要CRUDとAPI", () => {
     await expect(editModal.getByRole("heading", { name: "取引編集" })).toBeVisible();
     await expect(editModal.getByLabel("用途", { exact: true })).toHaveValue(purpose);
     await editModal.getByLabel("金額", { exact: true }).fill("2345");
-    await submitAndWaitForNavigation(page, editModal.getByRole("button", { name: "保存", exact: true }));
+    await submitAndWaitForPanel(page, editModal.getByRole("button", { name: "保存", exact: true }));
     await page.getByRole("button", { name: `${purpose}を編集`, exact: true }).click();
     await expect(editModal.getByLabel("金額", { exact: true })).toHaveValue("2345");
     await editModal.getByRole("button", { name: "キャンセル", exact: true }).click();

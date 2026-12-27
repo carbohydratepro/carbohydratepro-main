@@ -38,7 +38,8 @@
       </div>
     {% endfor %}{% endif %}
     {% for memo in page_obj %}
-      <div class="memo-entry lp-delete-item bulk-item" data-item-id="{{ memo.id|unlocalize }}" data-bulk-id="{{ memo.id|unlocalize }}" data-delete-url="{% url 'delete_memo' memo.id %}">
+      {% if memo.unchanged %}<template data-existing="{{ memo.pk|unlocalize }}"></template>{% else %}
+      <div data-stamp="{{ memo.pk|unlocalize }}-{{ memo.updated_date|date:'U' }}-{{ memo.updated_date.microsecond|unlocalize }}" class="memo-entry lp-delete-item bulk-item" data-item-id="{{ memo.id|unlocalize }}" data-bulk-id="{{ memo.id|unlocalize }}" data-delete-url="{% url 'delete_memo' memo.id %}">
         <div class="lp-delete-overlay"><i class="fas fa-trash-alt" aria-hidden="true"></i>削除</div>
         <input type="checkbox" class="bulk-check" aria-label="{{ memo.title }}を選択">
         <a href="{% url 'memo_detail' memo.id %}" class="memo-entry-link"><i class="far fa-file-alt memo-entry-icon" aria-hidden="true"></i><span class="memo-entry-name">{{ memo.title }}</span></a>
@@ -51,6 +52,7 @@
           <button type="button" class="dropdown-item text-danger" data-toggle="modal" data-target="#deleteMemoModal" data-memo-delete-url="{% url 'delete_memo' memo.id %}" data-memo-title="{{ memo.title }}">削除する</button>
         </div></div>
       </div>
+      {% endif %}
     {% empty %}{% if not folders or search_query %}<p class="text-muted p-4 mb-0">{% if search_query %}検索条件に一致するメモが見つかりませんでした。{% else %}このフォルダーは空です。{% endif %}</p>{% endif %}{% endfor %}
   </div>
   {% if page_obj.has_other_pages %}<nav aria-label="メモページネーション" class="d-flex justify-content-center align-items-center mt-3">

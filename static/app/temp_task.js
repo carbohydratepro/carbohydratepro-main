@@ -136,7 +136,7 @@ function initializeBoardExperience() {
             event.preventDefault();
             event.returnValue = '';
         }
-    });
+    }, { signal: AppPage.signal() });
     document.getElementById('boardTaskForm').addEventListener('submit', event => {
         event.preventDefault();
         void (async () => {
@@ -604,9 +604,24 @@ async function loadFromServer() {
     boardRefreshControls();
     try {
         // 初回と再試行はセットとタスクの両方が揃うまで操作を有効にしない。
-        if (currentSetId === null)
-            await initSets();
-        const serverTasks = await apiGetTasks();
+        const initial = document.getElementById('initial-board');
+        let serverTasks;
+        if (initial) {
+            initial.remove();
+            const data = JSON.parse(initial.textContent);
+            if (!data.sets.length || !Array.isArray(data.tasks))
+                throw new Error('board');
+            sets = data.sets;
+            const preferred = Number(localStorage.getItem(SET_STORAGE_KEY));
+            currentSetId = sets.some(set => set.id === preferred) ? preferred : sets[0].id;
+            renderSetTabs();
+            serverTasks = data.selected === currentSetId ? data.tasks : await apiGetTasks();
+        }
+        else {
+            if (currentSetId === null)
+                await initSets();
+            serverTasks = await apiGetTasks();
+        }
         if (requestId !== boardLoadVersion)
             return;
         tasks = serverTasks.map(st => ({
@@ -1001,26 +1016,41 @@ function initializeInputs() {
         el.addEventListener('keypress', (e) => handleInputKeypress(e));
     });
 }
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['temp_task_board'], () => {
+    const signal = AppPage.signal();
+    sets = [];
+    tasks = [];
+    currentSetId = null;
+    boardLoading = true;
+    boardMutation = false;
+    boardSelectedTask = null;
+    deletePendingLocalId = null;
     initializeBoardExperience();
     initializeDeleteZone();
     initializeColumnDropZones();
     initializeInputs();
     void loadFromServer();
-    // Escape キーで削除モードキャンセル
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && deletePendingLocalId) {
+    AppPage.guard(() => !boardLoading && !boardMutation && tasks.every(t => t.savedState === 'saved'));
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && deletePendingLocalId)
             deactivateDeleteMode();
-        }
-    });
-    // 定期リトライ
-    setInterval(() => { void retryFailedTasks(); }, RETRY_INTERVAL_MS);
-    // ネットワーク復帰時に即リトライ
-    window.addEventListener('online', () => { void retryFailedTasks(); });
-    // タブ再表示時に即リトライ
+    }, { signal });
+    const timer = setInterval(() => { void retryFailedTasks(); }, RETRY_INTERVAL_MS);
+    window.addEventListener('online', () => { void retryFailedTasks(); }, { signal });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === 'visible')
             void retryFailedTasks();
-        }
+    }, { signal });
+    signal.addEventListener('abort', () => {
+        boardLoadVersion++;
+        clearInterval(timer);
+        if (longPressTimerId !== null)
+            clearTimeout(longPressTimerId);
+        if (deleteModeAutoTimeoutId !== null)
+            clearTimeout(deleteModeAutoTimeoutId);
+        document.removeEventListener('click', handleOutsideClickForDeleteMode);
+        boardReturnFocus = dragSourceEl = null;
+        tasks = [];
+        sets = [];
     });
 });

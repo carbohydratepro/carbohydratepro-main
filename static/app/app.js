@@ -1,6 +1,13 @@
 "use strict";
 // 長押し削除ユーティリティ（全画面共通）
 const LP_DELETE_DURATION = 400;
+// 追加・置換のたびに行別のハンドラを document に残さない。
+document.addEventListener('click', event => {
+    document.querySelectorAll('.lp-delete-item.delete-pending, .lp-delete-modal-item.delete-pending').forEach(item => {
+        if (!item.contains(event.target))
+            item.dispatchEvent(new Event('cancel-delete'));
+    });
+});
 function isInteractiveTarget(target) {
     if (!target)
         return false;
@@ -28,6 +35,7 @@ function attachLongPressDelete(item) {
         deletePending = false;
         item.classList.remove('delete-pending');
     }
+    item.addEventListener('cancel-delete', deactivateDelete);
     function startTimer() {
         timerId = setTimeout(activateDelete, LP_DELETE_DURATION);
     }
@@ -39,7 +47,7 @@ function attachLongPressDelete(item) {
     }
     if (overlay) {
         overlay.addEventListener('click', async (e) => {
-            var _a;
+            var _a, _b;
             e.stopPropagation();
             e.preventDefault();
             if (!deletePending)
@@ -53,11 +61,19 @@ function attachLongPressDelete(item) {
             const deleteUrl = item.dataset['deleteUrl'];
             if (!deleteUrl)
                 return;
+            if (requireDemoLogin())
+                return;
+            const screen = (_a = document.getElementById('mainContent')) === null || _a === void 0 ? void 0 : _a.dataset.screen;
+            if (screen && ['shopping_list', 'expenses_list', 'task_list'].includes(screen)) {
+                deactivateDelete();
+                await AppPage.save(deleteUrl, new URLSearchParams(), item.closest('.modal') ? '#dayTasksModal' : '', undefined, true);
+                return;
+            }
             try {
                 const res = await fetch(deleteUrl, {
                     method: 'POST',
                     headers: {
-                        'X-CSRFToken': (_a = getCookie('csrftoken')) !== null && _a !== void 0 ? _a : '',
+                        'X-CSRFToken': (_b = getCookie('csrftoken')) !== null && _b !== void 0 ? _b : '',
                         'Content-Type': 'application/x-www-form-urlencoded',
                     },
                 });
@@ -71,11 +87,6 @@ function attachLongPressDelete(item) {
             }
         });
     }
-    document.addEventListener('click', (e) => {
-        if (deletePending && !item.contains(e.target)) {
-            deactivateDelete();
-        }
-    });
     // ダブルタップで編集モーダルを開く（data-edit-modal-id が設定されている場合）
     const editModalId = item.dataset['editModalId'];
     if (editModalId) {

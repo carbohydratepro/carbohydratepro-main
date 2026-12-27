@@ -141,7 +141,7 @@
         updateBar();
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    AppPage.init(['shopping_list', 'expenses_list', 'memo_list'], () => {
         document.querySelectorAll<HTMLElement>('[data-bulk-container]').forEach(initBulkContainer);
     });
     document.addEventListener('memo:refreshed', () => {

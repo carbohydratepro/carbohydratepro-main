@@ -1,8 +1,8 @@
-{% extends 'app/base.html' %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load static l10n %}
 {% block title %}メモ | Life management{% endblock %}
 {% block page_messages %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'app/memo-directory.css' %}">{% endblock %}
+{% block extra_css %}<link data-screen-style rel="stylesheet" href="{% static 'app/memo-directory.css' %}">{% endblock %}
 {% block list_scripts %}<script defer src="{% static 'app/bulk_delete.js' %}"></script>{% endblock %}
 {% block content %}
 {% for message in messages %}<span hidden data-memo-notice data-notice-type="{{ message.tags }}">{{ message }}</span>{% endfor %}

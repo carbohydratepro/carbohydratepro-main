@@ -3,7 +3,7 @@ import { dismissMessageDialog, getCredentialsOrSkip, login } from "../fixtures/a
 import {
   deleteFirstItemContaining,
   firstSelectValue,
-  submitAndWaitForNavigation,
+  submitAndWaitForPanel,
   uniqueName,
 } from "../fixtures/http";
 
@@ -42,7 +42,7 @@ test.describe("2026-07-26 機能修正", () => {
     await modal.locator('[name="major_category"]').selectOption("variable");
     await modal.locator('[name="category"]').selectOption(category);
     await modal.locator('[name="payment_method"]').selectOption(paymentMethod);
-    await submitAndWaitForNavigation(page, modal.getByRole("button", { name: /^登録$/ }));
+    await submitAndWaitForPanel(page, modal.getByRole("button", { name: /^登録$/ }));
 
     await expect(page.locator(".summary-money-value").first()).toHaveCSS("text-align", "center");
     const categoryChart = page.locator("#categoryPieChartPC");

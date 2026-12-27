@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load l10n %}
 {% load static %}
 {% block title %}{% if is_demo %}習慣トラッカーデモ | Life management{% else %}習慣トラッカー | Life management{% endif %}{% endblock %}
@@ -8,124 +8,7 @@
 {% block og_description %}{% if is_demo %}習慣トラッカー機能のデモ。習慣の記録、ヒートマップ表示、継続日数の確認を体験できます。{% endif %}{% endblock %}
 
 {% block extra_css %}
-<style>
-.habit-page { padding: 16px; max-width: 720px; margin: 0 auto; }
-
-/* ---- タブ ---- */
-.habit-tabs { display: flex; border-bottom: 2px solid #dee2e6; margin-bottom: 16px; }
-.habit-tab {
-  appearance: none; background: transparent; border: 0;
-  flex: 1; text-align: center; padding: 8px 0;
-  cursor: pointer; font-size: 0.9rem; color: #6c757d;
-  border-bottom: 2px solid transparent; margin-bottom: -2px;
-  transition: color 0.15s, border-color 0.15s;
-}
-.habit-tab.active { color: var(--color-primary); border-bottom-color: var(--color-primary); font-weight: 600; }
-
-/* ---- パネルスライダー ---- */
-.habit-panels-wrap { overflow: hidden; transition: height 0.3s ease; }
-.habit-panels { display: flex; align-items: flex-start; transition: transform 0.3s ease; }
-.habit-panel { flex: 0 0 100%; min-width: 0; }
-
-/* ---- 日付ナビ ---- */
-.date-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.date-picker-input { font-size: 0.85rem; padding: 4px 8px; border: 1px solid #dee2e6; border-radius: 6px; color: #495057; cursor: pointer; }
-
-/* ---- 習慣カード ---- */
-.habit-section-title {
-  font-size: 0.78rem; font-weight: 600; color: #888;
-  text-transform: uppercase; letter-spacing: 0.05em;
-  padding: 2px 0 4px; margin-bottom: 4px;
-  border-bottom: 1px solid #f0f0f0;
-}
-.habit-card-list { margin-bottom: 12px; }
-.habit-card {
-  position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 8px;
-  background: #fff; border: 1px solid #e9ecef;
-  margin-bottom: 6px; touch-action: pan-y; user-select: none;
-  transition: transform 0.15s, box-shadow 0.15s; flex-direction: column;
-}
-.habit-card-main { display: flex; align-items: center; gap: 8px; width: 100%; }
-.habit-card-swipe-hint {
-  position: absolute; top: 0; bottom: 0; width: 60px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.1rem; opacity: 0; pointer-events: none; transition: opacity 0.15s;
-}
-.habit-card-swipe-hint.left { left: 0; background: linear-gradient(to right, #dc354533, transparent); color: #dc3545; }
-.habit-card-swipe-hint.right { right: 0; background: linear-gradient(to left, #28a74533, transparent); color: #28a745; }
-.habit-card-indicator { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.habit-card-body { flex: 1; min-width: 0; }
-.habit-card-title { font-weight: 500; font-size: 0.95rem; overflow-wrap: anywhere; }
-.habit-card-meta { font-size: 0.72rem; color: #999; }
-.habit-card.done { background: #f8fff9; border-color: #c3e6cb; }
-.habit-card.done .habit-card-title { color: #155724; }
-.done-icon { color: #28a745; font-size: 1rem; flex-shrink: 0; }
-
-/* 係数スライダー（カード内） */
-.coeff-slider-wrap { width: 100%; padding: 0 2px 2px; display: flex; align-items: center; gap: 8px; }
-.coeff-slider { flex: 1; }
-.coeff-slider-label { font-size: 0.7rem; color: #666; white-space: nowrap; min-width: 40px; }
-
-/* ---- 週ビュー ---- */
-.week-grid { overflow-x: auto; }
-.week-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-.week-table th { padding: 4px 6px; text-align: center; color: #888; font-weight: normal; }
-.week-table td { padding: 4px 6px; text-align: center; }
-.week-day-header { cursor: pointer; }
-.week-day-header:hover { color: var(--color-primary); }
-.week-dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #dee2e6; background: #f8f9fa; vertical-align: middle; }
-.week-dot.done { border: none; }
-.week-goal-badge { font-size: 0.7rem; padding: 1px 5px; border-radius: 10px; }
-.week-habit-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-
-/* ---- 年ビュー ---- */
-.year-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.year-nav-btn { font-size: 0.75rem; padding: 2px 10px; border-radius: 12px; }
-.habit-heatmap-wrap { overflow-x: auto; padding-bottom: 4px; }
-.heatmap-outer { display: inline-flex; flex-direction: column; gap: 2px; }
-.heatmap-month-labels { display: flex; gap: 3px; padding-left: 0; font-size: 0.68rem; color: #aaa; }
-.heatmap-month-label { display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
-.heatmap-grid { display: flex; gap: 3px; align-items: flex-start; }
-.heatmap-week { display: flex; flex-direction: column; gap: 3px; }
-.heatmap-cell { width: 13px; height: 13px; border-radius: 2px; background: #ebedf0; cursor: pointer; flex-shrink: 0; }
-.heatmap-cell.score-p1 { background: #9be9a8; }
-.heatmap-cell.score-p2 { background: #40c463; }
-.heatmap-cell.score-p3 { background: #30a14e; }
-.heatmap-cell.score-p4 { background: #216e39; }
-.heatmap-cell.score-n1 { background: #ffc4c4; }
-.heatmap-cell.score-n2 { background: #ff8080; }
-.heatmap-cell.score-n3 { background: #e05c5c; }
-.heatmap-cell.score-n4 { background: #b22222; }
-.heatmap-cell.score-zero { background: #fffde7; }
-.heatmap-cell.today { outline: 2px solid #764ba2; outline-offset: 1px; }
-.heatmap-cell.future { background: transparent; cursor: default; }
-.heatmap-legend { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: #888; margin-top: 6px; flex-wrap: wrap; }
-.legend-cell { width: 13px; height: 13px; border-radius: 2px; display: inline-block; }
-
-/* ---- 日付詳細セクション ---- */
-.day-detail-row {
-  display: flex; align-items: center; gap: 8px;
-  padding: 5px 0; border-bottom: 1px solid #f0f0f0;
-  font-size: 0.88rem;
-}
-.day-detail-row:last-child { border-bottom: none; }
-.day-detail-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
-.day-detail-title { flex: 1; }
-.day-detail-status.done { color: #28a745; }
-.day-detail-status.undone { color: #dc3545; }
-
-/* ---- モーダル共通 ---- */
-.habit-modal-positive { background: #e8f5e9; border-radius: 6px; padding: 8px; cursor: pointer; text-align: center; border: 2px solid transparent; transition: border-color 0.15s; }
-.habit-modal-negative { background: #fce4e4; border-radius: 6px; padding: 8px; cursor: pointer; text-align: center; border: 2px solid transparent; transition: border-color 0.15s; }
-.habit-modal-positive.selected { border-color: #28a745; }
-.habit-modal-negative.selected { border-color: #dc3545; }
-.goal-field { transition: opacity 0.2s; }
-.goal-field.hidden { display: none; }
-
-.swipe-hint { font-size: 0.72rem; color: #bbb; text-align: center; margin-top: 4px; padding-bottom: 4px; }
-</style>
+<link data-screen-style rel="stylesheet" href="{% static 'app/habit-dashboard.css' %}">
 {% endblock %}
 
 {% block content %}
@@ -335,11 +218,7 @@
     </div>
   </div>
 
-<script>
-var heatmapData = {{ heatmap_data_json|safe }};
-var habitToday = '{{ today }}';
-var habitSelectedDate = '{{ selected_date }}';
-var habitSelectedYear = {% if selected_year %}{{ selected_year|stringformat:"d" }}{% else %}null{% endif %};
-</script>
+<div id="habit-data" hidden data-heatmap="{{ heatmap_data_json|force_escape }}" data-today="{{ today }}"
+     data-date="{{ selected_date }}" data-year="{{ selected_year|default:''|unlocalize }}"></div>
 <script defer src="{% static 'app/habit.js' %}"></script>
 {% endblock %}

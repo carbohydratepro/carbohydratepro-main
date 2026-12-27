@@ -13,12 +13,15 @@ from django.db import IntegrityError, transaction
 
 from app.ordering import move_owned_item, next_sort_order
 
+from app.panels import panel, private_data, with_list
+
 from .forms import ExternalCalendarForm, TaskForm, TaskLabelForm
 from .models import CalendarToken, ExternalCalendar, Task, TaskLabel, TempTaskItem, TempTaskSet
 from . import selectors, services
 
 
 @login_required
+@panel
 def task_list(request: HttpRequest) -> HttpResponse:
     """タスク一覧表示"""
     view_mode = request.GET.get('view_mode', 'month')
@@ -88,6 +91,7 @@ def task_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(task_list)
 def create_task(request: HttpRequest) -> HttpResponse:
     """タスク新規作成"""
     if request.method == 'POST':
@@ -113,6 +117,7 @@ def create_task(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(task_list)
 def edit_task(request: HttpRequest, task_id: int) -> HttpResponse:
     """タスク編集"""
     task = get_object_or_404(Task, id=task_id, user=request.user)
@@ -139,6 +144,7 @@ def edit_task(request: HttpRequest, task_id: int) -> HttpResponse:
 
 
 @login_required
+@with_list(task_list)
 def delete_task(request: HttpRequest, task_id: int) -> HttpResponse:
     """タスク削除"""
     from ..deletion import archive_and_delete
@@ -147,6 +153,8 @@ def delete_task(request: HttpRequest, task_id: int) -> HttpResponse:
 
     if request.method == 'POST':
         archive_and_delete(task, request.user)
+        if request.headers.get('X-App-View') == '1':
+            return JsonResponse({'success': True})
         messages.success(request, '予定を削除しました。ごみ箱から元に戻せます。')
         return redirect('task_list')
 
@@ -154,6 +162,7 @@ def delete_task(request: HttpRequest, task_id: int) -> HttpResponse:
 
 
 @login_required
+@private_data
 def get_day_tasks(request: HttpRequest, date: str) -> JsonResponse:
     """指定日のタスクを取得（API）"""
     try:
@@ -172,9 +181,18 @@ def get_day_tasks(request: HttpRequest, date: str) -> JsonResponse:
 
 
 @login_required
+@panel
 def temp_task_board(request: HttpRequest) -> HttpResponse:
     """一時タスク管理ボード"""
-    return render(request, 'app/task/board.html')
+    default = _get_or_create_default_set(request.user)
+    sets = list(TempTaskSet.objects.filter(user=request.user).values('id', 'name', 'order'))
+    preferred = request.headers.get('X-Task-Set', '')
+    selected = next((item['id'] for item in sets if str(item['id']) == preferred), default.pk)
+    tasks = list(TempTaskItem.objects.filter(user=request.user, task_set_id=selected)
+                 .values('id', 'title', 'status', 'order'))
+    return render(request, 'app/task/board.html', {
+        'initial_board': {'sets': sets, 'selected': selected, 'tasks': tasks},
+    })
 
 
 def _get_or_create_default_set(user: object) -> 'TempTaskSet':
@@ -188,6 +206,7 @@ def _get_or_create_default_set(user: object) -> 'TempTaskSet':
 
 
 @login_required
+@private_data
 def temp_task_sets_api(request: HttpRequest) -> JsonResponse:
     """一時タスクセット一覧取得・新規作成 API"""
     if request.method == 'GET':
@@ -253,6 +272,7 @@ def temp_task_set_detail_api(request: HttpRequest, set_id: int) -> JsonResponse:
 
 
 @login_required
+@private_data
 def temp_task_api(request: HttpRequest) -> JsonResponse:
     """一時タスク一覧取得・新規作成 API"""
     if request.method == 'GET':
@@ -260,7 +280,7 @@ def temp_task_api(request: HttpRequest) -> JsonResponse:
         qs = TempTaskItem.objects.filter(user=request.user)
         if set_id:
             qs = qs.filter(task_set_id=set_id)
-        data = [{'id': t.id, 'title': t.title, 'status': t.status, 'order': t.order} for t in qs]
+        data = list(qs.values('id', 'title', 'status', 'order'))
         return JsonResponse({'tasks': data})
 
     if request.method == 'POST':

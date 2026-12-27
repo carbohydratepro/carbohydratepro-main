@@ -24,44 +24,41 @@ function getCsrfToken(): string {
 // 購入済みトグル
 async function toggleCheck(itemId: number): Promise<void> {
     if (requireDemoLogin()) return;
-    try {
-        const response = await fetch(`/carbohydratepro/shopping/toggle-check/${itemId}/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': getCsrfToken(),
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-        });
-        const data = await response.json() as ToggleCheckResponse;
-        if (data.success) {
-            const row = document.getElementById(`item-row-${itemId}`);
-            const icon = document.querySelector<HTMLElement>(`#check-btn-${itemId} i`);
-            const titleEl = document.getElementById(`item-title-${itemId}`);
-
-            if (data.is_checked) {
-                row?.classList.add('shopping-checked');
-                if (icon) {
-                    icon.classList.remove('fa-circle', 'text-muted');
-                    icon.classList.add('fa-check-circle', 'text-success');
-                }
-                if (titleEl) {
-                    titleEl.classList.add('text-muted');
-                    titleEl.style.textDecoration = 'line-through';
-                }
-            } else {
-                row?.classList.remove('shopping-checked');
-                if (icon) {
-                    icon.classList.remove('fa-check-circle', 'text-success');
-                    icon.classList.add('fa-circle', 'text-muted');
-                }
-                if (titleEl) {
-                    titleEl.classList.remove('text-muted');
-                    titleEl.style.textDecoration = '';
-                }
-            }
+    const button = document.getElementById('check-btn-' + itemId) as HTMLButtonElement | null;
+    const row = document.getElementById('item-row-' + itemId);
+    if (!button || !row || button.disabled) return;
+    const original = row.classList.contains('shopping-checked');
+    const paint = (checked: boolean): void => {
+        row.classList.toggle('shopping-checked', checked);
+        button.setAttribute('aria-pressed', String(checked));
+        const icon = button.querySelector('i');
+        if (icon) icon.className = checked ? 'fas fa-check-circle text-success fa-lg' : 'fas fa-circle text-muted fa-lg';
+        const title = document.getElementById('item-title-' + itemId);
+        if (title) {
+            title.classList.toggle('text-muted', checked);
+            title.style.textDecoration = checked ? 'line-through' : '';
         }
+        const clear = document.getElementById('clear-checked');
+        if (clear) clear.hidden = !document.querySelector('.shopping-one-time-row.shopping-checked');
+    };
+    button.disabled = true;
+    paint(!original);
+    try {
+        const response = await fetch('/carbohydratepro/shopping/toggle-check/' + itemId + '/', {
+            method: 'POST', redirect: 'error',
+            headers: { 'X-CSRFToken': getCsrfToken() },
+            body: new URLSearchParams({ checked: original ? '0' : '1' }),
+        });
+        const data: ToggleCheckResponse = await response.json();
+        if (!response.ok || !data.success) throw new Error('toggle');
+        if (row.isConnected) paint(data.is_checked);
     } catch {
-        console.error('チェック更新に失敗しました');
+        if (row.isConnected) {
+            paint(original);
+            showToast('購入状態を確認できませんでした。表示を元に戻しました。', 'error');
+        }
+    } finally {
+        button.disabled = false;
     }
 }
 
@@ -121,25 +118,7 @@ async function openEditShoppingModal(itemId: number): Promise<void> {
         if (form instanceof HTMLFormElement) {
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                try {
-                    const res = await fetch(form.action, {
-                        method: 'POST',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                        },
-                        body: serializeShoppingForm(form),
-                    });
-                    const data: ShoppingModalResponse = await res.json();
-                    if (data.success) {
-                        $('#editShoppingModal').modal('hide');
-                        location.reload();
-                    } else {
-                        alert('エラーが発生しました。入力内容を確認してください。');
-                    }
-                } catch {
-                    alert('保存に失敗しました。');
-                }
+                await AppPage.save(form.action, new URLSearchParams(serializeShoppingForm(form)), '#editShoppingModal');
             });
         }
     } catch {
@@ -165,25 +144,7 @@ async function openCreateShoppingModal(): Promise<void> {
         if (form instanceof HTMLFormElement) {
             form.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                try {
-                    const res = await fetch(form.action, {
-                        method: 'POST',
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Content-Type': 'application/x-www-form-urlencoded',
-                        },
-                        body: serializeShoppingForm(form),
-                    });
-                    const data: ShoppingModalResponse = await res.json();
-                    if (data.success) {
-                        $('#createShoppingModal').modal('hide');
-                        location.reload();
-                    } else {
-                        alert('エラーが発生しました。入力内容を確認してください。');
-                    }
-                } catch {
-                    alert('保存に失敗しました。');
-                }
+                await AppPage.save(form.action, new URLSearchParams(serializeShoppingForm(form)), '#createShoppingModal');
             });
         }
     } catch {
@@ -231,14 +192,13 @@ function initShoppingDoubleClick(): void {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    const searchInput = document.querySelector<HTMLInputElement>('input[name="search"]');
-    searchInput?.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            (searchInput.closest('form') as HTMLFormElement | null)?.submit();
-        }
+AppPage.init(['shopping_list'], () => {
+    document.getElementById('clear-checked')?.addEventListener('submit', event => {
+        event.preventDefault();
+        if (requireDemoLogin()) return;
+        const form = event.currentTarget as HTMLFormElement;
+        void AppPage.save(form.action, new URLSearchParams(serializeShoppingForm(form)), '', undefined, true);
     });
-
     initLongPressDelete();
     initShoppingDoubleClick();
 });

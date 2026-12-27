@@ -1,4 +1,4 @@
-{% load static %}
+{% load static l10n %}
 
 <!doctype html>
 <html lang="ja">
@@ -52,6 +52,7 @@
     <script defer src="{% static 'app/vendor/bootstrap.bundle.min.js' %}"></script>
     
     <!-- Custom JavaScript -->
+    <script defer src="{% static 'app/panels.js' %}"></script>
     <script defer src="{% static 'app/toast.js' %}"></script>
     {% block list_scripts %}{% endblock %}
     <script defer src="{% static 'app/app.js' %}"></script>
@@ -119,7 +120,7 @@
     <!-- コンテンツ（サイドバー + メイン） -->
     <div class="app-shell">
       {% include "app/_sidebar.html" %}
-      <main class="app-main" id="mainContent" tabindex="-1">
+      <main class="app-main" id="mainContent" tabindex="-1" data-screen="{{ request.app_screen }}"{% if request.app_screen %} data-owner="{{ user.pk|unlocalize }}"{% endif %}>
         {% block content %}{% endblock %}
       </main>
     </div>

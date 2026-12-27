@@ -21,7 +21,7 @@ function switchViewMode(mode) {
             newUrl.searchParams.set('target_date', new Date().toISOString().substring(0, 7));
         }
     }
-    window.location.href = newUrl.toString();
+    AppPage.go(newUrl);
 }
 // テキストを指定文字数で切り詰める関数
 function truncateText(text, maxLength) {
@@ -92,7 +92,9 @@ function showDayTasksModal(year, month, day, monthLabel) {
         const newGanttBtn = ganttViewBtn.cloneNode(true);
         (_b = ganttViewBtn.parentNode) === null || _b === void 0 ? void 0 : _b.replaceChild(newGanttBtn, ganttViewBtn);
         newGanttBtn.addEventListener('click', () => {
-            window.location.href = `?view_mode=day&target_date=${year}-${paddedMonth}-${paddedDay}`;
+            $('#dayTasksModal').one('hidden.bs.modal', () => {
+                AppPage.go(new URL(`?view_mode=day&target_date=${year}-${paddedMonth}-${paddedDay}`, location.href));
+            }).modal('hide');
         });
     }
     // その日のタスクをfetchで取得
@@ -214,32 +216,11 @@ function openEditTaskModalFromList(taskId) {
 }
 // 一覧モーダルからタスクを削除
 function deleteTaskFromList(taskId) {
-    var _a;
     if (requireDemoLogin())
         return;
     if (!confirm('このタスクを削除してもよろしいですか？'))
         return;
-    const csrfToken = ((_a = document.querySelector('[name=csrfmiddlewaretoken]')) === null || _a === void 0 ? void 0 : _a.value) || '';
-    fetch(`/carbohydratepro/tasks/delete/${taskId}/`, {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-    })
-        .then(response => {
-        if (response.ok) {
-            $('#dayTasksModal').modal('hide');
-            setTimeout(() => location.reload(), 300);
-        }
-        else {
-            alert('削除に失敗しました。');
-        }
-    })
-        .catch(error => {
-        console.error('Error:', error);
-        alert('削除に失敗しました。');
-    });
+    void AppPage.save('/carbohydratepro/tasks/delete/' + taskId + '/', new URLSearchParams(), '#dayTasksModal', undefined, true);
 }
 // フォームデータをURLSearchParams形式に変換
 function serializeTaskForm(form) {
@@ -284,28 +265,7 @@ function displayTaskFormErrors(form, errors) {
 }
 // タスクモーダルフォーム送信の共通処理
 async function submitTaskModalForm(form, modalSelector) {
-    var _a;
-    try {
-        const response = await fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: serializeTaskForm(form),
-        });
-        const data = await response.json();
-        if (data.success) {
-            $(modalSelector).modal('hide');
-            location.reload();
-        }
-        else {
-            displayTaskFormErrors(form, (_a = data.errors) !== null && _a !== void 0 ? _a : {});
-        }
-    }
-    catch (_b) {
-        alert('保存に失敗しました。');
-    }
+    await AppPage.save(form.action, new URLSearchParams(serializeTaskForm(form)), modalSelector, fields => displayTaskFormErrors(form, fields));
 }
 // 指定日付で新規タスク作成モーダルを開く
 async function openCreateTaskModalWithDate(year, month, day) {
@@ -411,39 +371,32 @@ function initializeMonthFilter() {
     const monthInput = document.getElementById('target_date');
     monthInput === null || monthInput === void 0 ? void 0 : monthInput.addEventListener('change', () => {
         var _a;
-        (_a = document.getElementById('monthFilterForm')) === null || _a === void 0 ? void 0 : _a.submit();
+        (_a = document.getElementById('monthFilterForm')) === null || _a === void 0 ? void 0 : _a.requestSubmit();
     });
 }
 // フィルター関連のイベント処理
 function initializeTaskFilters() {
-    const filterForm = document.getElementById('filterForm');
-    if (filterForm) {
-        filterForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            filterForm.submit();
-        });
-    }
     const statusFilter = document.getElementById('status_filter');
     statusFilter === null || statusFilter === void 0 ? void 0 : statusFilter.addEventListener('change', () => {
         var _a;
-        (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.submit();
+        (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.requestSubmit();
     });
     const priorityFilter = document.getElementById('priority_filter');
     priorityFilter === null || priorityFilter === void 0 ? void 0 : priorityFilter.addEventListener('change', () => {
         var _a;
-        (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.submit();
+        (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.requestSubmit();
     });
     const searchInput = document.getElementById('search');
     searchInput === null || searchInput === void 0 ? void 0 : searchInput.addEventListener('keypress', (e) => {
         var _a;
         if (e.key === 'Enter') {
             e.preventDefault();
-            (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.submit();
+            (_a = document.getElementById('filterForm')) === null || _a === void 0 ? void 0 : _a.requestSubmit();
         }
     });
 }
 // ページ読み込み時にフィルターを初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['task_list'], () => {
     initializeMonthFilter();
     initializeTaskFilters();
     setupCalendarClickEvents();

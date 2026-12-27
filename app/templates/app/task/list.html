@@ -1,4 +1,4 @@
-{% extends "app/base.html" %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load l10n %}
 {% load static %}
 {% load app_filters %}
@@ -8,8 +8,8 @@
 {% block og_title %}{% if is_demo %}スケジュールデモ | Life management{% else %}スケジュール | Life management{% endif %}{% endblock %}
 {% block og_description %}{% if is_demo %}スケジュール機能のデモ。カレンダー表示・ガントチャート・繰り返しタスクを体験できます。{% endif %}{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'app/modal.css' %}">
-<link rel="stylesheet" href="{% static 'app/task.css' %}">
+<link data-screen-style rel="stylesheet" href="{% static 'app/modal.css' %}">
+<link data-screen-style rel="stylesheet" href="{% static 'app/task.css' %}">
 {% endblock %}
 {% block content %}
 <div class="container mt-5 workspace-wide">
@@ -56,12 +56,12 @@
                     {% if view_mode == 'day' %}
                     <label for="target_date" class="mr-2 mb-0 d-none d-sm-inline">日選択:</label>
                     <input type="date" id="target_date" name="target_date" class="date-filter-control form-control form-control-sm"
-                           value="{{ target_date }}" onchange="this.form.submit()">
+                           value="{{ target_date }}" onchange="this.form.requestSubmit()">
                     <input type="hidden" name="view_mode" value="day">
                     {% else %}
                     <label for="target_date" class="mr-2 mb-0 d-none d-sm-inline">月選択:</label>
                     <input type="month" id="target_date" name="target_date" class="date-filter-control form-control form-control-sm"
-                           value="{{ default_target_date }}" onchange="this.form.submit()">
+                           value="{{ default_target_date }}" onchange="this.form.requestSubmit()">
                     <input type="hidden" name="view_mode" value="month">
                     {% endif %}
                 </form>

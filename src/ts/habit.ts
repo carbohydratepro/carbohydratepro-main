@@ -1,9 +1,9 @@
 // 習慣トラッカー - スワイプ / タブ / ヒートマップ / 年選択 / 日付ナビ
 
-declare const heatmapData: Record<string, number>;
-declare const habitToday: string;
-declare const habitSelectedDate: string;
-declare const habitSelectedYear: number | null;
+let heatmapData: Record<string, number>;
+let habitToday: string;
+let habitSelectedDate: string;
+let habitSelectedYear: number | null;
 
 const MONTHS_JA = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -240,7 +240,7 @@ async function doToggle(habitId: string, dateStr: string, coefficient: string): 
     body: `habit_id=${habitId}&date=${dateStr}&coefficient=${coefficient}`,
   });
   const data = await resp.json() as { completed?: boolean; score_delta?: number; error?: string };
-  if (data.error) { console.error('toggle error:', data.error); return null; }
+  if (!resp.ok || data.error || typeof data.completed !== 'boolean') return null;
   return { completed: data.completed ?? false, score_delta: data.score_delta ?? 0 };
 }
 
@@ -285,15 +285,25 @@ async function toggleHabitCard(card: HTMLElement): Promise<void> {
   const button = card.querySelector<HTMLButtonElement>('.habit-complete-button');
   if (button) button.disabled = true;
   const dateStr = card.dataset['date'] ?? habitSelectedDate;
+  const original = card.dataset.completed === '1';
+  const following = card.nextElementSibling;
+  const coefficient = getCardCoefficient(card);
+  moveCard(card, !original);
+  updateWrapHeight();
   try {
-    const result = await doToggle(card.dataset['habitId'] ?? '', dateStr, getCardCoefficient(card));
+    const result = await doToggle(card.dataset['habitId'] ?? '', dateStr, coefficient);
+    if (!card.isConnected) return;
     if (!result) throw new Error('Habit update failed');
-    moveCard(card, result.completed);
+    if (result.completed === original) moveCard(card, original);
     applyHeatmapDelta(dateStr, result.score_delta, result.completed);
     updateWeekCell(card.dataset['habitId'] ?? '', dateStr, result.completed, card.dataset['color'] ?? '');
     updateWrapHeight();
   } catch (error) {
     if (error instanceof Error && error.message === 'demo') return;
+    if (!card.isConnected) return;
+    moveCard(card, original);
+    if (following?.parentElement === card.parentElement) following?.before(card);
+    updateWrapHeight();
     showToast('習慣を更新できませんでした。もう一度お試しください。', 'error');
   } finally {
     pendingHabitCards.delete(card);
@@ -741,7 +751,7 @@ function initHabitListInteractions(): void {
 
 // ---- 初期化 ----
 
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['habit_dashboard'], () => {
   // 習慣一覧ページ（habit list）
   if (document.querySelector('.habit-mgmt-list')) {
     initLongPressDelete();
@@ -750,6 +760,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ヒートマップ（ダッシュボードのみ）
   if (!document.getElementById('habitHeatmap')) return;
+  const data = document.getElementById('habit-data')!.dataset;
+  heatmapData = JSON.parse(data.heatmap!);
+  habitToday = data.today!;
+  habitSelectedDate = data.date!;
+  habitSelectedYear = data.year ? Number(data.year) : null;
+  currentPanel = 0;
+  isCardDragging = false;
+  AppPage.signal().addEventListener('abort', () => { heatmapData = {}; });
   renderHeatmap(heatmapData, habitToday, habitSelectedYear);
 
   // 初期高さ設定

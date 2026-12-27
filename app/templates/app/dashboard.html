@@ -1,4 +1,4 @@
-{% extends "app/base.html" %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load humanize static app_filters %}
 
 {% block title %}ホーム | Life management{% endblock %}

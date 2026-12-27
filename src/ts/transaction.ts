@@ -76,6 +76,7 @@ async function updateExpenseList(url: URL): Promise<void> {
     try {
         const response = await fetch(url.toString(), {
             headers: {
+                ...AppPage.headers(),
                 'Accept': 'text/html',
                 'X-Requested-With': 'XMLHttpRequest',
             },
@@ -85,6 +86,8 @@ async function updateExpenseList(url: URL): Promise<void> {
             throw new Error(`ステータス: ${response.status}`);
         }
 
+        const owner = document.getElementById('mainContent')?.dataset.owner;
+        if (owner && response.headers.get('X-App-Owner') !== owner) throw new Error('owner');
         const html = await response.text();
         if (expenseListAbortController !== controller) return;
         listRegion.innerHTML = html;
@@ -210,28 +213,7 @@ async function submitModalForm(form: HTMLFormElement, modalSelector: string): Pr
     document.querySelectorAll('.field-error').forEach(el => el.remove());
     document.querySelectorAll<HTMLElement>('input, select, textarea').forEach(el => el.classList.remove('is-invalid'));
 
-    try {
-        const response = await fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: serializeForm(form),
-        });
-        const data: TransactionModalResponse = await response.json();
-
-        if (data.success) {
-            $(modalSelector).modal('hide');
-            location.reload();
-        } else if (data.errors) {
-            displayFormErrors(data.errors);
-        } else {
-            alert('エラーが発生しました。入力内容を確認してください。');
-        }
-    } catch {
-        alert('保存に失敗しました。');
-    }
+    await AppPage.save(form.action, new URLSearchParams(serializeForm(form)), modalSelector, displayFormErrors);
 }
 
 // 編集モーダル関連
@@ -297,7 +279,7 @@ async function openCreateModal(createUrl = '/carbohydratepro/expenses/create/'):
 }
 
 // 入力フィールドの初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['expenses_list'], () => {
     // 日付フィールドのdatepicker設定
     document.querySelectorAll<HTMLInputElement>('.datepicker').forEach(el => {
         el.addEventListener('click', () => el.showPicker());
@@ -516,9 +498,7 @@ function initializeExpenseChartCollapses(): void {
             });
         });
     });
-    window.matchMedia('(min-width: 768px)').addEventListener('change', () => {
-        initializeVisibleExpenseCharts();
-    });
+    window.matchMedia('(min-width: 768px)').addEventListener('change', initializeVisibleExpenseCharts, { signal: AppPage.signal() });
 }
 
 let expenseComparisonChart: Chart | null = null;
@@ -805,7 +785,20 @@ function initTransactionDoubleClick(container: ParentNode = document): void {
 }
 
 // ページ読み込み後にグラフとフィルターを初期化
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['expenses_list'], () => {
+    const source = document.getElementById('expense-chart-data')!;
+    const keys = ['categoryData', 'expenseData', 'balanceData', 'majorCategoryData', 'comparisonData', 'monthlyData'];
+    for (const key of keys) {
+        const value = source.dataset[key];
+        Reflect.set(window, key, value ? JSON.parse(value) : undefined);
+    }
+    AppPage.signal().addEventListener('abort', () => {
+        expenseListAbortController?.abort();
+        activeExpenseCharts.forEach(chart => chart.destroy());
+        activeExpenseCharts.length = activeBarCharts.length = 0;
+        expenseComparisonChart = null;
+        keys.forEach(key => Reflect.deleteProperty(window, key));
+    });
     initializeVisibleExpenseCharts();
     initializeExpenseFilters();
     initializeExpenseComparisonToggle();

@@ -48,7 +48,7 @@ const displayWeather = async (latitude, longitude, status) => {
     const rainText = typeof rain === 'number' ? `降水${Math.round(rain)}%` : '';
     status.textContent = `${label} ${Math.round(current.temperature_2m)}℃ ${ranges} ${rainText}`.trim();
 };
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['dashboard'], () => {
     const panel = document.querySelector('[data-weather-panel]');
     const status = panel === null || panel === void 0 ? void 0 : panel.querySelector('[data-weather-status]');
     const button = panel === null || panel === void 0 ? void 0 : panel.querySelector('[data-weather-load]');

@@ -1,5 +1,11 @@
 // 長押し削除ユーティリティ（全画面共通）
 const LP_DELETE_DURATION = 400;
+// 追加・置換のたびに行別のハンドラを document に残さない。
+document.addEventListener('click', event => {
+    document.querySelectorAll('.lp-delete-item.delete-pending, .lp-delete-modal-item.delete-pending').forEach(item => {
+        if (!item.contains(event.target as Node)) item.dispatchEvent(new Event('cancel-delete'));
+    });
+});
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
     if (!target) return false;
@@ -33,6 +39,8 @@ function attachLongPressDelete(item: HTMLElement): void {
         item.classList.remove('delete-pending');
     }
 
+    item.addEventListener('cancel-delete', deactivateDelete);
+
     function startTimer(): void {
         timerId = setTimeout(activateDelete, LP_DELETE_DURATION);
     }
@@ -59,6 +67,13 @@ function attachLongPressDelete(item: HTMLElement): void {
 
             const deleteUrl = item.dataset['deleteUrl'];
             if (!deleteUrl) return;
+            if (requireDemoLogin()) return;
+            const screen = document.getElementById('mainContent')?.dataset.screen;
+            if (screen && ['shopping_list', 'expenses_list', 'task_list'].includes(screen)) {
+                deactivateDelete();
+                await AppPage.save(deleteUrl, new URLSearchParams(), item.closest('.modal') ? '#dayTasksModal' : '', undefined, true);
+                return;
+            }
             try {
                 const res = await fetch(deleteUrl, {
                     method: 'POST',
@@ -76,12 +91,6 @@ function attachLongPressDelete(item: HTMLElement): void {
             }
         });
     }
-
-    document.addEventListener('click', (e: MouseEvent) => {
-        if (deletePending && !item.contains(e.target as Node)) {
-            deactivateDelete();
-        }
-    });
 
     // ダブルタップで編集モーダルを開く（data-edit-modal-id が設定されている場合）
     const editModalId = item.dataset['editModalId'];

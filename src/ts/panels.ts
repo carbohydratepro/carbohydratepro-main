@@ -1,0 +1,274 @@
+// 同じアカウントの一覧間だけを対象とする。HTML・履歴に個人データのスナップショットを残さない。
+namespace AppPage {
+    const paths: Record<string, string> = {
+        'home/': 'dashboard', 'tasks/': 'task_list', 'tasks/board/': 'temp_task_board',
+        'shopping/': 'shopping_list', 'expenses/': 'expenses_list', 'memos/': 'memo_list',
+        'habits/': 'habit_dashboard',
+    };
+    const main = () => document.getElementById('mainContent')!;
+    const owner = main()?.dataset.owner;
+    const pendingScripts = new Map<string, Promise<void>>();
+    const scripts = new Set(Array.from(document.scripts, el => el.src).filter(Boolean));
+    const hooks: { screens: string[]; start: () => void }[] = [];
+    let lifetime = new AbortController();
+    let loading: AbortController | undefined;
+    let writing = false;
+    let invalid = false;
+    let canLeave = () => true;
+    export function guard(test: () => boolean): void { canLeave = test; }
+    export function signal(): AbortSignal { return lifetime.signal; }
+    export function init(screens: string[], start: () => void): void {
+        hooks.push({ screens, start });
+        // 通常のページ読み込みでは従来通り、そのページで読み込んだものだけ起動する。
+        if (document.readyState !== 'complete' && !mounted)
+            document.addEventListener('DOMContentLoaded', start, { once: true });
+    }
+    let mounted = false;
+    document.addEventListener('DOMContentLoaded', () => { mounted = true; }, { once: true });
+
+    function target(url: URL): string | undefined {
+        if (url.origin !== location.origin || !url.pathname.startsWith('/carbohydratepro/')) return;
+        return paths[url.pathname.slice('/carbohydratepro/'.length)];
+    }
+    export function headers(): Record<string, string> {
+        return owner ? { 'X-App-View': '1', 'X-App-Owner': owner } : {};
+    }
+    export function action(path: string): string {
+        const url = new URL(path, location.href);
+        if (url.origin !== location.origin) throw new Error('Invalid action');
+        url.search = location.search;
+        return url.href;
+    }
+
+    const styleAnchor = document.querySelector('link[href*="/app/ui-components."]');
+    async function assets(doc: Document): Promise<string[]> {
+        const styles = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[data-screen-style]'));
+        const css = styles.map(link => new URL(link.getAttribute('href')!, location.href));
+        const js = Array.from(doc.querySelectorAll<HTMLScriptElement>('script[src]'), tag =>
+            new URL(tag.getAttribute('src')!, location.href));
+        for (const url of css.concat(js)) {
+            if (url.origin !== location.origin || url.search || url.hash ||
+                !/^\/static\/app\/(?:vendor\/chart\.umd|dashboard|task|shopping|memo|memo-explorer|memo-directory|markdown-lite|bulk_delete|transaction|temp_task|habit|modal|habit-dashboard)\.[a-f0-9]{12}\.(?:js|css)$/.test(url.pathname))
+                throw new Error('Unexpected asset');
+        }
+        const cssReady = css.map(url => new Promise<void>((resolve, reject) => {
+            const existing = Array.from(document.querySelectorAll<HTMLLinkElement>('link[data-screen-style]'))
+                .find(link => link.href === url.href);
+            if (existing?.sheet) { resolve(); return; }
+            const link = existing ?? document.createElement('link');
+            link.addEventListener('load', () => resolve(), { once: true });
+            link.addEventListener('error', () => { link.remove(); reject(new Error('CSS')); }, { once: true });
+            if (!existing) {
+                link.rel = 'stylesheet';
+                link.media = 'not all';
+                link.dataset.screenStyle = '';
+                link.href = url.href;
+                document.head.insertBefore(link, styleAnchor);
+            }
+        }));
+        const jsReady = js.map(url => {
+            const pending = pendingScripts.get(url.href);
+            if (pending) return pending;
+            if (scripts.has(url.href)) return Promise.resolve();
+            const promise = new Promise<void>((resolve, reject) => {
+                const tag = document.createElement('script');
+                tag.async = false;
+                tag.src = url.href;
+                tag.onload = () => {
+                    pendingScripts.delete(url.href);
+                    scripts.add(url.href);
+                    resolve();
+                };
+                tag.onerror = () => {
+                    pendingScripts.delete(url.href);
+                    tag.remove();
+                    reject(new Error('JS'));
+                };
+                document.head.appendChild(tag);
+            });
+            pendingScripts.set(url.href, promise);
+            return promise;
+        });
+        await Promise.all([...cssReady, ...jsReady]);
+        return css.map(url => url.href);
+    }
+
+    function blocked(): boolean {
+        return !canLeave() || !!document.querySelector('.modal.show, .modal-backdrop, dialog[open], .app-confirm-overlay, .bulk-mode-active, .app-toast-undo, [data-saving="true"]');
+    }
+
+    async function show(response: Response, url: URL, navigate: boolean, token?: AbortSignal, restore = false): Promise<void> {
+        const screen = target(url);
+        if (invalid || !owner || !screen || !response.ok || response.redirected ||
+            response.headers.get('X-App-Owner') !== owner) throw new Error('Session changed');
+        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = doc.getElementById('mainContent');
+        if (!next || next.dataset.screen !== screen || next.dataset.owner !== owner) throw new Error('Invalid panel');
+        if (token?.aborted) return;
+        const css = await assets(doc);
+        if (token?.aborted || invalid) return;
+        if (navigate && blocked()) {
+            if (restore) location.reload();
+            return;
+        }
+        next.querySelectorAll('script:not([type="application/json"])').forEach(node => node.remove());
+        lifetime.abort();
+        lifetime = new AbortController();
+        canLeave = () => true;
+        document.querySelectorAll<HTMLLinkElement>('link[data-screen-style]').forEach(link => {
+            link.media = css.includes(link.href) ? 'all' : 'not all';
+        });
+        document.querySelectorAll('.bulk-action-bar, #messageDialog').forEach(bar => bar.remove());
+        document.body.classList.remove('bulk-mode-active');
+        const panel = document.importNode(next, true);
+        main().replaceWith(panel);
+        document.title = doc.title;
+        if (navigate && !restore) history.pushState(null, '', url);
+        document.querySelectorAll<HTMLAnchorElement>('.side-link, a.bottomnav-item').forEach(link =>
+            link.classList.toggle('active', link.pathname === url.pathname));
+        hooks.filter(hook => hook.screens.includes(screen)).forEach(hook => hook.start());
+        if (navigate) {
+            window.scrollTo(0, 0);
+            panel.focus({ preventScroll: true });
+        }
+    }
+
+    export function go(url: URL, restore = false): void {
+        if (writing) return;
+        if (!owner || !target(url) || blocked() || invalid) {
+            location.assign(url.href);
+            return;
+        }
+        loading?.abort();
+        const attempt = new AbortController();
+        loading = attempt;
+        const extra = headers();
+        const previous = main();
+        previous.setAttribute('aria-busy', 'true');
+        if (target(url) === 'temp_task_board') {
+            let setId: string | null = null;
+            try { setId = localStorage.getItem('tempTaskCurrentSetId'); } catch { /* 先頭のセットを使う */ }
+            if (setId && /^\d{1,18}$/.test(setId)) extra['X-Task-Set'] = setId;
+        }
+        void (async () => {
+            try {
+                const res = await fetch(url.href, { headers: extra, signal: attempt.signal, cache: 'no-store', mode: 'same-origin', redirect: 'manual' });
+                if (res.status >= 500 && !restore && !attempt.signal.aborted) {
+                    showToast('画面を取得できませんでした。もう一度お試しください。', 'error');
+                    return;
+                }
+                await show(res, url, true, attempt.signal, restore);
+            } catch {
+                if (attempt.signal.aborted || invalid) return;
+                if (restore) location.reload();
+                else if (navigator.onLine) location.assign(url.href);
+                else showToast('オフラインです。接続後にもう一度お試しください。', 'error');
+            } finally {
+                if (loading === attempt) {
+                    previous.removeAttribute('aria-busy');
+                    loading = undefined;
+                }
+            }
+        })();
+    }
+
+    type Errors = Record<string, string[]>;
+    export async function save(path: string, body: URLSearchParams, modal = '',
+        errors?: (fields: Errors) => void, deletion = false): Promise<void> {
+        if (writing || invalid || !owner) return;
+        loading?.abort();
+        writing = true;
+        const root = modal ? document.querySelector<HTMLElement>(modal) : null;
+        const prevent = (event: JQuery.Event): void => event.preventDefault();
+        const controls = Array.from(root?.querySelectorAll<HTMLInputElement>('input:enabled,select:enabled,textarea:enabled,button:enabled') ?? []);
+        const unlock = (): void => {
+            if (root) $(root).off('hide.bs.modal', prevent);
+            controls.forEach(el => { el.disabled = false; });
+        };
+        if (root) $(root).on('hide.bs.modal', prevent);
+        controls.forEach(el => { el.disabled = true; });
+        let saved = false;
+        try {
+            const res = await fetch(action(path), {
+                method: 'POST', body, mode: 'same-origin', redirect: 'error',
+                headers: { ...headers(), 'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': document.querySelector<HTMLInputElement>('[name=csrfmiddlewaretoken]')?.value || getCookie('csrftoken') || '' },
+            });
+            if (!res.ok) throw new Error('Save');
+            const json = res.headers.get('content-type')?.includes('application/json');
+            if (json) {
+                const result = await res.json();
+                if (!result.success) {
+                    if (errors && result.errors) errors(result.errors);
+                    else showToast('入力内容を確認してください。', 'error');
+                    return;
+                }
+            } else if (res.headers.get('X-App-Owner') !== owner) throw new Error('Unexpected response');
+            saved = true;
+            unlock();
+            if (root) {
+                root.classList.remove('fade');
+                $(root).modal('hide');
+            }
+            if (json) {
+                // 旧形式の成功応答が返った場合も更新処理は再実行しない。
+                location.replace(location.href);
+                return;
+            }
+            await show(res, new URL(location.href), false);
+            showToast(deletion ? '削除しました。ごみ箱から元に戻せます。' : '保存しました。', 'success');
+        } catch {
+            showToast(saved ? '保存済みです。画面を再読み込みして確認してください。'
+                : '更新結果を確認できませんでした。再送前に一覧を確認してください。', 'error');
+        } finally {
+            unlock();
+            writing = false;
+        }
+    }
+
+    if (owner) {
+        // 別アカウントのヘッダーと取得済みの一覧を組み合わせない。
+        if ('BroadcastChannel' in window) {
+            const channel = new BroadcastChannel('workspace-session');
+            channel.onmessage = () => {
+                invalid = true;
+                loading?.abort();
+                document.body.hidden = true;
+                location.replace(location.href);
+            };
+        }
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) location.reload();
+        });
+        // 同一文書内の戻る操作でも権限と内容を取得し直す。
+        window.addEventListener('popstate', () => {
+            loading?.abort();
+            const url = new URL(location.href);
+            if (main().dataset.screen === 'memo_list' && target(url) === 'memo_list') return;
+            if (blocked() || writing || !target(url)) location.reload();
+            else go(url, true);
+        });
+        document.addEventListener('click', e => {
+            if (e.defaultPrevented || e.button || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null;
+            if (!a || a.target || a.download || a.hasAttribute('data-toggle') || a.hasAttribute('download')) return;
+            const url = new URL(a.href);
+            if (url.hash || !target(url)) return;
+            if (writing) { e.preventDefault(); return; }
+            if (blocked()) return;
+            if (!a.closest('.app-sidebar,.app-bottomnav,.app-topbar,#mainContent')) return;
+            e.preventDefault();
+            go(url);
+        });
+        document.addEventListener('submit', e => {
+            const form = e.target;
+            if (e.defaultPrevented || !(form instanceof HTMLFormElement) || form.method !== 'get' ||
+                !main().contains(form) || form.target || blocked() || writing) return;
+            const url = new URL(form.action);
+            if (!target(url)) return;
+            e.preventDefault();
+            url.search = new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+            go(url);
+        });
+    }
+}

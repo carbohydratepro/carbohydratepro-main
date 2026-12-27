@@ -7,6 +7,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.vary import vary_on_headers
 
+from app.panels import panel, with_list
+
 from .forms import MemoForm, MemoTypeForm
 from .models import Memo, MemoType, MemoFolder
 from .directories import folder_path, owned_folder
@@ -16,6 +18,7 @@ from . import selectors, services
 @login_required
 @never_cache
 @vary_on_headers('X-Requested-With')
+@panel
 def memo_list(request: HttpRequest) -> HttpResponse:
     """メモ一覧表示（ページネーション付き）"""
     fragment = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -40,6 +43,13 @@ def memo_list(request: HttpRequest) -> HttpResponse:
     paginator = Paginator(memos, per_page)
     page_obj = paginator.get_page(request.GET.get('page'))
 
+    # 並び替えやページ境界はサーバー側で再計算し、同じ行だけを現在のDOMから再利用する。
+    if fragment and request.method == 'POST' and not search_query:
+        known = set(request.headers.get('X-Memo-Rows', '').split(',')[:100])
+        for memo in page_obj:
+            stamp = f'{memo.pk}-{int(memo.updated_date.timestamp())}-{memo.updated_date.microsecond}'
+            memo.unchanged = stamp in known
+
     return render(request, template, {
         'page_obj': page_obj,
         'memo_type_filter': memo_type_filter,
@@ -55,6 +65,7 @@ def memo_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(memo_list)
 def create_memo(request: HttpRequest) -> HttpResponse:
     """メモ新規作成"""
     services.ensure_default_memo_types()
@@ -78,6 +89,7 @@ def create_memo(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@with_list(memo_list)
 @transaction.atomic
 def edit_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
     """メモ編集"""
@@ -107,6 +119,7 @@ def edit_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
 
 
 @login_required
+@with_list(memo_list)
 def delete_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
     """メモ削除"""
     from ..deletion import archive_and_delete
@@ -137,7 +150,8 @@ def toggle_memo_favorite(request: HttpRequest, memo_id: int) -> JsonResponse:
     """メモのお気に入り状態を切り替え（Ajax用）"""
     if request.method == 'POST':
         memo = get_object_or_404(Memo.objects.only('is_favorite'), id=memo_id, user=request.user)
-        memo.is_favorite = not memo.is_favorite
+        desired = request.POST.get('favorite')
+        memo.is_favorite = desired == '1' if desired in ('0', '1') else not memo.is_favorite
         memo.save(update_fields=['is_favorite', 'updated_date'])
         return JsonResponse({
             'success': True,

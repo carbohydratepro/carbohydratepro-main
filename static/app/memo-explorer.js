@@ -1,9 +1,20 @@
 "use strict";
 // 一覧を保ったまま、閲覧・編集と階層移動を行う。
 let memoRefreshVersion = 0;
-async function refreshMemoExplorer(url = location.href, navigate = false) {
+function memoHeaders() {
+    const rows = document.querySelectorAll('[data-bulk-select-links] [data-stamp]');
+    return Object.assign(Object.assign({}, AppPage.headers()), { 'X-Requested-With': 'XMLHttpRequest', 'X-Memo-Rows': Array.from(rows, row => row.dataset.stamp).join(',') });
+}
+async function refreshMemoExplorer(url = location.href, navigate = false, updated) {
+    var _a;
     const version = ++memoRefreshVersion;
-    const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const response = updated !== null && updated !== void 0 ? updated : await fetch(url, {
+        headers: Object.assign(Object.assign({}, AppPage.headers()), { 'X-Requested-With': 'XMLHttpRequest' }),
+        redirect: 'error', mode: 'same-origin',
+    });
+    const owner = (_a = document.getElementById('mainContent')) === null || _a === void 0 ? void 0 : _a.dataset.owner;
+    if (owner && response.headers.get('X-App-Owner') !== owner)
+        throw new Error('owner');
     if (!response.ok || response.redirected)
         throw new Error('load');
     const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -13,6 +24,13 @@ async function refreshMemoExplorer(url = location.href, navigate = false) {
     const current = document.querySelector('[data-bulk-select-links]');
     if (!next || !current)
         throw new Error('load');
+    for (const placeholder of next.querySelectorAll('template[data-existing]')) {
+        const id = placeholder.dataset.existing;
+        const row = current.querySelector('[data-item-id="' + CSS.escape(id) + '"]');
+        if (!row)
+            return refreshMemoExplorer(url, navigate);
+        placeholder.replaceWith(row.cloneNode(true));
+    }
     const active = document.activeElement;
     const label = active === null || active === void 0 ? void 0 : active.getAttribute('aria-label');
     const href = active === null || active === void 0 ? void 0 : active.getAttribute('href');
@@ -32,7 +50,9 @@ async function openMemoDocument(url) {
     memoOpening = true;
     const opener = document.activeElement;
     try {
-        const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const response = await fetch(url, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: AppPage.signal(),
+        });
         if (!response.ok || response.redirected)
             throw new Error('load');
         const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
@@ -54,14 +74,18 @@ async function openMemoDocument(url) {
                 opener.focus();
         }).modal('show');
     }
-    catch (_f) {
+    catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError')
+            return;
         showToast('メモを読み込めませんでした。もう一度お試しください。', 'error');
     }
     finally {
         memoOpening = false;
     }
 }
-document.addEventListener('DOMContentLoaded', () => {
+AppPage.init(['memo_list'], () => {
+    memoRefreshVersion++;
+    AppPage.signal().addEventListener('abort', () => { memoRefreshVersion++; });
     const main = document.getElementById('mainContent');
     if (!main)
         return;
@@ -103,12 +127,13 @@ document.addEventListener('DOMContentLoaded', () => {
         form.dataset.saving = 'true';
         const preventClose = (e) => { e.preventDefault(); };
         $('#deleteMemoModal').on('hide.bs.modal', preventClose);
-        void fetch(form.action, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: new FormData(form) })
+        void fetch(AppPage.action(form.action), { method: 'POST', headers: memoHeaders(), body: new FormData(form) })
             .then(async (response) => {
-            if (!response.ok || response.redirected || !(await response.json()).success)
+            const updated = response.headers.get('X-App-Owner') === main.dataset.owner;
+            if (!response.ok || response.redirected || (!updated && !(await response.json()).success))
                 throw new Error('delete');
             $('#deleteMemoModal').off('hide.bs.modal', preventClose).modal('hide');
-            await refreshMemoExplorer();
+            await refreshMemoExplorer(location.href, false, updated ? response : undefined);
             showMemoSuccess('メモを削除しました。ごみ箱から元に戻せます。');
         }).catch(() => showToast('削除結果を確認できませんでした。一覧を更新して確認してください。', 'error'))
             .then(() => {
@@ -117,6 +142,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     window.addEventListener('popstate', () => {
+        if (location.pathname !== '/carbohydratepro/memos/')
+            return;
         void refreshMemoExplorer().catch(() => showToast('一覧を更新できませんでした。', 'error'));
-    });
+    }, { signal: AppPage.signal() });
 });

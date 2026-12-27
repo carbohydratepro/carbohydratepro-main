@@ -78,6 +78,18 @@ export async function expectOkOrRedirect(response: APIResponse): Promise<void> {
   expect([200, 201, 204, 302]).toContain(response.status());
 }
 
+export async function submitAndWaitForPanel(page: Page, submitButton: Locator): Promise<void> {
+  const main = await page.getByRole("main").elementHandle();
+  const header = await page.getByRole("banner").elementHandle();
+  const reply = page.waitForResponse(response => response.request().method() === "POST"
+    && response.request().headers()["x-app-view"] === "1");
+  await submitButton.click();
+  expect((await reply).ok()).toBe(true);
+  await main!.waitForElementState("hidden");
+  expect(await header!.evaluate(node => node.isConnected)).toBe(true);
+  await expect(page.getByRole("main")).toBeVisible();
+}
+
 export async function submitAndWaitForNavigation(page: Page, submitButton: Locator): Promise<void> {
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),

@@ -1,4 +1,4 @@
-{% extends "app/base.html" %}
+{% extends request.panel_template|default:'app/base.html' %}
 {% load static %}
 {% block title %}{% if is_demo %}一時タスクボードデモ | Life management{% else %}一時タスクボード | Life management{% endif %}{% endblock %}
 {% block meta_description %}{% if is_demo %}カンバンボード形式の一時タスク管理機能のデモです。ToDo・作業中・完了のステータスでタスクを素早く管理できます。{% endif %}{% endblock %}
@@ -7,10 +7,11 @@
 {% block og_description %}{% if is_demo %}カンバンボード形式の一時タスク管理機能のデモ。ToDo・作業中・完了のステータスでタスクを素早く管理できます。{% endif %}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'app/temp_task.css' %}">
+<link data-screen-style rel="stylesheet" href="{% static 'app/temp_task.css' %}">
 {% endblock %}
 
 {% block content %}
+{% if initial_board %}{{ initial_board|json_script:"initial-board" }}{% endif %}
 <div class="temp-task-container"
      data-api-url="{% url 'temp_task_api' %}"
      data-api-clear-url="{% url 'temp_task_clear_api' %}"

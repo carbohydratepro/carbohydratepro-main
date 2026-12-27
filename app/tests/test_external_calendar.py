@@ -121,6 +121,73 @@ class UrlValidationTest(TestCase):
         self.assertEqual(kwargs['server_hostname'], 'example.com')
         self.assertEqual(pool.urlopen.call_args.args[:2], ('GET', '/cal.ics'))
 
+    def test_calendar_refuses_unsupported_encoding_and_invalid_length_before_reading(self) -> None:
+        for headers in (
+            {'Content-Encoding': 'gzip'}, {'Content-Encoding': 'br'},
+            {'Content-Length': 'not-a-number'},
+            {'Content-Length': str(services.EXTERNAL_MAX_ICS_BYTES + 1)},
+            {'Content-Length': '4', 'Transfer-Encoding': 'chunked'},
+        ):
+            with self.subTest(headers=headers), patch('urllib3.HTTPSConnectionPool') as factory:
+                pool = factory.return_value
+                response = pool.urlopen.return_value
+                response.status, response.headers = 200, headers
+                with self.assertRaises(ValueError):
+                    services._request_pinned_url('https://example.com/cal.ics', '8.8.8.8')
+                response.stream.assert_not_called()
+                response.close.assert_called_once()
+                pool.close.assert_called_once()
+
+    def test_uncompressed_body_is_bounded_without_content_length(self) -> None:
+        with patch('urllib3.HTTPSConnectionPool') as factory, patch.object(services, 'EXTERNAL_MAX_ICS_BYTES', 4):
+            response = factory.return_value.urlopen.return_value
+            response.status, response.headers = 200, {}
+            response.stream.return_value = [b'12', b'34']
+            self.assertEqual(services._request_pinned_url('https://example.com/', '8.8.8.8')[2], b'1234')
+            response.stream.assert_called_once_with(65536, decode_content=False)
+            response.stream.return_value = [b'12', b'345']
+            with self.assertRaisesRegex(ValueError, '大きすぎ'):
+                services._request_pinned_url('https://example.com/', '8.8.8.8')
+
+    def test_truncated_response_fails_locally_without_disclosing_subscription(self) -> None:
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+
+        class InterruptedCalendar(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response_only(200)
+                self.send_header('Transfer-Encoding', 'chunked')
+                self.end_headers()
+                self.wfile.write(b'4\r\nDATA\r\n')  # 終端より前に接続が閉じた場合
+                self.close_connection = True
+
+        with HTTPServer(('127.0.0.1', 0), InterruptedCalendar) as server:
+            thread = Thread(target=server.serve_forever, kwargs={'poll_interval': 0.01}, daemon=True)
+            thread.start()
+            try:
+                url = f'http://example.com:{server.server_port}/calendar?subscription=private'
+                for _ in range(5):
+                    with self.assertRaisesRegex(ValueError, '正常に取得') as failure:
+                        services._request_pinned_url(url, '127.0.0.1')
+                    self.assertNotIn('private', str(failure.exception))
+            finally:
+                server.shutdown()
+                thread.join(timeout=2)
+
+    def test_timeout_closes_connection_and_omits_url(self) -> None:
+        from urllib3.exceptions import ReadTimeoutError
+
+        with patch('urllib3.HTTPSConnectionPool') as factory:
+            pool = factory.return_value
+            pool.urlopen.side_effect = ReadTimeoutError(pool, '/private', 'timeout')
+            with self.assertRaisesRegex(ValueError, '正常に取得') as failure:
+                services._request_pinned_url('https://example.com/private', '8.8.8.8')
+            self.assertNotIn('private', str(failure.exception))
+            self.assertEqual(factory.call_args.kwargs['timeout'].read_timeout, services.EXTERNAL_FETCH_TIMEOUT_SECONDS)
+            self.assertFalse(pool.urlopen.call_args.kwargs['retries'])
+            self.assertFalse(pool.urlopen.call_args.kwargs['redirect'])
+            pool.close.assert_called_once()
+
     def test_mixed_public_and_private_dns_answers_are_rejected(self) -> None:
         answers = [
             (2, 1, 6, '', ('8.8.8.8', 443)),

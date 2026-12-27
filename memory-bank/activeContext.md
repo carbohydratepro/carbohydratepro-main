@@ -2,6 +2,10 @@
 
 ## 現在の作業
 
+2026-12-27、残存2件の再評価と本番の暗号化バックアップの隔離復元を完了。docs/security/critical-review-2026-12-27.md を参照。DBはpostgresユーザーで直接起動する。今後もlibxml2とgosuの配布版を追跡する。
+
+2026-12-27、SEC-01〜08についてローカル候補を検証。docs/security/verification-2026-12-27.md と docs/operations/postgresql-production-minor.md を参照。本番はd26799cのまま。DB更新を含むため、本番反映前に残存CVE、バックアップ復元、旧イメージ保持とメンテナンスの順序を確認する。通常の開発コンテナも旧版のまま。
+
 2026-12-27、ログイン後のホーム・予定・一時タスク・メモ・買い物・習慣・家計簿は本文を差し替えて移動する。app/panels.py と src/ts/panels.ts で所有者照合、画面ごとの初期化・終了、未保存時の保護を行う。新しい画面固有のスクリプトやCSSを追加する場合は許可するファイル名と履歴移動時の動作も確認する。
 
 2026-12-27、低速回線向けに共通資産を自前配信し、メモは部分取得、Workspaceは同一版の未変更要素を参照する差分保存に変更。認証済みページや下書きは端末に永続化しない。ロゴの再生成は node scripts/build-brand.mjs、アイコンを追加した際は npm ci 後に fonttools[woff] を入れた環境で python scripts/build-icons.py を実行し、配信用ファイルも更新する。

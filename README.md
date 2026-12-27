@@ -36,15 +36,17 @@
 | 種別 | 名称 | バージョン |
 |---|---|---|
 | フレームワーク | Django | 5.2 |
-| 言語 | Python | 3.12 |
+| 言語 | Python | 3.14.11 |
 | 言語 | TypeScript / JavaScript | - |
 | 言語 | HTML / CSS | - |
 | ライブラリ | Bootstrap | - |
 | データベース | PostgreSQL | 16 |
 | Web サーバー | Nginx | [開発用の設定](docker-compose-dev.yml)・[本番用の設定](docker-compose-production.yml) |
-| WSGI サーバー | Gunicorn | 最新 |
+| WSGI サーバー | Gunicorn | [固定版](requirements.txt) |
 | インフラ | Docker / Docker Compose | - |
 | クラウド | Amazon Lightsail | - |
+
+依存更新、イメージの検査とリリース前の手順は[セキュリティ資料](docs/security/README.md)を参照してください。
 
 ## 開発環境のセットアップ
 

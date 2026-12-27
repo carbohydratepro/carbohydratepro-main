@@ -1,0 +1,10 @@
+Django==5.2.20
+gunicorn
+django-environ
+psycopg2
+django-cors-headers
+python-dateutil
+requests
+urllib3==2.8.1
+icalendar
+recurring-ical-events

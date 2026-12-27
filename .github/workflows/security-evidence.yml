@@ -1,0 +1,50 @@
+name: Release security evidence
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_RELEASE: ${{ github.sha }}
+      TRIVY_CACHE_DIR: ${{ github.workspace }}/workspace/trivy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify browser assets
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          git diff --exit-code -- static/app
+      - name: Build and verify runtime images
+        run: |
+          docker build --build-arg APP_REVISION="$APP_RELEASE" -t "carbohydratepro-web:$APP_RELEASE" .
+          docker build --build-arg APP_REVISION="$APP_RELEASE" -f Dockerfile.cron -t "carbohydratepro-cron:$APP_RELEASE" .
+          ORIGIN_TEST_IMAGE="carbohydratepro-web:$APP_RELEASE" python3 scripts/tests/test-origin-security.py
+          python3 scripts/tests/test-origin-firewall.py
+      - name: Scan final images and dependency locks
+        run: bash scripts/security-evidence.sh workspace/evidence
+      - name: Rehearse PostgreSQL update and restore
+        run: REHEARSAL_WEB_IMAGE="carbohydratepro-web:$APP_RELEASE" bash scripts/tests/rehearse-postgres-minor.sh
+      - name: Store evidence with the exact source revision
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-${{ github.sha }}-${{ github.run_attempt }}
+          path: workspace/evidence/
+          if-no-files-found: error
+          retention-days: 30

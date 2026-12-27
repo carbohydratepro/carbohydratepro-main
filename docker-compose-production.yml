@@ -1,6 +1,8 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    # postgres所有のデータ領域を使用し、rootからの権限切替を不要にする。
+    user: postgres
     restart: unless-stopped
     env_file: ${POSTGRES_ENV_FILE:-db.env}
     volumes:
@@ -14,8 +16,12 @@ services:
         tag: carbohydratepro-db
 
   gunicorn:
-    build: .
-    image: gunicorn:20.1.0
+    build:
+      context: .
+      args:
+        APP_REVISION: ${APP_RELEASE:-local}
+    image: carbohydratepro-web:${APP_RELEASE:-local}
+    pull_policy: never
     container_name: gunicorn
     restart: unless-stopped
     read_only: true
@@ -43,7 +49,7 @@ services:
         tag: carbohydratepro-gunicorn
 
   nginx:
-    image: nginx:1.30.6@sha256:a7675fcee220f59b4a99f7098c06a0d5d999c2c0ee37c0211efb780536e5cb20
+    image: nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
     container_name: nginx
     restart: unless-stopped
     read_only: true
@@ -80,6 +86,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.cron
+      args:
+        APP_REVISION: ${APP_RELEASE:-local}
+    image: carbohydratepro-cron:${APP_RELEASE:-local}
+    pull_policy: never
     container_name: cron
     restart: unless-stopped
     read_only: true

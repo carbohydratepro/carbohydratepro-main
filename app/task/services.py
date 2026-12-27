@@ -287,14 +287,31 @@ def _request_pinned_url(url: str, pinned_ip: str) -> tuple[int, Mapping[str, str
             redirect=False,
             retries=False,
             preload_content=False,
+            decode_content=False,
         )
-        content = b''
-        if response.status not in (301, 302, 303, 307, 308):
-            for chunk in response.stream(64 * 1024):
-                content += chunk
-                if len(content) > EXTERNAL_MAX_ICS_BYTES:
-                    raise ValueError('ICSファイルが大きすぎます（5MB上限）。')
-        return response.status, response.headers, content
+        if not 200 <= response.status < 300:
+            return response.status, response.headers, b''
+        # 応答側が Accept-Encoding を無視しても自動展開しない。
+        encoding = response.headers.get('Content-Encoding', 'identity').strip().lower()
+        if encoding != 'identity':
+            raise ValueError('圧縮されたカレンダーには対応していません。')
+        length = response.headers.get('Content-Length')
+        if length is not None:
+            if not length.isascii() or not length.isdecimal() or len(length) > 20 or response.headers.get('Transfer-Encoding'):
+                raise ValueError('カレンダー応答の長さが不正です。')
+            if int(length) > EXTERNAL_MAX_ICS_BYTES:
+                raise ValueError('ICSファイルが大きすぎます（5MB上限）。')
+        content = bytearray()
+        for chunk in response.stream(64 * 1024, decode_content=False):
+            if len(content) + len(chunk) > EXTERNAL_MAX_ICS_BYTES:
+                raise ValueError('ICSファイルが大きすぎます（5MB上限）。')
+            content.extend(chunk)
+        if length is not None and len(content) != int(length):
+            raise ValueError('カレンダー応答が途中で切断されました。')
+        return response.status, response.headers, bytes(content)
+    except urllib3.exceptions.HTTPError:
+        # 購読URLやサーバーの応答本文をログや利用者向けのエラーに含めない。
+        raise ValueError('カレンダーを正常に取得できませんでした。') from None
     finally:
         if response is not None:
             response.close()

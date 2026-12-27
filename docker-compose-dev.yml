@@ -4,7 +4,9 @@
 
 services:
   db:
-    image: postgres:16
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    # postgres所有のデータ領域を使用し、rootからの権限切替を不要にする。
+    user: postgres
     restart: ${CONTAINER_RESTART_POLICY:-no}
     env_file: ${POSTGRES_ENV_FILE:-db.env}
     volumes:
@@ -14,15 +16,20 @@ services:
      # lightsailのメモリ設定は1GBのため、メモリ使用量を軽減する
 
   gunicorn:
-    build: .
-    image: gunicorn:20.1.0
+    build:
+      context: .
+      args:
+        APP_REVISION: ${APP_RELEASE:-local}
+        REQUIREMENTS: requirements-dev.txt
+    image: carbohydratepro-dev:${APP_RELEASE:-local}
+    pull_policy: never
     container_name: gunicorn
     restart: ${CONTAINER_RESTART_POLICY:-no}
     volumes:
       - .:/code/
-      - gunicorn:/var/run/gunicorn
     env_file: secret.env
     environment:
+      - APP_LOG_DIR=/var/log/carbohydratepro
       - DJANGO_SETTINGS_MODULE=${DJANGO_SETTINGS_MODULE:-project.settings.development}
       # .env の MAINTENANCE_MODE を渡す。切替は scripts/maintenance-mode.sh（restart では反映されない）
       - MAINTENANCE_MODE=${MAINTENANCE_MODE:-False}
@@ -33,7 +40,7 @@ services:
       - db
 
   nginx:
-    image: nginx:1.30.6@sha256:a7675fcee220f59b4a99f7098c06a0d5d999c2c0ee37c0211efb780536e5cb20
+    image: nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
     container_name: nginx
     restart: ${CONTAINER_RESTART_POLICY:-no}
     depends_on:
@@ -46,18 +53,22 @@ services:
       - ${NGINX_CERTIFICATE_DIR:-./nginx/certificates}:/etc/nginx/certificates:ro
       - ./static_root:/var/www/static
       - ./media:/var/www/media
-      - gunicorn:/var/run/gunicorn
 
   cron:
     build:
       context: .
       dockerfile: Dockerfile.cron
+      args:
+        APP_REVISION: ${APP_RELEASE:-local}
+    image: carbohydratepro-cron:${APP_RELEASE:-local}
+    pull_policy: never
     container_name: cron
     volumes:
       - .:/code/
       - ${SECURITY_MONITOR_EXPORT_DIR:-./workspace/host-monitor-export}:/var/lib/carbohydratepro-monitor:ro
     env_file: secret.env
     environment:
+      - APP_LOG_DIR=/var/log/carbohydratepro
       - DJANGO_SETTINGS_MODULE=${DJANGO_SETTINGS_MODULE:-project.settings.development}
     restart: unless-stopped
     depends_on:
@@ -65,5 +76,3 @@ services:
 
 volumes:
   postgres_data:
-  gunicorn:
-    driver: local

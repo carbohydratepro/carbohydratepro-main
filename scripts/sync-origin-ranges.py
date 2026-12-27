@@ -15,7 +15,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('prepare_origin', SCRIPT_DIR / 'prepare-origin-security.py')
 prepare_origin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prepare_origin)
-IMAGE = 'nginx:1.30.6@sha256:a7675fcee220f59b4a99f7098c06a0d5d999c2c0ee37c0211efb780536e5cb20'
+IMAGE = 'nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682'
 
 
 def normalize(ports: list[dict]) -> list[dict]:

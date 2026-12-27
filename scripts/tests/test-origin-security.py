@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-IMAGE = 'nginx:1.30.6@sha256:a7675fcee220f59b4a99f7098c06a0d5d999c2c0ee37c0211efb780536e5cb20'
+IMAGE = 'nginx:1.30.9-alpine3.24-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682'
 spec = importlib.util.spec_from_file_location('origin_security', ROOT / 'scripts/prepare-origin-security.py')
 origin_security = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(origin_security)
@@ -52,6 +52,11 @@ class OriginRuntimeTests(unittest.TestCase):
             certificates = work / 'certificates'
             live = certificates / 'live/lightsail.carbohydratepro.com'
             live.mkdir(parents=True)
+            media = work / 'media'
+            media.mkdir(mode=0o755)
+            (media / 'sample.txt').write_text('private media')
+            (media / 'sample.txt').chmod(0o644)
+            media.chmod(0o755)
             static = work / 'static'
             static.mkdir()
             static.chmod(0o755)
@@ -74,6 +79,15 @@ class OriginRuntimeTests(unittest.TestCase):
 import http.server, json
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == '/media/sample.txt':
+            if self.headers.get('Cookie') != 'test_owner=yes':
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('X-Accel-Redirect', '/_protected_media/sample.txt')
+            self.send_header('Cache-Control', 'private, no-store')
+            self.end_headers()
+            return
         body=json.dumps(dict(self.headers)).encode()
         self.send_response(200)
         self.send_header('Content-Type','application/json')
@@ -120,6 +134,11 @@ if os.environ['TRUSTED']=='1':
     assert ws_headers['x-forwarded-proto']=='https' and 'x-carbohydratepro-origin' not in ws_headers
     assert request(good,workspace,b'{}'.ljust(1024*1024+1))[0]==413,'Workspace size limit missing'
     print('PASS: Workspace limit and forwarding headers')
+    assert request(good,'/_protected_media/sample.txt')[0]==404
+    assert request(good,'/media/sample.txt')[0]==404
+    status,headers,body=request({**good,'Cookie':'test_owner=yes'},'/media/sample.txt')
+    assert status==200 and body==b'private media'
+    assert 'no-store' in headers.get('Cache-Control','')
     status,headers,body=request(good,'/static/app.012345abcdef.css')
     assert status==200 and 'immutable' in headers['Cache-Control']
     for path in [
@@ -144,7 +163,7 @@ else:
                 backend = name + '-backend'
                 docker('run', '-d', '--name', backend, '--network', name, '--ip', '192.0.2.5',
                        '--network-alias', 'gunicorn', '-v', str(work) + ':/test:ro',
-                       '--entrypoint', 'python', 'gunicorn:20.1.0', '/test/backend.py')
+                       '--user', f'{os.getuid()}:{os.getgid()}', '--entrypoint', 'python', os.environ.get('ORIGIN_TEST_IMAGE', 'carbohydratepro-dev:local'), '/test/backend.py')
                 containers.append(backend)
                 nginx = name + '-nginx'
                 docker('run', '-d', '--name', nginx, '--network', name, '--ip', '192.0.2.4',
@@ -157,6 +176,7 @@ else:
                        '-v', str(ROOT / 'nginx/production.conf') + ':/etc/nginx/conf.d/default.conf:ro',
                        '-v', str(security) + ':/etc/nginx/security:ro',
                        '-v', str(certificates) + ':/etc/nginx/certificates:ro',
+                       '-v', str(media) + ':/var/www/media:ro',
                        '-v', str(static) + ':/var/www/static:ro', IMAGE)
                 containers.append(nginx)
                 docker('exec', nginx, 'nginx', '-t')
@@ -164,7 +184,7 @@ else:
                     result = docker('run', '--rm', '--network', name, '--ip', ip,
                                     '--add-host', 'carbohydratepro.com:192.0.2.4',
                                     '-e', 'TRUSTED=' + trusted, '-v', str(work) + ':/test:ro',
-                                    '--entrypoint', 'python', 'gunicorn:20.1.0', '/test/client.py')
+                                    '--user', f'{os.getuid()}:{os.getgid()}', '--entrypoint', 'python', os.environ.get('ORIGIN_TEST_IMAGE', 'carbohydratepro-dev:local'), '/test/client.py')
                     print(result.stdout.strip())
                 logs = docker('logs', nginx)
                 self.assertNotIn(token.strip(), logs.stdout + logs.stderr)

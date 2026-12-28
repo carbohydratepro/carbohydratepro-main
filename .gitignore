@@ -36,3 +36,6 @@ id_ed25519
 *.tar
 *.tar.gz
 *.tgz
+*.aesgcm
+db-recovery/
+**/db-backup/credentials

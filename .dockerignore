@@ -40,3 +40,6 @@ test-results
 **/*.tgz
 nginx/security
 nginx/certificates
+**/*.aesgcm
+**/db-recovery
+**/db-backup/credentials

@@ -45,7 +45,8 @@ class SecretRulesTests(unittest.TestCase):
         name = 'carbohydratepro-context-test-' + str(os.getpid())
         private = ['secret.env', '.env.production', 'db.env', 'nested/secret.env',
                    'nested/private.pem', 'nested/id_ed25519', 'backup.dump',
-                   'workspace/audit.txt', '.git/config', 'media/upload.png', 'django_debug.log']
+                   'workspace/audit.txt', '.git/config', 'media/upload.png', 'django_debug.log',
+                   'nested/db-backup/credentials', 'db-recovery/storage.json', 'db.aesgcm']
         container = None
         with tempfile.TemporaryDirectory(prefix='secret-context-') as folder:
             context = Path(folder)

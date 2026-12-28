@@ -2,6 +2,8 @@
 
 ## 現在の作業
 
+2026-12-28、DBの暗号化日次バックアップを追加。東京S3の初回データを独立した管理環境で隔離復元した。鍵管理・復元・監視範囲は docs/operations/production-db-backup.md を参照。
+
 2026-12-27、残存2件の再評価と本番の暗号化バックアップの隔離復元を完了。docs/security/critical-review-2026-12-27.md を参照。DBはpostgresユーザーで直接起動する。今後もlibxml2とgosuの配布版を追跡する。
 
 2026-12-27、SEC-01〜08についてローカル候補を検証。docs/security/verification-2026-12-27.md と docs/operations/postgresql-production-minor.md を参照。本番はd26799cのまま。DB更新を含むため、本番反映前に残存CVE、バックアップ復元、旧イメージ保持とメンテナンスの順序を確認する。通常の開発コンテナも旧版のまま。

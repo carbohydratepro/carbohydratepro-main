@@ -1,0 +1,11 @@
+[Unit]
+Description=CarbohydratePro daily PostgreSQL backup at 03:00 JST
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Tokyo
+AccuracySec=1s
+Persistent=true
+Unit=carbohydratepro-db-backup.service
+
+[Install]
+WantedBy=timers.target

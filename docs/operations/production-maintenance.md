@@ -3,6 +3,7 @@
 本書は、CarbohydratePro本番環境のディスク容量、Docker資産、ログのS3退避、
 セキュリティ通知を確認するための入口である。実装の詳細は次の資料を参照する。
 
+- [本番DBのS3バックアップと復元](production-db-backup.md)
 - [本番ログのS3アーカイブ](production-log-archive.md)
 - [セキュリティログ監視](security-monitoring.md)
 - [S3バケットポリシー](s3-log-bucket-policy.json)

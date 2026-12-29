@@ -1,22 +1,22 @@
 {# ボトムタブナビゲーション（モバイルのみ表示。デスクトップは _sidebar.html） #}
 {% with url_name=request.resolver_match.url_name %}
 <nav class="app-bottomnav" aria-label="ボトムナビゲーション">
-  <a class="bottomnav-item {% if url_name == 'dashboard' or url_name == 'demo_home' %}active{% endif %}"
+  <a {% if url_name == 'dashboard' or url_name == 'demo_home' %}class="bottomnav-item active" aria-current="page"{% else %}class="bottomnav-item"{% endif %}
      href="{% if is_demo %}{% url 'demo_home' %}{% else %}{% url 'dashboard' %}{% endif %}">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5V20h-5.5v-5.5h-6V20H3.5z"/></svg>
     ホーム
   </a>
-  <a class="bottomnav-item {% if url_name == 'expense_list' or url_name == 'demo_expenses' %}active{% endif %}"
+  <a {% if url_name == 'expense_list' or url_name == 'demo_expenses' %}class="bottomnav-item active" aria-current="page"{% else %}class="bottomnav-item"{% endif %}
      href="{% if is_demo %}{% url 'demo_expenses' %}{% else %}{% url 'expense_list' %}{% endif %}">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/></svg>
     家計簿
   </a>
-  <a class="bottomnav-item {% if url_name == 'task_list' or url_name == 'demo_tasks' %}active{% endif %}"
+  <a {% if url_name == 'task_list' or url_name == 'demo_tasks' %}class="bottomnav-item active" aria-current="page"{% else %}class="bottomnav-item"{% endif %}
      href="{% if is_demo %}{% url 'demo_tasks' %}{% else %}{% url 'task_list' %}{% endif %}">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
     予定
   </a>
-  <a class="bottomnav-item {% if url_name == 'habit_dashboard' or url_name == 'demo_habits' %}active{% endif %}"
+  <a {% if url_name == 'habit_dashboard' or url_name == 'demo_habits' %}class="bottomnav-item active" aria-current="page"{% else %}class="bottomnav-item"{% endif %}
      href="{% if is_demo %}{% url 'demo_habits' %}{% else %}{% url 'habit_dashboard' %}{% endif %}">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.4 2.4 4.6-5.3"/></svg>
     習慣
@@ -29,25 +29,25 @@
     </button>
     <div class="dropdown-menu dropdown-menu-right">
       {% if is_demo %}
-        <a class="dropdown-item" href="{% url 'demo_board' %}">ToDoリスト</a>
-        <a class="dropdown-item" href="{% url 'demo_memos' %}">メモ</a>
-        <a class="dropdown-item" href="{% url 'demo_workspace' %}">Workspace</a>
-        <a class="dropdown-item" href="{% url 'demo_shopping' %}">買いものリスト</a>
-        <a class="dropdown-item" href="{% url 'demo_cooking' %}">料理記録</a>
+        <a class="dropdown-item" href="{% url 'demo_board' %}"{% if url_name == 'demo_board' %} aria-current="page"{% endif %}>ToDoリスト</a>
+        <a class="dropdown-item" href="{% url 'demo_memos' %}"{% if url_name == 'demo_memos' %} aria-current="page"{% endif %}>メモ</a>
+        <a class="dropdown-item" href="{% url 'demo_workspace' %}"{% if url_name == 'demo_workspace' %} aria-current="page"{% endif %}>Workspace</a>
+        <a class="dropdown-item" href="{% url 'demo_shopping' %}"{% if url_name == 'demo_shopping' %} aria-current="page"{% endif %}>買いものリスト</a>
+        <a class="dropdown-item" href="{% url 'demo_cooking' %}"{% if url_name == 'demo_cooking' %} aria-current="page"{% endif %}>料理記録</a>
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="{% url 'signup' %}">サインアップ</a>
+        <a class="dropdown-item" href="{% url 'signup' %}"{% if url_name == 'signup' %} aria-current="page"{% endif %}>サインアップ</a>
       {% else %}
-        <a class="dropdown-item" href="{% url 'temp_task_board' %}">ToDoリスト</a>
-        <a class="dropdown-item" href="{% url 'memo_list' %}">メモ</a>
-        <a class="dropdown-item" href="{% url 'workspace_list' %}">Workspace</a>
-        <a class="dropdown-item" href="{% url 'shopping_list' %}">買いものリスト</a>
-        <a class="dropdown-item" href="{% url 'cooking_list' %}">料理記録</a>
-        <a class="dropdown-item" href="{% url 'trash' %}">ごみ箱</a>
+        <a class="dropdown-item" href="{% url 'temp_task_board' %}"{% if url_name == 'temp_task_board' %} aria-current="page"{% endif %}>ToDoリスト</a>
+        <a class="dropdown-item" href="{% url 'memo_list' %}"{% if url_name == 'memo_list' %} aria-current="page"{% endif %}>メモ</a>
+        <a class="dropdown-item" href="{% url 'workspace_list' %}"{% if url_name == 'workspace_list' %} aria-current="page"{% endif %}>Workspace</a>
+        <a class="dropdown-item" href="{% url 'shopping_list' %}"{% if url_name == 'shopping_list' %} aria-current="page"{% endif %}>買いものリスト</a>
+        <a class="dropdown-item" href="{% url 'cooking_list' %}"{% if url_name == 'cooking_list' %} aria-current="page"{% endif %}>料理記録</a>
+        <a class="dropdown-item" href="{% url 'trash' %}"{% if url_name == 'trash' %} aria-current="page"{% endif %}>ごみ箱</a>
         {% if user.is_superuser %}
-          <a class="dropdown-item" href="{% url 'manage_dashboard' %}">管理</a>
+          <a class="dropdown-item" href="{% url 'manage_dashboard' %}"{% if url_name == 'manage_dashboard' %} aria-current="page"{% endif %}>管理</a>
         {% endif %}
         <div class="dropdown-divider"></div>
-        <a class="dropdown-item" href="{% url 'contact' %}">お問い合わせ</a>
+        <a class="dropdown-item" href="{% url 'contact' %}"{% if url_name == 'contact' %} aria-current="page"{% endif %}>お問い合わせ</a>
       {% endif %}
     </div>
   </div>

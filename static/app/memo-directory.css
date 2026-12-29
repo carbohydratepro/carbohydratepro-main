@@ -24,8 +24,8 @@
   .memo-entry { gap: .5rem; padding: .6rem .75rem; }
   .memo-entry-meta { display: none; }
   .memo-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
-  .memo-toolbar-settings { grid-row: 1; grid-column: 2; min-width: 40px; }
+  .memo-toolbar-settings { grid-row: 1; grid-column: 2; min-width: var(--control-height); }
   .memo-toolbar-actions { grid-column: 1 / -1; }
   .memo-toolbar-actions .btn { flex: 1 0 auto; }
-  .memo-explorer .memo-toolbar .btn { padding-inline: .375rem; min-height: 40px; }
+  .memo-explorer .memo-toolbar .btn { padding-inline: .375rem; min-height: var(--control-height); }
 }

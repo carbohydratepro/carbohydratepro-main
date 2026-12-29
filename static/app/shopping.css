@@ -37,17 +37,16 @@
     transition: background-color 0.2s ease;
 }
 
-/* 定期リストの残数 */
-#remaining-count- {
-    min-width: 1.5em;
-    text-align: center;
-}
-
-/* レスポンシブ: スマホでは残数コントロールを折り返す */
-@media (max-width: 480px) {
-    .list-group-item .flex-wrap > .flex-shrink-0 {
+/* 残数と編集を別々の行に分断しない。 */
+.shopping-stock .btn { min-width: var(--control-height); }
+.shopping-stock > .flex-grow-1 { flex-basis: 8rem; }
+@media (max-width: 575.98px) {
+    .shopping-stock > .flex-grow-1 { flex-basis: calc(100% - 88px); }
+    .shopping-stock > .flex-shrink-0 {
+        order: 1;
         width: 100%;
         justify-content: flex-end;
+        gap: 4px;
     }
 
     .shopping-check-btn {

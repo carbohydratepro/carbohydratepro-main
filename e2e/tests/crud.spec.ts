@@ -104,6 +104,10 @@ test.describe("主要CRUDとAPI", () => {
 
     const taskId = await page.locator("[data-task-id]", { hasText: title }).first().getAttribute("data-task-id");
     expect(taskId).toBeTruthy();
+    // 新規ユーザーで単独実行した場合も、最後のセットを削除しないよう先に初期化する。
+    const initialSets = await page.request.get("/carbohydratepro/tasks/board/api/sets/");
+    expect(initialSets.ok()).toBeTruthy();
+    expect((await initialSets.json()).sets.length).toBeGreaterThan(0);
     const setName = uniqueName("転記先");
     const set = await postJson(page, "/carbohydratepro/tasks/board/api/sets/", { name: setName });
     const setId = (await set.json()).id;

@@ -9,7 +9,7 @@ test.describe("レスポンシブ", () => {
     await page.goto("/top/");
 
     await expect(page.getByRole("heading", { name: "Life Management" })).toBeVisible();
-    await page.getByRole("button", { name: "Toggle navigation" }).click();
+    await page.getByRole("button", { name: "メニューを開閉" }).click();
 
     const navigation = page.locator("#navbarSupportedContent");
     await expect(navigation.getByRole("link", { name: "デモ" })).toBeVisible();

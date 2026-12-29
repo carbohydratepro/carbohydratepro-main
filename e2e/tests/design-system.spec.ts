@@ -18,8 +18,8 @@ for (const touch of [false, true]) {
             height: el.getBoundingClientRect().height,
             radius: getComputedStyle(el).borderRadius,
           }));
-          expect(dimensions.height).toBe(touch ? 40 : 36);
-          expect(dimensions.radius).toBe("8px");
+          expect(dimensions.height).toBe(touch ? 44 : 40);
+          expect(dimensions.radius).toBe("10px");
         }
         await expectNoHorizontalOverflow(page);
       }
@@ -40,7 +40,7 @@ test("E2E-UI-002 ホームの補助情報は必要なときだけ展開できる
   // Spec: docs/e2e/release-test-spec.md#e2e-ui-002
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/demo/home/");
-  expect(await page.locator("html").evaluate(el => getComputedStyle(el).fontSize)).toBe("16.5px");
+  expect(await page.locator("html").evaluate(el => getComputedStyle(el).fontSize)).toBe("16px");
   const weather = page.getByRole("button", { name: "天気を表示" });
   await expect(weather).toBeHidden();
   const summary = page.getByText("今日のひとこと・天気", { exact: true });
@@ -176,9 +176,11 @@ test("E2E-UI-008 習慣の期間と達成状態はキーボードで操作でき
   await page.keyboard.press("Enter");
   const undo = page.getByRole("button", { name: "E2E毎日の習慣を未達成に戻す", exact: true });
   await expect(undo).toHaveAttribute("aria-pressed", "true");
-  await undo.focus();
+  await expect(undo).toBeEnabled();
+  await expect(undo).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(complete).toHaveAttribute("aria-pressed", "false");
+  await expect(complete).toBeFocused();
   await expectNoHorizontalOverflow(page);
 });
 
@@ -188,7 +190,7 @@ test("E2E-UI-009 認証フォームの幅と本文へのスキップリンクを
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/login/");
     const input = page.getByLabel("メールアドレス", { exact: true });
-    await expect(page.getByRole("button", { name: "ログイン", exact: true })).toHaveCSS("font-weight", "500");
+    await expect(page.getByRole("button", { name: "ログイン", exact: true })).toHaveCSS("font-weight", "600");
     expect((await input.boundingBox())?.width).toBeGreaterThan(width === 320 ? 200 : 260);
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press("Tab");
@@ -196,4 +198,28 @@ test("E2E-UI-009 認証フォームの幅と本文へのスキップリンクを
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
   }
+});
+
+test("E2E-UI-019 320pxでも機能を選び、移動先と現在地を確認できる", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-ui-019
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/top/");
+  const features = page.getByRole("region", { name: "機能一覧" });
+  const links = features.getByRole("link");
+  await expect(links).toHaveCount(9);
+  for (const link of await links.all()) {
+    expect(await link.getAttribute("href")).toMatch(/^\/demo\/[a-z]+\/$/);
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoHorizontalOverflow(page);
+  await features.getByRole("link", { name: /^メモ/ }).click();
+  await expect(page).toHaveURL(/\/demo\/memos\/$/);
+  const tabs = page.getByRole("navigation", { name: "ボトムナビゲーション" });
+  await tabs.getByRole("button", { name: "その他のメニュー" }).click();
+  await expect(tabs.getByRole("link", { name: "メモ" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await tabs.getByRole("link", { name: "ホーム" }).click();
+  await expect(tabs.getByRole("link", { name: "ホーム" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("progressbar", { name: "今月の予算の使用率" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

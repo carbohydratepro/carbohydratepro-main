@@ -15,13 +15,13 @@
 }
 .app-main .card-body,
 .app-main .form-card,
-.app-main .history-card { padding: 18px; }
+.app-main .history-card { padding: 20px; }
 .app-main .form-card, .app-main .history-card {
     border: 1px solid var(--color-border);
     background: var(--color-surface);
 }
 .app-main .card-header, .app-main .card-footer {
-    padding: 12px 18px;
+    padding: 12px 20px;
     border-color: var(--color-border);
 }
 /* 色付きの旧見出しだけを中立化。本文の警告・カテゴリ色は維持する。 */
@@ -62,13 +62,13 @@
 
 /* フォーム。checkbox/range/colorやカレンダーの密な日付セルは拡大しない。 */
 .app-main .form-group > label, .modal .form-group > label {
-    font-size: 0.9rem; font-weight: 500; color: var(--color-text); margin-bottom: 6px;
+    font-size: 0.9rem; font-weight: 500; color: var(--color-text); margin-bottom: 8px;
 }
-.app-main .form-group, .modal .form-group { margin-bottom: 18px; }
+.app-main .form-group, .modal .form-group { margin-bottom: 20px; }
 .app-main .form-control, .modal .form-control,
 .app-main .custom-select, .modal .custom-select,
 .app-main .date-picker-input, .app-main .kanban-input {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-input-border);
     border-radius: var(--radius-control);
     min-height: var(--control-height);
     color: var(--color-text);
@@ -200,14 +200,14 @@
 .ui-notices .message-close-btn { min-width: var(--control-height); min-height: var(--control-height); }
 
 /* 料理・運営管理・デモも同じ面とアクセントを使う。 */
-.app-main .cooking-notebook { background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: none; padding: 18px; }
+.app-main .cooking-notebook { background: var(--color-surface-alt); border: 1px solid var(--color-border); border-radius: var(--radius); box-shadow: none; padding: 20px; }
 .app-main .cooking-notebook-binding { display: none; }
 .app-main .cooking-notebook-body { background: var(--color-surface); border-radius: var(--radius-control); }
 .app-main .cooking-favorite { color: var(--color-primary); border-radius: var(--radius-control); }
 .app-main .page-card { border: 1px solid var(--color-border); }
 .app-main .demo-banner { background: var(--color-primary-soft); color: var(--color-text); text-align: left; }
 .app-main .demo-banner h1 { color: var(--color-text); }
-.app-main .list-group-item { border-color: var(--color-border); padding: 14px 18px; }
+.app-main .list-group-item { border-color: var(--color-border); padding: 12px 20px; }
 .app-main .page-link { color: var(--color-primary); border-color: var(--color-border); min-height: var(--control-height); }
 .app-main .page-item.active .page-link { background: var(--color-primary); border-color: var(--color-primary); color: white; }
 
@@ -215,4 +215,164 @@
     .app-main .card-body, .app-main .form-card, .app-main .history-card { padding: 16px; }
     .modal .modal-body { padding: 16px; }
     .app-main .habit-page, .app-main .habit-list-page { padding: 16px 12px; }
+}
+
+
+/* 共通の操作。長い項目名とキーボードによる画面移動に対応。 */
+.app-main .text-muted { color: var(--color-text-muted) !important; }
+.app-main :is(.btn, .page-link), .modal .btn { font-weight: 600; }
+.app-main a.btn, .app-topbar a.btn { align-content: center; }
+.app-main .btn:focus-visible, .modal .btn:focus-visible,
+:is(.app-main, .modal, .dropdown-menu) :is(a, button, summary):focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+:is(.app-topbar, .public-nav) :is(a, button):not(.dropdown-item):focus-visible {
+    outline: 2px solid var(--color-surface);
+    outline-offset: 2px;
+}
+html { scroll-padding-top: calc(var(--topbar-height) + 12px); }
+@media (max-width: 767.98px) {
+    html { scroll-padding-bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom) + 16px); }
+}
+:is(.app-topbar, .app-main, .app-bottomnav, .modal) .dropdown-item {
+    min-height: var(--control-height);
+    align-content: center;
+}
+.app-main .form-control::placeholder, .modal .form-control::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+}
+.app-main .btn-outline-secondary, .modal .btn-outline-secondary {
+    background-color: var(--color-surface);
+    border-color: var(--color-input-border);
+}
+
+/* 未ログイン時もアプリと同じ高さ、配色、ブランド表示を使う。 */
+.public-nav {
+    min-height: var(--topbar-height);
+    background-color: var(--color-topbar);
+    padding: 0 16px;
+}
+.public-nav .navbar-brand, .app-topbar .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+.public-nav .navbar-toggler { min-width: 44px; min-height: 44px; border: 0; padding: 0; }
+.public-nav .navbar-toggler-icon { width: 24px; height: 24px; }
+.public-nav .navbar-nav .nav-link {
+    color: var(--color-surface);
+    font-size: .9rem;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: var(--radius-control);
+}
+.public-nav .navbar-nav .nav-link:is(:hover, [aria-current]) { background: #ffffff20; color: white; }
+.app-main .auth-card .card-header { padding: 24px 24px 0; }
+.app-main .auth-card .card-body { padding: 20px 24px 24px; }
+.app-main .auth-card .card-header :is(h1,h4) { font-size: 1.5rem; font-weight: 700; }
+.app-main .auth-card .btn-block, .app-main .auth-card .form-control { min-height: 44px; }
+.auth-recovery { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-size: .9rem; }
+@media (max-width: 575.98px) {
+    .public-nav { padding: 0 12px; }
+    .public-nav .navbar-brand { font-size: .9rem; margin: 0; }
+    .app-main .auth-card .card-header { padding: 20px 16px 0; }
+    .app-main .auth-card .card-body { padding: 16px; }
+}
+
+/* ホーム。金額の桁を揃え、状態と金額を区別する。 */
+.dashboard-page .card-header > span > i, .dashboard-context summary i {
+    color: var(--color-primary);
+    margin-right: 8px !important;
+}
+.dashboard-page .card-header.py-2 {
+    padding-block: 4px !important;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 0 8px;
+}
+.dashboard-page .card-header > a, .budget-caption a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 4px;
+    font-size: .875rem;
+    font-weight: 500;
+}
+.dashboard-page .dashboard-month, .dashboard-page .dashboard-count {
+    color: var(--color-text-muted);
+    font-weight: 400;
+    font-size: .875rem;
+    margin-left: 8px;
+    white-space: nowrap;
+}
+.dashboard-page .card-header > span { font-weight: 600; }
+.dashboard-page .dashboard-count { display: inline-block; font-weight: 500; }
+.dashboard-page .card-header > a { margin-left: auto; }
+.dashboard-page :is(.list-group-item, .dashboard-money) { font-variant-numeric: tabular-nums; }
+.dashboard-page .list-group-item { min-height: 44px; }
+.dashboard-page .list-group-item > :is(.badge, .small) { flex-shrink: 0; }
+.dashboard-page .dashboard-totals { margin-inline: 0; }
+.dashboard-totals > div { padding-inline: 4px; overflow-wrap: anywhere; }
+.dashboard-totals > div + div { border-left: 1px solid var(--color-border); }
+.dashboard-totals .h5 { font-weight: 600; margin-top: 4px; }
+.dashboard-totals .h5:not(.money-value-long) { font-size: clamp(1rem, 2vw, 1.5rem); }
+.dashboard-money .text-success { color: var(--color-ink-income) !important; }
+.dashboard-money .text-danger { color: var(--color-ink-expense) !important; }
+.dashboard-money .text-warning { color: var(--color-ink-warning) !important; }
+.dashboard-page .badge-success { color: var(--color-ink-income); background-color: #def5eb; }
+.dashboard-page .badge-secondary { color: var(--color-text-muted); background: var(--color-surface-alt); }
+.dashboard-money .budget-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 12px;
+    margin: -4px 0 4px;
+}
+.dashboard-money .progress { border-radius: 8px; }
+.dashboard-money .progress-bar { border-radius: inherit; }
+@media (max-width: 575.98px) {
+    .dashboard-page .card-header, .dashboard-page .list-group-item,
+    .dashboard-page .dashboard-money .card-body { padding-inline: 12px; }
+    .dashboard-page .card-header { font-size: .9375rem; }
+    .dashboard-page .card-header > a, .dashboard-page .dashboard-month, .dashboard-page .dashboard-count { font-size: .8125rem; }
+    .dashboard-totals .h5:not(.money-value-long) { font-size: clamp(.8125rem, 4vw, 1.125rem); }
+    .dashboard-totals .money-value { white-space: normal; overflow-wrap: anywhere; }
+    .dashboard-totals:has(.money-value-long) > div {
+        display: flex;
+        flex: 0 0 100%;
+        max-width: 100%;
+        justify-content: space-between;
+        align-items: center;
+        border: 0;
+        padding: 4px 0;
+    }
+    .dashboard-page .dashboard-totals:has(.money-value-long) .h5 {
+        margin-top: 0;
+        font-size: 1rem !important;
+        white-space: normal;
+    }
+    .dashboard-money .budget-caption .money-value { white-space: normal; overflow-wrap: anywhere; }
+
+}
+
+/* 768～991px ではサイドバー分を除いた横幅で見出しが収まるようにする。 */
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .dashboard-page > .row > .col-md-6 { flex: 0 0 100%; max-width: 100%; }
+}
+.app-main .ledger-summary .row { row-gap: 16px; }
+.app-main .ledger-summary .card-body { padding-block: 16px !important; }
+.ledger-summary .h6 { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ledger-summary .text-success { color: var(--color-ink-income) !important; }
+.ledger-summary .text-danger { color: var(--color-ink-expense) !important; }
+.ledger-summary .text-warning { color: var(--color-ink-warning) !important; }
+.ledger-summary .text-info { color: var(--color-text) !important; }
+.ledger-summary small[class] { color: var(--color-text-muted) !important; }
+@media (min-width: 768px) and (max-width: 991.98px) {
+    .ledger-summary .col-md-3 { flex: 0 0 50%; max-width: 50%; }
 }

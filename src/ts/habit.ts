@@ -283,6 +283,7 @@ async function toggleHabitCard(card: HTMLElement): Promise<void> {
   if (pendingHabitCards.has(card)) return;
   pendingHabitCards.add(card);
   const button = card.querySelector<HTMLButtonElement>('.habit-complete-button');
+  const restoreFocus = button?.matches(':focus-visible');
   if (button) button.disabled = true;
   const dateStr = card.dataset['date'] ?? habitSelectedDate;
   const original = card.dataset.completed === '1';
@@ -307,7 +308,13 @@ async function toggleHabitCard(card: HTMLElement): Promise<void> {
     showToast('習慣を更新できませんでした。もう一度お試しください。', 'error');
   } finally {
     pendingHabitCards.delete(card);
-    if (button) button.disabled = false;
+    if (button) {
+      button.disabled = false;
+      // 移動した完了ボタンに戻す。通信中に別の操作へ移った場合は奪わない。
+      if (restoreFocus && button.isConnected && document.activeElement === document.body) {
+        button.focus();
+      }
+    }
   }
 }
 

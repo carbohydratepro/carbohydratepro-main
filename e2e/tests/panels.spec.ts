@@ -28,6 +28,8 @@ test('E2E-PERF-002 主要画面の往復でナビを維持しToDoリストの追
       expect(part.headers()['cache-control']).toContain('no-store');
       await expect(page.getByRole('main')).toHaveAttribute('data-screen', screen);
       await expect(link).toHaveClass(/\bactive\b/);
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
       if (screen === 'temp_task_board') await expect(page.getByRole('textbox', { name: 'やること にタスクを追加' })).toBeEnabled();
       await expect(page.locator('.bulk-action-bar')).toHaveCount(['memo_list', 'shopping_list', 'expenses_list'].includes(screen) ? 1 : 0);
     }

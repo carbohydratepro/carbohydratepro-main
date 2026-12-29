@@ -14,16 +14,16 @@
       <div class="card mt-3 mb-3 auth-card">
         <!-- カードヘッダー -->
         <div class="card-header">
-          <h4>ログイン</h4>
+          <h1>ログイン</h1>
         </div>
         <!-- カードボディー -->
         <div class="card-body">
           <form action="" method="POST">
-            <div class="text-danger p-2">
+            {% if form.non_field_errors %}<div role="alert" class="text-danger mb-3">
               {% for error in form.non_field_errors %}
                 {{ error }}
               {% endfor %}
-            </div>
+            </div>{% endif %}
             
             {% for field in form %}
               <div class="form-group">
@@ -60,8 +60,8 @@
           
           <!-- パスワードリセットリンク -->
           <div class="text-center mt-3">
-            <a href="{% url 'password_reset' %}" class="text-muted">
-              <i class="fas fa-key"></i> パスワードを忘れた方はこちら
+            <a href="{% url 'password_reset' %}" class="auth-recovery">
+              <i class="fas fa-key" aria-hidden="true"></i> パスワードを忘れた方はこちら
             </a>
           </div>
         </div>

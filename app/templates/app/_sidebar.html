@@ -3,30 +3,34 @@
 <aside class="app-sidebar" aria-label="サイドバー">
   <nav aria-label="メイン">
     {% if is_demo %}
-      <a class="side-link {% if url_name == 'demo_home' %}active{% endif %}" href="{% url 'demo_home' %}">ホーム</a>
-      <a class="side-link {% if url_name == 'demo_expenses' %}active{% endif %}" href="{% url 'demo_expenses' %}">家計簿</a>
-      <a class="side-link {% if url_name == 'demo_tasks' %}active{% endif %}" href="{% url 'demo_tasks' %}">スケジュール</a>
-      <a class="side-link {% if url_name == 'demo_board' %}active{% endif %}" href="{% url 'demo_board' %}">ToDoリスト</a>
-      <a class="side-link {% if url_name == 'demo_habits' %}active{% endif %}" href="{% url 'demo_habits' %}">習慣</a>
-      <a class="side-link {% if url_name == 'demo_memos' %}active{% endif %}" href="{% url 'demo_memos' %}">メモ</a>
-      <a class="side-link {% if url_name == 'demo_workspace' %}active{% endif %}" href="{% url 'demo_workspace' %}">Workspace</a>
-      <a class="side-link {% if url_name == 'demo_shopping' %}active{% endif %}" href="{% url 'demo_shopping' %}">買いものリスト</a>
-      <a class="side-link {% if url_name == 'demo_cooking' %}active{% endif %}" href="{% url 'demo_cooking' %}">料理記録</a>
-    {% else %}
-      <a class="side-link {% if url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}">ホーム</a>
-      <a class="side-link {% if url_name == 'expense_list' %}active{% endif %}" href="{% url 'expense_list' %}">家計簿</a>
-      <a class="side-link {% if url_name == 'task_list' %}active{% endif %}" href="{% url 'task_list' %}">スケジュール</a>
-      <a class="side-link {% if url_name == 'temp_task_board' %}active{% endif %}" href="{% url 'temp_task_board' %}">ToDoリスト</a>
-      <a class="side-link {% if url_name == 'habit_dashboard' %}active{% endif %}" href="{% url 'habit_dashboard' %}">習慣</a>
-      <a class="side-link {% if url_name|slice:':5' == 'memo_' %}active{% endif %}" href="{% url 'memo_list' %}">メモ</a>
-      <a class="side-link {% if url_name|slice:':10' == 'workspace_' %}active{% endif %}" href="{% url 'workspace_list' %}">Workspace</a>
-      <a class="side-link {% if url_name == 'shopping_list' %}active{% endif %}" href="{% url 'shopping_list' %}">買いものリスト</a>
-      <a class="side-link {% if url_name|slice:':8' == 'cooking_' %}active{% endif %}" href="{% url 'cooking_list' %}">料理記録</a>
+      <a {% if url_name == 'demo_home' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_home' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10h-6v-6H9v6H3Z"/></svg>ホーム</a>
+      <a {% if url_name == 'demo_expenses' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_expenses' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v11q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm-2 5h18M7 15h4"/></svg>家計簿</a>
+      <a {% if url_name == 'demo_tasks' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_tasks' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3Zm2-2v4m8-4v4M3 10h18M8 15h3"/></svg>スケジュール</a>
+      <a {% if url_name == 'demo_board' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_board' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2 2 4-5m3 3h9M3 16l2 2 4-5m3 3h9"/></svg>ToDoリスト</a>
+      <a {% if url_name == 'demo_habits' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_habits' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Zm-13 0 3 3 5-6"/></svg>習慣</a>
       <div class="side-divider"></div>
-      <a class="side-link {% if url_name == 'trash' %}active{% endif %}" href="{% url 'trash' %}">ごみ箱</a>
+      <a {% if url_name == 'demo_memos' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_memos' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10q3 0 3 3v9l-6 6H7q-3 0-3-3V6q0-3 3-3Zm7 18v-6h6M8 8h8M8 12h5"/></svg>メモ</a>
+      <a {% if url_name == 'demo_workspace' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_workspace' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3Zm11 11h7v7h-7ZM10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5M14 17.5H9A2.5 2.5 0 0 1 6.5 15v-5"/></svg>Workspace</a>
+      <div class="side-divider"></div>
+      <a {% if url_name == 'demo_shopping' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_shopping' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l3 12h11l2-9H6m4 13a1 1 0 1 1-2 0 1 1 0 1 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z"/></svg>買いものリスト</a>
+      <a {% if url_name == 'demo_cooking' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'demo_cooking' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4.5 4.5 0 0 1 1.4-8.8 5 5 0 0 1 9.2 0A4.5 4.5 0 0 1 18 14v6H6Zm0 3h12"/></svg>料理記録</a>
+    {% else %}
+      <a {% if url_name == 'dashboard' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'dashboard' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v10h-6v-6H9v6H3Z"/></svg>ホーム</a>
+      <a {% if url_name == 'expense_list' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'expense_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v11q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Zm-2 5h18M7 15h4"/></svg>家計簿</a>
+      <a {% if url_name == 'task_list' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'task_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3Zm2-2v4m8-4v4M3 10h18M8 15h3"/></svg>スケジュール</a>
+      <a {% if url_name == 'temp_task_board' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'temp_task_board' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 2 2 4-5m3 3h9M3 16l2 2 4-5m3 3h9"/></svg>ToDoリスト</a>
+      <a {% if url_name == 'habit_dashboard' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'habit_dashboard' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Zm-13 0 3 3 5-6"/></svg>習慣</a>
+      <div class="side-divider"></div>
+      <a {% if url_name|slice:':5' == 'memo_' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'memo_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10q3 0 3 3v9l-6 6H7q-3 0-3-3V6q0-3 3-3Zm7 18v-6h6M8 8h8M8 12h5"/></svg>メモ</a>
+      <a {% if url_name|slice:':10' == 'workspace_' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'workspace_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3Zm11 11h7v7h-7ZM10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5M14 17.5H9A2.5 2.5 0 0 1 6.5 15v-5"/></svg>Workspace</a>
+      <div class="side-divider"></div>
+      <a {% if url_name == 'shopping_list' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'shopping_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l3 12h11l2-9H6m4 13a1 1 0 1 1-2 0 1 1 0 1 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z"/></svg>買いものリスト</a>
+      <a {% if url_name|slice:':8' == 'cooking_' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'cooking_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14a4.5 4.5 0 0 1 1.4-8.8 5 5 0 0 1 9.2 0A4.5 4.5 0 0 1 18 14v6H6Zm0 3h12"/></svg>料理記録</a>
+      <div class="side-divider"></div>
+      <a {% if url_name == 'trash' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'trash' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></svg>ごみ箱</a>
       {% if user.is_superuser %}
         <div class="side-divider"></div>
-        <a class="side-link {% if url_name == 'manage_dashboard' %}active{% endif %}" href="{% url 'manage_dashboard' %}">管理</a>
+        <a {% if url_name == 'manage_dashboard' %}class="side-link active" aria-current="page"{% else %}class="side-link"{% endif %} href="{% url 'manage_dashboard' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9m8 11V4m8 16v-7"/></svg>管理</a>
       {% endif %}
     {% endif %}
   </nav>

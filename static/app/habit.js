@@ -278,6 +278,7 @@ async function toggleHabitCard(card) {
         return;
     pendingHabitCards.add(card);
     const button = card.querySelector('.habit-complete-button');
+    const restoreFocus = button === null || button === void 0 ? void 0 : button.matches(':focus-visible');
     if (button)
         button.disabled = true;
     const dateStr = (_a = card.dataset['date']) !== null && _a !== void 0 ? _a : habitSelectedDate;
@@ -311,8 +312,13 @@ async function toggleHabitCard(card) {
     }
     finally {
         pendingHabitCards.delete(card);
-        if (button)
+        if (button) {
             button.disabled = false;
+            // 移動した完了ボタンに戻す。通信中に別の操作へ移った場合は奪わない。
+            if (restoreFocus && button.isConnected && document.activeElement === document.body) {
+                button.focus();
+            }
+        }
     }
 }
 // ---- カードスワイプ ----

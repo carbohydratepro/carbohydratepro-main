@@ -1,50 +1,51 @@
 {% load static %}
 <!-- ナビバー -->
-<nav class="navbar navbar-expand-md navbar-dark bg-dark">
-    <div class="d-flex justify-content-center align-items-center">
-      <img src="{% static 'app/rice-icon-mono-128.png' %}" alt="Menu" style="width: 64px; height: 64px;">
-    </div>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+<nav class="navbar navbar-expand-md navbar-dark public-nav" aria-label="サイトメニュー">
+    <a class="navbar-brand" href="{% url 'top' %}">
+      <img src="{% static 'app/rice-icon-mono-80.png' %}" alt="" width="34" height="34">
+      Life management
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="メニューを開閉">
       <span class="navbar-toggler-icon"></span>
     </button>
 
     <div class="collapse navbar-collapse" id="navbarSupportedContent">
-      <ul class="navbar-nav mr-auto">
+      <ul class="navbar-nav ml-auto">
         <li class="nav-item m-1">
-          <a class="nav-link" href="{% url 'top' %}">トップ</a>
+          <a class="nav-link" href="{% url 'top' %}"{% if request.resolver_match.url_name == 'top' %} aria-current="page"{% endif %}>トップ</a>
         </li>
         {% if not user.is_authenticated %}
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'demo' %}">デモ</a>
+            <a class="nav-link" href="{% url 'demo' %}"{% if request.resolver_match.url_name == 'demo' %} aria-current="page"{% endif %}>デモ</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'login' %}">ログイン</a>
+            <a class="nav-link" href="{% url 'login' %}"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>ログイン</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'signup' %}">サインアップ</a>
+            <a class="nav-link" href="{% url 'signup' %}"{% if request.resolver_match.url_name == 'signup' %} aria-current="page"{% endif %}>サインアップ</a>
           </li>
 
         {% else %}
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'dashboard' %}">ホーム</a>
+            <a class="nav-link" href="{% url 'dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}>ホーム</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'expense_list' %}">家計簿</a>
+            <a class="nav-link" href="{% url 'expense_list' %}"{% if request.resolver_match.url_name == 'expense_list' %} aria-current="page"{% endif %}>家計簿</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'task_list' %}">スケジュール</a>
+            <a class="nav-link" href="{% url 'task_list' %}"{% if request.resolver_match.url_name == 'task_list' %} aria-current="page"{% endif %}>スケジュール</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'temp_task_board' %}">ToDoリスト</a>
+            <a class="nav-link" href="{% url 'temp_task_board' %}"{% if request.resolver_match.url_name == 'temp_task_board' %} aria-current="page"{% endif %}>ToDoリスト</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'habit_dashboard' %}">習慣</a>
+            <a class="nav-link" href="{% url 'habit_dashboard' %}"{% if request.resolver_match.url_name == 'habit_dashboard' %} aria-current="page"{% endif %}>習慣</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'memo_list' %}">メモ</a>
+            <a class="nav-link" href="{% url 'memo_list' %}"{% if request.resolver_match.url_name == 'memo_list' %} aria-current="page"{% endif %}>メモ</a>
           </li>
           <li class="nav-item m-1">
-            <a class="nav-link" href="{% url 'shopping_list' %}">買いものリスト</a>
+            <a class="nav-link" href="{% url 'shopping_list' %}"{% if request.resolver_match.url_name == 'shopping_list' %} aria-current="page"{% endif %}>買いものリスト</a>
           </li>
         {% endif %}
       </ul>

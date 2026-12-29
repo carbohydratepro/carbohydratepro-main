@@ -140,7 +140,15 @@ var AppPage;
         document.title = doc.title;
         if (navigate && !restore)
             history.pushState(null, '', url);
-        document.querySelectorAll('.side-link, a.bottomnav-item').forEach(link => link.classList.toggle('active', link.pathname === url.pathname));
+        document.querySelectorAll('.side-link, .app-bottomnav a').forEach(link => {
+            const current = link.pathname === url.pathname;
+            if (!link.classList.contains('dropdown-item'))
+                link.classList.toggle('active', current);
+            if (current)
+                link.setAttribute('aria-current', 'page');
+            else
+                link.removeAttribute('aria-current');
+        });
         hooks.filter(hook => hook.screens.includes(screen)).forEach(hook => hook.start());
         if (navigate) {
             window.scrollTo(0, 0);

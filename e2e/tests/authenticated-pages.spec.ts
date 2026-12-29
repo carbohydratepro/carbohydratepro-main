@@ -9,7 +9,7 @@ const authenticatedPages = [
   { id: "E2E-RECURRING-001", path: "/carbohydratepro/expenses/recurring/", text: "定期支払い" },
   { id: "E2E-TASK-001", path: "/carbohydratepro/tasks/", text: "スケジュール" },
   { id: "E2E-TASK-SET-001", path: "/carbohydratepro/tasks/settings/", text: "ラベル" },
-  { id: "E2E-BOARD-001", path: "/carbohydratepro/tasks/board/", text: "一時タスク" },
+  { id: "E2E-BOARD-001", path: "/carbohydratepro/tasks/board/", text: "ToDoリスト" },
   { id: "E2E-HABIT-001", path: "/carbohydratepro/habits/", text: "習慣" },
   { id: "E2E-HABIT-LIST-001", path: "/carbohydratepro/habits/list/", text: "習慣" },
   { id: "E2E-MEMO-001", path: "/carbohydratepro/memos/", text: "メモ" },

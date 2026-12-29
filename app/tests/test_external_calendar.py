@@ -291,6 +291,23 @@ class ExternalCalendarViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '外部カレンダーの取り込み')
 
+    def test_outlook_ics_subscription_is_read_only(self) -> None:
+        from django.urls import reverse
+
+        settings_url = reverse('task_settings')
+        url = 'https://outlook.office365.com/owa/calendar/example/calendar.ics'
+        sample = build_test_ics(datetime.combine(timezone.localdate() + timedelta(days=1), time.min))
+        with patch('app.task.services.fetch_external_ics', return_value=sample):
+            response = self.client.post(settings_url, {
+                'add_external_calendar': '1', 'name': 'Outlook', 'url': url, 'color': '#4285f4',
+            })
+        self.assertRedirects(response, settings_url)
+        calendar = ExternalCalendar.objects.get(user=self.user, url=url)
+        self.assertEqual(calendar.events.count(), 5)
+        settings = self.client.get(settings_url)
+        self.assertContains(settings, 'Webから購読')
+        self.assertContains(settings, '読み取り専用')
+
     def test_add_external_calendar(self) -> None:
         """外部カレンダーを追加すると即時同期されること"""
         with patch('app.task.services.sync_external_calendar_safe', return_value=(True, '5件のイベントを取り込みました。')) as mock_sync:

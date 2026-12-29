@@ -7,6 +7,28 @@
   <h1 class="h3 mb-3">アカウント追加</h1>
   <div class="row justify-content-center">
     <div class="col-lg-6 col-md-8 mb-4">
+      {% if form %}
+      <div class="card shadow-sm">
+        <div class="card-header"><h2 class="h5 mb-0">新規アカウントを作成</h2></div>
+        <div class="card-body">
+          <p class="small text-muted">確認メールのリンクを開いた後、新しいパスワードでアカウントを追加できます。現在のログインは維持されます。</p>
+          <form method="post" action="{% url 'account_add' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="new">
+            {{ form.non_field_errors }}
+            {% for field in form %}
+              <div class="form-group">
+                {{ field.label_tag }}{{ field }}
+                <div class="small text-muted">{{ field.help_text }}</div>
+                <div class="text-danger">{{ field.errors }}</div>
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-primary btn-block">確認メールを送信</button>
+          </form>
+          <a class="btn btn-link btn-block mt-2" href="{% url 'account_add' %}">既存アカウントを追加</a>
+        </div>
+      </div>
+      {% else %}
       <div class="card h-100 shadow-sm">
         <div class="card-header">
           <h2 class="h5 mb-0">既存アカウントを追加</h2>
@@ -35,8 +57,11 @@
             {% endfor %}
             <button type="submit" class="btn btn-primary btn-block">追加して切り替え</button>
           </form>
+          <hr>
+          <a class="btn btn-outline-primary btn-block" href="{% url 'account_add' %}?new=1">新規アカウントを作成</a>
         </div>
       </div>
+      {% endif %}
     </div>
   </div>
 </div>

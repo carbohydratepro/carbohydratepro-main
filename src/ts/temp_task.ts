@@ -1,4 +1,4 @@
-// 一時タスク管理（カンバンボード）用 TypeScript
+// ToDoリスト（カンバンボード）用 TypeScript
 // サーバー側（DB）に非同期保存する実装
 
 // app.ts で定義されたグローバル関数を参照
@@ -87,7 +87,7 @@ function boardRefreshControls(): void {
         el.disabled = unavailable;
     });
     const unsaved = tasks.some(t => t.savedState !== 'saved');
-    document.querySelectorAll<HTMLButtonElement>('.set-add-btn, #tempTaskContainer .dropdown-item').forEach(el => {
+    document.querySelectorAll<HTMLButtonElement>('.set-add-btn, #boardAll, #tempTaskContainer .dropdown-item').forEach(el => {
         el.disabled = unavailable || unsaved;
     });
     document.querySelectorAll<HTMLButtonElement>('.set-tab').forEach(el => {
@@ -143,7 +143,67 @@ function boardSheetBusy(sheet: HTMLDialogElement, busy: boolean): void {
     boardRefreshControls();
 }
 
+function initializeAllBoardTasks(): void {
+    const dialog = document.querySelector<HTMLDialogElement>('#boardAllSheet')!;
+    const search = document.querySelector<HTMLInputElement>('#boardAllSearch')!;
+    const list = document.getElementById('boardAllItems')!;
+    const count = document.getElementById('boardAllCount')!;
+    const labels: Record<string, string> = {todo: 'やること', doing: '進行中', done: '完了'};
+    type Item = ServerTask & {task_set_id: number};
+    let items: Item[] = [];
+    let generation = 0;
+    function render(): void {
+        const query = search.value.trim().toLocaleLowerCase();
+        const fragment = document.createDocumentFragment();
+        const names = new Map(sets.map(group => [group.id, group.name]));
+        for (const item of items) {
+            const name = names.get(item.task_set_id);
+            if (!name || !(name + ' ' + item.title).toLocaleLowerCase().includes(query)) continue;
+            const entry = document.createElement('button');
+            entry.type = 'button';
+            entry.className = 'board-result';
+            const meta = document.createElement('small');
+            meta.textContent = name + ' · ' + labels[item.status];
+            entry.append(item.title, meta);
+            entry.addEventListener('click', async () => {
+                dialog.close();
+                if (currentSetId !== item.task_set_id) await switchSet(item.task_set_id);
+                document.querySelector<HTMLButtonElement>('[data-board-status="' + item.status + '"]')?.click();
+                const selected = tasks.find(t => t.serverId === item.id);
+                if (selected) openBoardTaskEditor(selected.localId);
+                else boardFeedback('タスクが見つかりません。再読み込みしてください。');
+            });
+            fragment.appendChild(entry);
+        }
+        count.textContent = fragment.childElementCount + '件';
+        list.replaceChildren(fragment);
+    }
+    search.addEventListener('input', render);
+    dialog.addEventListener('close', () => { generation++; items = []; list.replaceChildren(); });
+    document.getElementById('boardAll')!.addEventListener('click', async () => {
+        if (requireDemoLogin() || !boardCanLeave() || boardLoading) return;
+        const requestId = ++generation;
+        search.value = '';
+        search.disabled = true;
+        count.textContent = '読み込み中…';
+        openBoardSheet('boardAllSheet');
+        try {
+            const res = await fetch(getApiBaseUrl(), {cache: 'no-store'});
+            if (!res.ok) throw new Error('list');
+            const data = await res.json();
+            if (requestId !== generation || !dialog.isConnected) return;
+            items = data.tasks;
+            render();
+            search.disabled = false;
+            search.focus();
+        } catch {
+            if (requestId === generation) count.textContent = '取得できませんでした。開き直してください。';
+        }
+    });
+}
+
 function initializeBoardExperience(): void {
+    initializeAllBoardTasks();
     document.getElementById('tempTaskContainer')!.dataset.activeStatus = 'todo';
     document.querySelectorAll<HTMLButtonElement>('[data-board-status]').forEach(button => {
         button.addEventListener('click', () => {
@@ -155,6 +215,7 @@ function initializeBoardExperience(): void {
     document.querySelectorAll<HTMLDialogElement>('.board-sheet').forEach(sheet => {
         sheet.addEventListener('cancel', event => { if (boardMutation) event.preventDefault(); });
         sheet.addEventListener('close', () => {
+            if (document.querySelector('.board-sheet[open]')) return;
             document.body.classList.remove('board-sheet-open');
             if (boardReturnFocus?.isConnected) boardReturnFocus.focus();
             else document.querySelector<HTMLButtonElement>('[data-board-status][aria-pressed="true"]')?.focus();
@@ -861,7 +922,7 @@ function deactivateDeleteMode(): void {
     const card = document.querySelector<HTMLElement>(`[data-local-id="${CSS.escape(deletePendingLocalId)}"]`);
     if (card) {
         card.classList.remove('delete-pending');
-        card.draggable = true;
+        card.draggable = !window.matchMedia('(pointer: coarse)').matches;
     }
     deletePendingLocalId = null;
 }

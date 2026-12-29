@@ -28,7 +28,12 @@
         <a href="{% url 'resend_verification' %}" class="btn btn-secondary">確認メールを再送信</a>
         
         <hr>
+        {% if user.is_authenticated and request.session.account_signup.source == user.pk %}
+        <p>メール確認後、新しいアカウントのパスワードを入力して切り替えてください。</p>
+        <a class="btn btn-primary" href="{% url 'account_add' %}">アカウント追加に戻る</a>
+        {% else %}
         <a href="{% url 'login' %}">ログインページへ</a>
+        {% endif %}
       </div>
     </div>
   </div>

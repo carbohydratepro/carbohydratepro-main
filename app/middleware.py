@@ -4,6 +4,31 @@ from django.http import HttpRequest, HttpResponse
 
 # URL名 -> (page, action, 対象HTTPメソッド) のマッピング
 TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
+    "dashboard": ("home", "view", ["GET"]),
+    "workspace_list": ("workspace", "view", ["GET"]),
+    "workspace_new": ("workspace", "view", ["GET"]),
+    "workspace_edit": ("workspace", "view", ["GET"]),
+    "workspace_create": ("workspace", "create", ["POST"]),
+    "workspace_import_confirm": ("workspace", "create", ["POST"]),
+    "workspace_change": ("workspace", "edit", ["POST"]),
+    "trash": ("trash", "view", ["GET"]),
+    "budget": ("budget", "view", ["GET"]),
+    "contact": ("contact", "view", ["GET"]),
+    "contact_detail": ("contact", "view", ["GET"]),
+    "account_edit": ("account", "view", ["GET"]),
+    "account_select": ("account", "view", ["GET"]),
+    "account_add": ("account", "view", ["GET"]),
+    "my_page": ("account", "view", ["GET"]),
+    "expenses_settings": ("expenses", "view", ["GET"]),
+    "memo_settings": ("memos", "view", ["GET"]),
+    "task_settings": ("tasks", "view", ["GET"]),
+    "copy_task_to_board": ("todo", "create", ["POST"]),
+    "temp_task_sets_api": ("todo", "create", ["POST"]),
+    "temp_task_clear_api": ("todo", "delete", ["POST"]),
+    "memo_folder_create": ("memos", "create", ["POST"]),
+    "bulk_delete_memos": ("memos", "delete", ["POST"]),
+    "bulk_delete_expenses": ("expenses", "delete", ["POST"]),
+    "bulk_delete_shopping_items": ("shopping", "delete", ["POST"]),
     # 家計簿
     "expense_list":              ("expenses", "view",   ["GET"]),
     "create_expenses":           ("expenses", "create", ["POST"]),
@@ -18,8 +43,8 @@ TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
     "create_task":               ("tasks", "create", ["POST"]),
     "edit_task":                 ("tasks", "edit",   ["POST"]),
     "delete_task":               ("tasks", "delete", ["POST"]),
-    "temp_task_board":           ("tasks", "view",   ["GET"]),
-    "temp_task_api":             ("tasks", "create", ["POST"]),
+    "temp_task_board":           ("todo", "view",   ["GET"]),
+    "temp_task_api":             ("todo", "create", ["POST"]),
     # メモ
     "memo_list":                 ("memos", "view",   ["GET"]),
     "create_memo":               ("memos", "create", ["POST"]),
@@ -55,6 +80,7 @@ TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
 
 # デモページ（未認証ユーザーのGETアクセスのみ記録）
 DEMO_URL_NAMES: set[str] = {
+    "demo_workspace", "demo_home", "demo_cooking",
     "demo_expenses",
     "demo_tasks",
     "demo_habits",
@@ -94,7 +120,7 @@ class ActivityTrackingMiddleware:
             if request.method == "GET" and response.status_code == 200:
                 try:
                     from .models import ActivityLog
-                    ActivityLog.objects.create(page="demo", action="view", user=None)
+                    ActivityLog.objects.create(page="demo", action="view", user=None, route=resolver_match.route or "")
                 except Exception:
                     pass
             return
@@ -111,17 +137,23 @@ class ActivityTrackingMiddleware:
 
         page, action, methods = TRACKING_CONFIG[url_name]
 
-        # 対象HTTPメソッドでなければスキップ
-        if request.method not in methods:
+        if request.method == "POST" and getattr(request, "settings_saved", False):
+            action = "settings"
+        elif request.method == "POST" and url_name == "contact" and response.status_code == 302:
+            action = "create"
+        elif request.method not in methods:
             return
 
         # 成功レスポンスのみ記録（200, 201, 302）
+        if action == "view" and response.status_code != 200:
+            return
         if response.status_code not in (200, 201, 302):
             return
 
         try:
             from .models import ActivityLog
             ActivityLog.objects.create(
+                route=resolver_match.route or "",
                 page=page,
                 action=action,
                 user=request.user,

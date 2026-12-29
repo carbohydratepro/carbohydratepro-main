@@ -15,6 +15,13 @@ class ActivityLog(models.Model):
     """各画面へのアクセスと操作（追加・編集・削除等）を記録するモデル"""
 
     PAGE_CHOICES = [
+        ("home", "ホーム"),
+        ("todo", "ToDoリスト"),
+        ("workspace", "Workspace"),
+        ("contact", "お問い合わせ"),
+        ("trash", "削除履歴"),
+        ("budget", "予算"),
+        ("account", "アカウント"),
         ("expenses", "家計簿"),
         ("tasks", "タスク"),
         ("memos", "メモ"),
@@ -29,9 +36,12 @@ class ActivityLog(models.Model):
         ("create", "追加"),
         ("edit", "編集"),
         ("delete", "削除"),
+        ("settings", "設定保存"),
         ("toggle", "切替"),
     ]
 
+    # Django の URL 定義のみ。実際の ID や検索条件は記録しない。
+    route = models.CharField(max_length=160, blank=True, default="", verbose_name="画面パターン")
     page = models.CharField(max_length=20, choices=PAGE_CHOICES, verbose_name="機能")
     action = models.CharField(max_length=20, choices=ACTION_CHOICES, verbose_name="操作")
     user = models.ForeignKey(
@@ -59,6 +69,7 @@ class ActivityLog(models.Model):
 class ContactMessage(models.Model):
     INQUIRY_TYPE_CHOICES = [
         ("bug", "バグ報告"),
+        ("improvement", "改善要望"),
         ("feature", "機能要望"),
         ("question", "質問"),
         ("other", "その他"),
@@ -67,6 +78,7 @@ class ContactMessage(models.Model):
     STATUS_CHOICES = [
         ("open", "未対応"),
         ("in_progress", "対応中"),
+        ("declined", "対応しない"),
         ("resolved", "対応済み"),
     ]
 

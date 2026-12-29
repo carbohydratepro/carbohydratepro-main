@@ -511,3 +511,8 @@ body.board-sheet-open { overflow: hidden; }
         font-size: 0.82rem;
     }
 }
+
+#boardAllSheet { overflow-y:auto; overscroll-behavior:contain; max-height:85dvh; }
+#boardAllSheet .board-result { display:block; width:100%; text-align:left; padding:.7rem .4rem; color:inherit; background:transparent; border:0; border-bottom:1px solid #e2e6ed; overflow-wrap:anywhere; }
+#boardAllSheet .board-result:hover { background:#f3f5ff; }
+#boardAllSheet .board-result small { display:block; color:#495b90; }

@@ -29,7 +29,7 @@
     </button>
     <div class="dropdown-menu dropdown-menu-right">
       {% if is_demo %}
-        <a class="dropdown-item" href="{% url 'demo_board' %}">一時タスク</a>
+        <a class="dropdown-item" href="{% url 'demo_board' %}">ToDoリスト</a>
         <a class="dropdown-item" href="{% url 'demo_memos' %}">メモ</a>
         <a class="dropdown-item" href="{% url 'demo_workspace' %}">Workspace</a>
         <a class="dropdown-item" href="{% url 'demo_shopping' %}">買いものリスト</a>
@@ -37,7 +37,7 @@
         <div class="dropdown-divider"></div>
         <a class="dropdown-item" href="{% url 'signup' %}">サインアップ</a>
       {% else %}
-        <a class="dropdown-item" href="{% url 'temp_task_board' %}">一時タスク</a>
+        <a class="dropdown-item" href="{% url 'temp_task_board' %}">ToDoリスト</a>
         <a class="dropdown-item" href="{% url 'memo_list' %}">メモ</a>
         <a class="dropdown-item" href="{% url 'workspace_list' %}">Workspace</a>
         <a class="dropdown-item" href="{% url 'shopping_list' %}">買いものリスト</a>

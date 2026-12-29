@@ -335,6 +335,34 @@ async function openCreateTaskModalWithDate(year: string, month: string, day: str
     }
 }
 
+function initializeBoardCopy(): void {
+    const button = document.querySelector<HTMLButtonElement>('#copy-to-board');
+    const select = document.querySelector<HTMLSelectElement>('#copy-target');
+    const note = document.getElementById('copy-result');
+    if (!button || !select || !note) return;
+    button.addEventListener('click', async () => {
+        if (button.disabled || !button.dataset.url || !button.form) return;
+        const token = button.form.querySelector<HTMLInputElement>('input[name="csrfmiddlewaretoken"]');
+        if (!token) return;
+        button.disabled = select.disabled = true;
+        note.textContent = 'コピー中…';
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'POST',
+                body: new URLSearchParams({csrfmiddlewaretoken: token.value, set_id: select.value}),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            });
+            if (response.status !== 201) throw new Error('copy');
+            const result = await response.json();
+            note.textContent = '「' + result.set_name + '」に追加しました。';
+            button.textContent = 'コピー済み';
+        } catch {
+            note.textContent = 'コピーを確認できませんでした。追加先を確認してください。';
+            button.disabled = select.disabled = false;
+        }
+    });
+}
+
 // 編集モーダル関連
 async function openEditTaskModal(taskId: number): Promise<void> {
     if (requireDemoLogin()) return;
@@ -350,6 +378,7 @@ async function openEditTaskModal(taskId: number): Promise<void> {
         $('#editTaskModal').modal('show');
         initializeTaskFormControls();
 
+        initializeBoardCopy();
         const form = document.getElementById('editTaskForm');
         if (form instanceof HTMLFormElement) {
             form.addEventListener('submit', (e) => {

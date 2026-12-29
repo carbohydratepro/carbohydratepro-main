@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from auth_app import services
 from auth_app.forms import UserUpdateForm
-from auth_app.models import AccountGroupLink, AccountMembership
+from auth_app.models import AccountGroupLink, AccountMembership, EmailVerificationToken
 
 
 def create_user(
@@ -132,25 +132,71 @@ class AccountSwitchViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'メール認証が完了していないアカウントは追加できません。')
 
-    def test_new_account_creation_is_not_available_on_account_add(self) -> None:
-        get_response = self.client.get(reverse('account_add'))
-        self.assertContains(get_response, '既存アカウントを追加')
-        self.assertNotContains(get_response, '新規アカウントを作成')
+    def _registration(self) -> dict[str, str]:
+        return {
+            'form_type': 'new',
+            'new-username': 'linked-user',
+            'new-email': 'linked@example.com',
+            'new-password1': self.password,
+            'new-password2': self.password,
+        }
 
-        response = self.client.post(
-            reverse('account_add'),
-            {
-                'form_type': 'new',
-                'new-username': 'linked-user',
-                'new-email': 'linked@example.com',
-                'new-password1': 'linked-password-123',
-                'new-password2': 'linked-password-123',
-            },
-        )
+    def test_register_verify_authenticate_and_switch_back(self) -> None:
+        from django.core import mail
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '既存アカウントを追加')
-        self.assertFalse(get_user_model().objects.filter(email='linked@example.com').exists())
+        url = reverse('account_add')
+        self.assertContains(self.client.get(url), '新規アカウントを作成')
+        self.assertContains(self.client.get(url, {'new': '1'}), 'new-password1')
+        form = self._registration()
+        self.assertRedirects(self.client.post(url, form), reverse('signup_done'))
+        account = get_user_model().objects.get(email=form['new-email'])
+        self.assertFalse(account.is_email_verified or account.is_staff or account.is_superuser)
+        self.assertTrue(account.check_password(self.password))
+        self.assertEqual(mail.outbox[-1].to, [account.email])
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+        self.assertFalse(AccountGroupLink.objects.exists())
+        auth = {'existing-email': account.email, 'existing-password': self.password}
+        self.assertContains(self.client.post(url, auth), 'メール認証が完了していない')
+        token = EmailVerificationToken.objects.get(user=account)
+        verify = reverse('verify_email', kwargs={'token': token.token})
+        self.assertRedirects(self.client.get(verify), url)
+        self.assertContains(self.client.get(url), account.email)
+        self.assertFalse(AccountGroupLink.objects.exists())
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+        self.assertEqual(self.client.post(url, {**auth, 'existing-password': 'incorrect'}).status_code, 200)
+        self.assertFalse(AccountGroupLink.objects.exists())
+        self.assertEqual(self.client.post(url, auth).status_code, 302)
+        self.assertEqual(int(self.client.session['_auth_user_id']), account.pk)
+        self.assertNotIn('account_signup', self.client.session)
+        self.client.post(reverse('account_switch', args=[self.user.pk]))
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+
+    def test_new_account_validation_duplicates_and_csrf(self) -> None:
+        url = reverse('account_add')
+        form = self._registration()
+        self.assertEqual(Client().post(url, form).status_code, 302)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        self.assertEqual(csrf.post(url, form).status_code, 403)
+        response = self.client.post(url, {**form, 'new-password2': 'mismatch'})
+        self.assertContains(response, 'new-username')
+        self.assertFalse(get_user_model().objects.filter(email=form['new-email']).exists())
+        duplicate = {**form, 'new-email': self.other_user.email.upper()}
+        self.assertRedirects(self.client.post(url, duplicate), reverse('signup_done'))
+        self.assertFalse(AccountGroupLink.objects.exists())
+        self.assertFalse(EmailVerificationToken.objects.filter(user=self.other_user).exists())
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.user.pk)
+
+    def test_verifying_on_another_device_does_not_link_that_user(self) -> None:
+        form = self._registration()
+        self.client.post(reverse('account_add'), form)
+        token = EmailVerificationToken.objects.get(user__email=form['new-email'])
+        other = Client()
+        other.force_login(self.other_user)
+        other.get(reverse('verify_email', args=[token.token]))
+        self.assertFalse(AccountGroupLink.objects.exists())
+        self.assertEqual(int(other.session['_auth_user_id']), self.other_user.pk)
+        self.assertNotContains(other.get(reverse('account_add')), form['new-email'])
 
     def test_add_account_linked_elsewhere_does_not_expose_other_links(self) -> None:
         # other_user は third_user を既に連携済み（other が親、third が子）

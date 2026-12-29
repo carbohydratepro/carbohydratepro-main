@@ -9,10 +9,14 @@ from .cooking.models import CookingDish, CookingHistory, CookingStep
 
 @admin.register(ContactMessage)
 class ContactMessageAdmin(admin.ModelAdmin):
-    list_display = ('inquiry_type', 'subject', 'user', 'created_at', 'is_resolved')
+    list_display = ('inquiry_type', 'subject', 'user', 'created_at', 'status')
     search_fields = ('subject', 'message', 'user__username', 'user__email')
-    list_filter = ('inquiry_type', 'is_resolved', 'created_at')
-    readonly_fields = ('created_at',)
+    list_filter = ('inquiry_type', 'status', 'created_at')
+    readonly_fields = ('created_at', 'is_resolved')
+
+    def save_model(self, request, obj, form, change):
+        obj.is_resolved = obj.status == 'resolved'
+        super().save_model(request, obj, form, change)
 
 
 # Expenses関連

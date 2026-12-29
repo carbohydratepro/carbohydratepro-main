@@ -124,9 +124,37 @@ test.describe("設定とお問い合わせ", () => {
     await submitAndWaitForNavigation(page, page.getByRole("button", { name: "検索" }));
     await expect(page.getByRole("link", { name: new RegExp(subject) })).toHaveCount(1);
 
+    const url = page.url();
     await page.getByRole("link", { name: new RegExp(subject) }).click();
-    await expect(page.getByRole("heading", { name: subject })).toBeVisible();
-    await expect(page.getByText(tail)).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: subject });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(tail, { exact: false })).toBeVisible();
+    await expect(dialog.getByText(/未対応/)).toBeVisible();
+    await expect(page).toHaveURL(url);
+    await dialog.getByRole("button", { name: "閉じる" }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("link", { name: new RegExp(subject) }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel("お問い合わせ履歴を検索")).toHaveValue(subject);
+  });
+
+  test("E2E-CONTACT-CRUD-003 改善要望の下書きを復元して送信後に消去する", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#settings-and-contact
+    const subject = uniqueName("下書き");
+    const url = "/carbohydratepro/contact/";
+    await page.goto(url);
+    await page.getByLabel("お問い合わせの種類").selectOption({ label: "改善要望" });
+    await page.getByLabel("件名", { exact: false }).first().fill(subject);
+    await page.getByLabel("お問い合わせ内容").fill("入力途中の文面");
+    await page.goto("/carbohydratepro/home/");
+    await page.goto(url);
+    await expect(page.getByLabel("件名", { exact: false }).first()).toHaveValue(subject);
+    await expect(page.getByLabel("お問い合わせ内容")).toHaveValue("入力途中の文面");
+    await expect(page.getByLabel("お問い合わせの種類")).toHaveValue("improvement");
+    await submitAndWaitForNavigation(page, page.getByRole("button", { name: "送信する" }));
+    await expect(page.getByLabel("お問い合わせ内容")).toHaveValue("");
+    await expect(page.getByRole("link", { name: new RegExp(subject) })).toContainText("未対応");
   });
 
   test("E2E-SETTINGS-004 週の開始曜日は選択するだけで保存される", async ({ page }) => {

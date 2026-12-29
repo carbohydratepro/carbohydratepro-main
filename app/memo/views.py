@@ -176,6 +176,7 @@ def memo_settings(request: HttpRequest) -> HttpResponse:
                 memo_type = form.save(commit=False)
                 memo_type.user = request.user
                 memo_type.save()
+                request.settings_saved = True
                 messages.success(request, '種別を追加しました。')
             else:
                 messages.error(request, '種別の作成に失敗しました。')
@@ -187,6 +188,7 @@ def memo_settings(request: HttpRequest) -> HttpResponse:
             form = MemoTypeForm(request.POST, instance=memo_type)
             if form.is_valid():
                 form.save()
+                request.settings_saved = True
                 messages.success(request, '種別を更新しました。')
             else:
                 messages.error(request, '種別の更新に失敗しました。')
@@ -199,6 +201,7 @@ def memo_settings(request: HttpRequest) -> HttpResponse:
                 messages.error(request, 'この種別を利用しているメモがあるため削除できません。')
             else:
                 memo_type.delete()
+                request.settings_saved = True
                 messages.success(request, '種別を削除しました。')
             return redirect('memo_settings')
 

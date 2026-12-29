@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.utils.timezone import make_aware
 
@@ -140,7 +141,30 @@ def edit_task(request: HttpRequest, task_id: int) -> HttpResponse:
     else:
         form = TaskForm(instance=task, user=request.user)
 
-    return render(request, 'app/task/edit_modal.html', {'form': form, 'task': task})
+    return render(request, 'app/task/edit_modal.html', {
+        'form': form, 'task': task,
+        'todo_sets': TempTaskSet.objects.filter(user=request.user).only('id', 'name'),
+    })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def copy_task_to_board(request: HttpRequest, task_id: int) -> JsonResponse:
+    """保存済みの予定名だけを本人のToDoリストへ複製する。"""
+    task = get_object_or_404(Task, pk=task_id, user=request.user)
+    value = request.POST.get('set_id')
+    if value == 'default':
+        target = _get_or_create_default_set(request.user)
+    elif value and value.isascii() and value.isdigit() and len(value) <= 18:
+        target = get_object_or_404(TempTaskSet, pk=int(value), user=request.user)
+    else:
+        return JsonResponse({'error': '追加先を選択してください。'}, status=400)
+    order = TempTaskItem.objects.filter(user=request.user, task_set=target).count()
+    TempTaskItem.objects.create(
+        user=request.user, task_set=target, title=task.title, status='todo', order=order,
+    )
+    return JsonResponse({'success': True, 'set_name': target.name}, status=201)
 
 
 @login_required
@@ -280,7 +304,7 @@ def temp_task_api(request: HttpRequest) -> JsonResponse:
         qs = TempTaskItem.objects.filter(user=request.user)
         if set_id:
             qs = qs.filter(task_set_id=set_id)
-        data = list(qs.values('id', 'title', 'status', 'order'))
+        data = list(qs.values('id', 'title', 'status', 'order', 'task_set_id'))
         return JsonResponse({'tasks': data})
 
     if request.method == 'POST':
@@ -382,6 +406,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
                 label.user = request.user
                 label.sort_order = next_sort_order(TaskLabel, request.user)
                 label.save()
+                request.settings_saved = True
                 messages.success(request, 'ラベルを作成しました。')
                 return redirect('task_settings')
 
@@ -391,6 +416,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
             form = TaskLabelForm(request.POST, instance=label)
             if form.is_valid():
                 form.save()
+                request.settings_saved = True
                 messages.success(request, 'ラベルを更新しました。')
                 return redirect('task_settings')
 
@@ -398,6 +424,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
             label_id = request.POST.get('label_id')
             label = get_object_or_404(TaskLabel, id=label_id, user=request.user)
             label.delete()
+            request.settings_saved = True
             messages.success(request, 'ラベルを削除しました。')
             return redirect('task_settings')
 
@@ -407,7 +434,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
                 id=request.POST.get('label_id'),
                 user=request.user,
             )
-            move_owned_item(
+            request.settings_saved = move_owned_item(
                 TaskLabel,
                 request.user,
                 label.pk,
@@ -427,6 +454,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
                 )
                 label.is_default = True
                 label.save(update_fields=['is_default'])
+                request.settings_saved = True
             messages.success(request, f'「{label.name}」を既定のラベルにしました。')
             return redirect('task_settings')
 
@@ -434,6 +462,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
             selected = request.POST.get('week_start', 'sunday')
             if selected in ['sunday', 'monday']:
                 request.session['task_week_start'] = selected
+                request.settings_saved = True
                 messages.success(request, '週の開始曜日を更新しました。')
             else:
                 messages.error(request, '不正な入力です。')
@@ -442,6 +471,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
         elif 'regenerate_calendar_token' in request.POST:
             calendar_token, _ = CalendarToken.objects.get_or_create(user=request.user)
             calendar_token.regenerate()
+            request.settings_saved = True
             messages.success(request, 'カレンダー配信URLを再生成しました。以前のURLは無効になります。')
             return redirect('task_settings')
 
@@ -453,6 +483,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
                 try:
                     with transaction.atomic():
                         external_calendar.save()
+                        request.settings_saved = True
                 except IntegrityError:
                     messages.error(request, 'このURLの外部カレンダーは既に登録されています。')
                     return redirect('task_settings')
@@ -486,6 +517,7 @@ def task_settings(request: HttpRequest) -> HttpResponse:
                 user=request.user,
             )
             external_calendar.delete()
+            request.settings_saved = True
             messages.success(request, f'外部カレンダー「{external_calendar.name}」を削除しました。')
             return redirect('task_settings')
 

@@ -4,7 +4,7 @@ const demoPages = [
   { path: "/demo/home/", text: "ホーム" },
   { path: "/demo/expenses/", text: "家計簿" },
   { path: "/demo/tasks/", text: "スケジュール" },
-  { path: "/demo/board/", text: "一時タスク" },
+  { path: "/demo/board/", text: "ToDoリスト" },
   { path: "/demo/habits/", text: "習慣" },
   { path: "/demo/memos/", text: "メモ" },
   { path: "/demo/shopping/", text: "買い物" },

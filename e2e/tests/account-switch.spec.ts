@@ -40,6 +40,35 @@ async function unlinkAccount(page: Page, email: string): Promise<void> {
 }
 
 test.describe("複数アカウント切替", () => {
+  test("E2E-ACC-004 サインインしたまま新規登録を開始し、入力エラーを確認できる", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#e2e-acc-004
+    await login(page, getCredentialsOrSkip());
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/accounts/add/");
+    await page.getByRole("link", { name: "新規アカウントを作成" }).click();
+    await expect(page.getByRole("heading", { name: "新規アカウントを作成" })).toBeVisible();
+    await page.getByLabel("ユーザー名").fill("ui-new-candidate");
+    await page.getByLabel("メールアドレス").fill("ui-new-candidate@example.invalid");
+    await page.locator('[name="new-password1"]').fill("intentionally-mismatched");
+    await page.locator('[name="new-password2"]').fill("not-equal");
+    await page.getByRole("button", { name: "確認メールを送信" }).click();
+    await expect(page.locator(".errorlist").first()).toBeVisible();
+    await expect(page.getByLabel("ユーザー名")).toHaveValue("ui-new-candidate");
+    await page.getByRole("link", { name: "既存アカウントを追加" }).click();
+    await expect(page.getByRole("button", { name: "追加して切り替え" })).toBeVisible();
+  });
+
+  test("E2E-ACC-005 ログアウトでお問い合わせの下書きを消去する", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#e2e-acc-005
+    await login(page, getCredentialsOrSkip());
+    await page.goto("/carbohydratepro/contact/");
+    await page.getByLabel("お問い合わせ内容").fill("このタブだけの下書き");
+    await expect(page.getByText("このタブに下書きを保存しました")).toBeVisible();
+    await page.goto("/carbohydratepro/home/");
+    await logout(page);
+    expect(await page.evaluate(() => sessionStorage.getItem("cbp.contact.draft.v1"))).toBeNull();
+  });
+
   test("E2E-ACC-001 アカウントを追加して相互に切り替え、解除できる", async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#e2e-acc-001
     const main = getCredentialsOrSkip();

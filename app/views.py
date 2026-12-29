@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.http import urlencode
 from zoneinfo import ZoneInfo
 from .forms import ContactMessageForm
@@ -24,7 +25,7 @@ from .expenses.views import (
 from .memo.views import memo_list, create_memo, edit_memo, delete_memo, bulk_delete_memos, toggle_memo_favorite, memo_settings
 from .shopping.views import shopping_list, create_shopping_item, edit_shopping_item, delete_shopping_item, bulk_delete_shopping_items, update_shopping_count, toggle_check_shopping_item, clear_checked_shopping_items
 from .task.views import (
-    task_list, create_task, edit_task, delete_task, get_day_tasks, task_settings,
+    task_list, create_task, edit_task, delete_task, get_day_tasks, task_settings, copy_task_to_board,
     temp_task_board, temp_task_api, temp_task_detail_api, temp_task_clear_api,
     temp_task_sets_api, temp_task_set_detail_api,
 )
@@ -92,9 +93,9 @@ def contact(request: HttpRequest) -> HttpResponse:
 """
                 send_mail(subject=subject, message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=contact_notification_recipients(), fail_silently=False)
                 messages.success(request, "お問い合わせを送信しました。ご連絡ありがとうございます。")
-                logger.info(f"お問い合わせメール送信成功: {request.user.email} - {inquiry_type_display}")
-            except Exception as e:
-                logger.error(f"お問い合わせメール送信エラー: {str(e)}")
+                logger.info("お問い合わせ通知を送信しました")
+            except Exception:
+                logger.error("お問い合わせ通知に失敗しました")
                 messages.warning(request, "お問い合わせは保存されましたが、メール送信に失敗しました。")
             
             return redirect("contact")
@@ -109,7 +110,13 @@ def contact(request: HttpRequest) -> HttpResponse:
         inquiry_filter = ""
 
     user_messages = ContactMessage.objects.filter(user=request.user)
-    has_any_history = user_messages.exists()
+    latest_id = user_messages.order_by("-pk").values_list("pk", flat=True).first()
+    has_any_history = latest_id is not None
+    # Rotate after a successful send or login, without exposing the session ID to JS.
+    draft_scope = salted_hmac(
+        "contact.draft", f"{request.session.session_key}:{request.user.pk}:{latest_id}",
+        algorithm="sha256",
+    ).hexdigest()
     if search_query:
         user_messages = user_messages.filter(Q(subject__icontains=search_query) | Q(message__icontains=search_query))
     if inquiry_filter:
@@ -121,6 +128,7 @@ def contact(request: HttpRequest) -> HttpResponse:
     context = {
         "form": form,
         "page_obj": page_obj,
+        "draft_scope": draft_scope,
         "user_messages": page_obj.object_list,
         "has_any_history": has_any_history,
         "search_query": search_query,

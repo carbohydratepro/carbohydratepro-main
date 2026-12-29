@@ -59,7 +59,7 @@ git log --oneline -S"<該当文言やID>" -- <対象ファイル>
 本番に反映して動作を確認した項目だけを更新する。対象IDと新ステータスを提示し、承認後に実行する。
 
 ```bash
-bash "$S" set-status <ID> resolved --yes      # open | in_progress | resolved
+bash "$S" set-status <ID> resolved --yes      # open | in_progress | declined | resolved
 ```
 
 - 一部だけ対応した問い合わせは `in_progress` にとどめる。

@@ -5,7 +5,7 @@ const authenticatedPages = [
   { name: "ホーム", expectedPath: "/carbohydratepro/home/", text: "ホーム" },
   { name: "家計簿", expectedPath: "/carbohydratepro/expenses/", text: "家計簿" },
   { name: "スケジュール", expectedPath: "/carbohydratepro/tasks/", text: "スケジュール" },
-  { name: "一時タスク", expectedPath: "/carbohydratepro/tasks/board/", text: "一時タスク" },
+  { name: "ToDoリスト", expectedPath: "/carbohydratepro/tasks/board/", text: "ToDoリスト" },
   { name: "習慣", expectedPath: "/carbohydratepro/habits/", text: "習慣" },
   { name: "メモ", expectedPath: "/carbohydratepro/memos/", text: "メモ" },
   { name: "買いものリスト", expectedPath: "/carbohydratepro/shopping/", text: "買い物" },

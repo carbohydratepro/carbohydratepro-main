@@ -30,3 +30,19 @@
 .modal.show .modal-dialog {
     transform: none;
 }
+
+/* Keep actions reachable when the keyboard or a short viewport reduces usable height. */
+:is(#editShoppingModal, #createShoppingModal) .modal-content {
+    max-height:calc(100vh - 2rem);
+    max-height:calc(100dvh - 2rem);
+}
+:is(#editShoppingModal, #createShoppingModal) .modal-content > form {
+    display:flex; flex-direction:column; min-height:0; overflow:hidden;
+}
+:is(#editShoppingModal, #createShoppingModal) .modal-body {
+    min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+}
+:is(#editShoppingModal, #createShoppingModal) .modal-footer {
+    flex-shrink:0; padding-bottom:max(.75rem, env(safe-area-inset-bottom));
+}

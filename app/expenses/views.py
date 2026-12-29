@@ -308,7 +308,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
         if 'payment_id' in request.POST:
             payment = get_object_or_404(PaymentMethod, id=request.POST.get('payment_id'), user=request.user)
             if 'move_payment' in request.POST:
-                move_owned_item(
+                request.settings_saved = move_owned_item(
                     PaymentMethod,
                     request.user,
                     payment.pk,
@@ -319,16 +319,18 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                 payment_form = PaymentMethodForm(request.POST, instance=payment, prefix='payment')
                 if payment_form.is_valid():
                     payment_form.save()
+                    request.settings_saved = True
                     return redirect('expenses_settings')
                 edit_payment_instance = payment
             elif 'delete_payment' in request.POST:
                 payment.delete()
+                request.settings_saved = True
                 return redirect('expenses_settings')
 
         elif 'purpose_id' in request.POST:
             purpose = get_object_or_404(Category, id=request.POST.get('purpose_id'), user=request.user)
             if 'move_purpose' in request.POST:
-                move_owned_item(
+                request.settings_saved = move_owned_item(
                     Category,
                     request.user,
                     purpose.pk,
@@ -343,10 +345,12 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     if request.POST.get('purpose-auto_color'):
                         updated.chart_color = ''
                     updated.save()
+                    request.settings_saved = True
                     return redirect('expenses_settings')
                 edit_purpose_instance = purpose
             elif 'delete_purpose' in request.POST:
                 purpose.delete()
+                request.settings_saved = True
                 return redirect('expenses_settings')
 
         else:
@@ -359,6 +363,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     new_payment.user = request.user
                     new_payment.sort_order = next_sort_order(PaymentMethod, request.user)
                     new_payment.save()
+                    request.settings_saved = True
                     return redirect('expenses_settings')
 
             elif 'purpose' in request.POST:
@@ -370,6 +375,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     new_purpose.user = request.user
                     new_purpose.sort_order = next_sort_order(Category, request.user)
                     new_purpose.save()
+                    request.settings_saved = True
                     return redirect('expenses_settings')
 
     return render(request, 'app/expenses/settings.html', {

@@ -99,6 +99,13 @@
         if (!(form instanceof HTMLFormElement)) {
             return;
         }
+        // ログアウト後に同じタブのセッションストレージに本文を残さない。
+        if (form.hasAttribute('data-clear-contact-draft')) {
+            try {
+                sessionStorage.removeItem('cbp.contact.draft.v1');
+            }
+            catch ( /* storage disabled */_a) { /* storage disabled */ }
+        }
         if (form.target && form.target !== '_self') {
             return;
         }

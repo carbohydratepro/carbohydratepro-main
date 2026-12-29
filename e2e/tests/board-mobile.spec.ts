@@ -92,7 +92,7 @@ test('E2E-BOARD-UI-004 セット追加と名前変更をパネル内で操作す
   await sheet.getByRole('button', { name: '保存', exact: true }).tap();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: '一時タスクのその他の操作' }).tap();
+  await page.getByRole('button', { name: 'ToDoリストのその他の操作' }).tap();
   await page.getByRole('button', { name: 'セット名を変更', exact: true }).tap();
   await sheet.getByLabel('セット名', { exact: true }).fill(name + '改');
   await sheet.getByRole('button', { name: '保存', exact: true }).tap();

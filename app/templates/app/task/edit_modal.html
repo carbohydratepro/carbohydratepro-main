@@ -1,3 +1,4 @@
+{% load l10n %}
 <div class="modal-content">
     <div class="modal-header">
         <h5 class="modal-title">タスク編集</h5>
@@ -24,6 +25,21 @@
                 {% endif %}
             </div>
             
+            <details class="mb-3">
+                <summary class="text-primary">ToDoリストにコピー</summary>
+                <p class="small text-muted my-2">保存済みの予定名を「やること」に追加します。元の予定は残ります。</p>
+                <label for="copy-target">追加先のセット</label>
+                <div class="d-flex">
+                    <select id="copy-target" class="form-control form-control-sm" style="min-width:0">
+                        {% for group in todo_sets %}<option value="{{ group.pk|unlocalize }}">{{ group.name }}</option>
+                        {% empty %}<option value="default">デフォルト</option>{% endfor %}
+                    </select>
+                    <button type="button" class="btn btn-outline-primary btn-sm text-nowrap ml-2" id="copy-to-board"
+                            data-url="{% url 'copy_task_to_board' task.pk|unlocalize %}">コピーする</button>
+                </div>
+                <div class="small mt-1" role="status" id="copy-result"></div>
+            </details>
+
             <!-- 日時設定 -->
             <div class="card mb-3">
                 <div class="card-header py-2">

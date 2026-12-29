@@ -16,6 +16,7 @@
     <div class="history-card">
         <div class="history-item-header">
             <span class="history-type {{ contact_message.inquiry_type }}">{{ contact_message.get_inquiry_type_display }}</span>
+            <span class="history-status">{{ contact_message.get_status_display }}</span>
             <span class="history-date">{{ contact_message.created_at|date:"Y/m/d H:i" }}</span>
         </div>
         <h2 class="contact-detail-subject">{{ contact_message.subject }}</h2>

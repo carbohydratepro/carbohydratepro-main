@@ -158,21 +158,8 @@ def manage_analytics(request: HttpRequest) -> HttpResponse:
     days = min(int(request.GET.get('days', '30')), 365)
     since = timezone.now() - timedelta(days=days)
 
-    page_labels = {
-        "expenses": "家計簿",
-        "tasks": "タスク",
-        "memos": "メモ",
-        "shopping": "買うものリスト",
-        "habits": "習慣トラッカー",
-        "demo": "デモ",
-    }
-    action_labels = {
-        "view": "閲覧",
-        "create": "追加",
-        "edit": "編集",
-        "delete": "削除",
-        "toggle": "切替",
-    }
+    page_labels = dict(ActivityLog.PAGE_CHOICES)
+    action_labels = dict(ActivityLog.ACTION_CHOICES)
 
     base_qs = ActivityLog.objects.filter(accessed_at__gte=since)
 
@@ -204,6 +191,13 @@ def manage_analytics(request: HttpRequest) -> HttpResponse:
     context = {
         "days": days,
         "total_logs": total_logs,
+        "routes": (
+            base_qs.filter(action__in=["view", "settings"]).exclude(route="")
+            .values("route")
+            .annotate(views=Count("id", filter=Q(action="view")),
+                      saves=Count("id", filter=Q(action="settings")))
+            .order_by("-views", "route")
+        ),
         "pages_data": pages_data,
         "page_labels": page_labels,
         "action_labels": action_labels,

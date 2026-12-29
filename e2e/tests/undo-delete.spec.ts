@@ -2,7 +2,7 @@ import { expect, test } from "../fixtures/base";
 import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { firstSelectValue, postForm, submitAndWaitForNavigation, uniqueName } from "../fixtures/http";
 
-// 一時タスクの削除は誤操作に備えて「元に戻す（Undo）」トーストを出す。
+// ToDoリストの削除は誤操作に備えて「元に戻す（Undo）」トーストを出す。
 // 削除の発火経路（長押し／ドラッグ）は既存のジェスチャーで、いずれも window.deleteTask を呼ぶ。
 // ここでは変更対象の deleteTask の挙動（トースト・復元・本削除）を検証する。
 test.describe("削除のUndoトースト", () => {
@@ -33,7 +33,7 @@ test.describe("削除のUndoトースト", () => {
     }, title);
   }
 
-  test("E2E-UNDO-001 一時タスク削除がトーストで取り消せる", async ({ page }) => {
+  test("E2E-UNDO-001 ToDoリスト削除がトーストで取り消せる", async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#e2e-undo-001
     const title = uniqueName("undo-card");
     await addCard(page, title);
@@ -64,7 +64,7 @@ test.describe("削除のUndoトースト", () => {
     await addCard(page, uniqueName("clear-card"));
     await expect(page.locator("#kanbanBoard .kanban-task-card")).not.toHaveCount(0);
 
-    const moreActions = page.getByRole("button", { name: "一時タスクのその他の操作" });
+    const moreActions = page.getByRole("button", { name: "ToDoリストのその他の操作" });
     if (await moreActions.isVisible()) await moreActions.click();
     await page.getByRole("button", { name: /全削除/ }).click();
     // ネイティブconfirmではなくアプリ内ダイアログが出る
@@ -85,7 +85,7 @@ test.describe("削除のUndoトースト", () => {
     await expect(page.locator("#kanbanBoard .kanban-task-card")).toHaveCount(0);
   });
 
-  test("E2E-UNDO-004 一時タスクの削除操作はaria-label付きボタンである", async ({ page }) => {
+  test("E2E-UNDO-004 ToDoリストの削除操作はaria-label付きボタンである", async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#e2e-undo-004
     const title = uniqueName("a11y-card");
     await addCard(page, title);

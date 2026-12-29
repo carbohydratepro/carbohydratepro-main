@@ -82,6 +82,7 @@
                             <th class="text-center">編集</th>
                             <th class="text-center">削除</th>
                             <th class="text-center">切替</th>
+                            <th class="text-center">設定保存</th>
                             <th class="text-center">合計</th>
                         </tr>
                     </thead>
@@ -115,12 +116,13 @@
                                 {% if cnt %}<span class="action-badge action-toggle">{{ cnt }}</span>{% else %}—{% endif %}
                                 {% endwith %}
                             </td>
+                            <td class="text-center">{{ page_data.actions.settings|default:"—" }}</td>
                             <td class="text-center"><strong>{{ page_data.total }}</strong></td>
                         </tr>
                         {% endfor %}
                         {% else %}
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">データがありません（ユーザーのアクティビティが記録されるとここに表示されます）</td>
+                            <td colspan="8" class="text-center text-muted py-4">データがありません（ユーザーのアクティビティが記録されるとここに表示されます）</td>
                         </tr>
                         {% endif %}
                     </tbody>
@@ -129,19 +131,32 @@
         </div>
     </div>
 
+    <details class="card mb-4">
+        <summary class="card-header">画面別のアクセスと設定保存</summary>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>URLパターン</th><th>閲覧</th><th>設定保存</th></tr></thead>
+                <tbody>
+                    {% for row in routes %}
+                    <tr><td><code>/{{ row.route }}</code></td><td>{{ row.views }}</td><td>{{ row.saves }}</td></tr>
+                    {% empty %}<tr><td colspan="3">集計対象の記録がありません。</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {{ page_labels|json_script:"analytics-pages" }}
+    {{ action_labels|json_script:"analytics-actions" }}
+
     <!-- 日別トレンドグラフ -->
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center manage-chart-header">
             <strong>日別トレンド</strong>
-            <div class="btn-group btn-group-sm" id="pageFilter">
-                <button class="btn btn-outline-primary active" data-page="">全機能</button>
-                <button class="btn btn-outline-primary" data-page="expenses">家計簿</button>
-                <button class="btn btn-outline-primary" data-page="tasks">タスク</button>
-                <button class="btn btn-outline-primary" data-page="memos">メモ</button>
-                <button class="btn btn-outline-primary" data-page="shopping">買うもの</button>
-                <button class="btn btn-outline-primary" data-page="habits">習慣</button>
-                <button class="btn btn-outline-primary" data-page="demo">デモ</button>
-            </div>
+            <select id="pageFilter" class="form-control form-control-sm w-auto" aria-label="機能で絞り込み">
+                <option value="">全機能</option>
+                {% for key, label in page_labels.items %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+            </select>
         </div>
         <div class="card-body">
             <div class="manage-chart-wrap"><canvas id="trendChart"></canvas></div>
@@ -158,13 +173,14 @@ document.addEventListener('DOMContentLoaded', function () {
     var currentPage = '';
 
     var actionColors = {
+        settings: { bg: 'rgba(8,119,133,.45)', border: 'rgba(8,119,133,.9)' },
         view:   { bg: 'rgba(13,110,253,0.5)',  border: 'rgba(13,110,253,0.8)' },
         create: { bg: 'rgba(25,135,84,0.5)',   border: 'rgba(25,135,84,0.8)' },
         edit:   { bg: 'rgba(253,126,20,0.5)',  border: 'rgba(253,126,20,0.8)' },
         delete: { bg: 'rgba(220,53,69,0.5)',   border: 'rgba(220,53,69,0.8)' },
         toggle: { bg: 'rgba(111,66,193,0.5)',  border: 'rgba(111,66,193,0.8)' },
     };
-    var actionLabels = { view: '閲覧', create: '追加', edit: '編集', delete: '削除', toggle: '切替' };
+    var actionLabels = JSON.parse(document.getElementById('analytics-actions').textContent);
     var pageColors = {
         expenses: { bg: 'rgba(13,110,253,0.5)',  border: 'rgba(13,110,253,0.8)' },
         tasks:    { bg: 'rgba(25,135,84,0.5)',   border: 'rgba(25,135,84,0.8)' },
@@ -173,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
         habits:   { bg: 'rgba(111,66,193,0.5)',  border: 'rgba(111,66,193,0.8)' },
         demo:     { bg: 'rgba(32,201,151,0.5)',  border: 'rgba(32,201,151,0.8)' },
     };
-    var pageLabels = { expenses: '家計簿', tasks: 'タスク', memos: 'メモ', shopping: '買うもの', habits: '習慣', demo: 'デモ' };
+    var pageLabels = JSON.parse(document.getElementById('analytics-pages').textContent);
 
     function fetchAndRender() {
         var url = apiUrl + '?days=' + days + (currentPage ? '&page=' + currentPage : '');
@@ -225,13 +241,9 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    document.querySelectorAll('#pageFilter button').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            document.querySelectorAll('#pageFilter button').forEach(function(b) { b.classList.remove('active'); });
-            btn.classList.add('active');
-            currentPage = btn.dataset.page;
-            fetchAndRender();
-        });
+    document.getElementById('pageFilter').addEventListener('change', function () {
+        currentPage = this.value;
+        fetchAndRender();
     });
 
     fetchAndRender();

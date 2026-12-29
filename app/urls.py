@@ -50,6 +50,7 @@ urlpatterns = [
     path('tasks/delete/<int:task_id>/', views.delete_task, name='delete_task'),
     path('tasks/day/<str:date>/', views.get_day_tasks, name='get_day_tasks'),
     path('tasks/settings/', views.task_settings, name='task_settings'),
+    path('tasks/<int:task_id>/copy-to-board/', views.copy_task_to_board, name='copy_task_to_board'),
     path('tasks/board/', views.temp_task_board, name='temp_task_board'),
     path('tasks/board/api/sets/', views.temp_task_sets_api, name='temp_task_sets_api'),
     path('tasks/board/api/sets/<int:set_id>/', views.temp_task_set_detail_api, name='temp_task_set_detail_api'),

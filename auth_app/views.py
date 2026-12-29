@@ -5,6 +5,7 @@ from django.contrib.auth.views import (
     LoginView, PasswordChangeView, PasswordChangeDoneView,
     PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 )
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect, resolve_url
 from django.views import generic
@@ -134,10 +135,17 @@ class Signup(generic.CreateView):
         user.is_superuser = False
         user.is_active = True  # アカウント自体はアクティブだが、メール未認証
         user.is_email_verified = False  # メールアドレスは未認証
-        user.save()
-
-        # デフォルトデータを生成
-        services.create_default_user_data(user)
+        try:
+            with transaction.atomic():
+                user.save()
+                services.create_default_user_data(user)
+        except IntegrityError:
+            # 同時登録も通常の重複と同じ応答にする。
+            if get_user_model().objects.filter(username=user.username).exists() or (
+                get_user_model().objects.filter(email__iexact=user.email).exists()
+            ):
+                return redirect('signup_done')
+            raise
 
         send_verification_email(user)
 
@@ -351,10 +359,33 @@ def _login_with_account_session(request, user, group, active_user_ids: list[int]
     )
 
 
+class AccountSignup(Signup):
+    """通常の登録と同じ検証を経て、確認後に本人がパスワードで連携する。"""
+    template_name = 'registration/account_add.html'
+    prefix = 'new'
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == 302:
+            # 重複の有無にかかわらず、入力者自身の情報だけを次画面に引き継ぐ。
+            request.session['account_signup'] = {
+                'source': request.user.pk,
+                'email': request.POST.get('new-email', '').strip(),
+            }
+        return response
+
+
 @login_required
 def account_add(request):
-    """既存アカウントを現在のグループへ追加する。"""
+    """新規登録と、認証済みのアカウント連携を分離する。"""
+    if (request.method == 'GET' and request.GET.get('new') == '1') or (
+        request.method == 'POST' and request.POST.get('form_type') == 'new'
+    ):
+        return AccountSignup.as_view()(request)
+    pending = request.session.get('account_signup', {})
+    email = pending.get('email', '') if pending.get('source') == request.user.pk else ''
     existing_form = AccountLinkLoginForm(
+        initial={'email': email},
         prefix='existing',
         current_user=request.user,
         request=request,
@@ -371,6 +402,7 @@ def account_add(request):
             )
             if existing_form.is_valid() and existing_form.user is not None:
                 target_user = existing_form.user
+                request.session.pop('account_signup', None)
                 group = services.link_accounts(request.user, target_user, created_by=request.user)
                 services.remember_account_group(request, group)
                 services.activate_authenticated_account(request, group, request.user)
@@ -481,7 +513,10 @@ def verify_email(request, token):
             
             logger.info("Email verification completed")
             messages.success(request, 'メールアドレスの確認が完了しました。')
-
+            pending = request.session.get('account_signup', {})
+            if (request.user.is_authenticated and pending.get('source') == request.user.pk
+                    and pending.get('email', '').casefold() == user.email.casefold()):
+                return redirect('account_add')
             return redirect('login')
         else:
             # トークンが無効（期限切れまたは使用済み）

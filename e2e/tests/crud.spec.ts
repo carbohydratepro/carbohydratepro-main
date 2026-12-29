@@ -47,6 +47,7 @@ test.describe("主要CRUDとAPI", () => {
 
   test("E2E-SHOPPING-CRUD-001 買い物を登録・検索・購入済み切替・削除できる", async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#crud-and-api
+    await page.setViewportSize({ width: 320, height: 420 });
     const title = uniqueName("e2e-shopping");
 
     await page.goto("/carbohydratepro/shopping/");
@@ -59,10 +60,19 @@ test.describe("主要CRUDとAPI", () => {
     await modal.locator('[name="remaining_count"]').fill("0");
     await modal.locator('[name="threshold_count"]').fill("0");
     await modal.locator('[name="memo"]').fill("E2E temporary item");
+    await expect(modal.locator(".modal-body")).toHaveCSS("overflow-y", "auto");
+    await expect(modal.getByRole("button", { name: "登録", exact: true })).toBeInViewport();
     await submitAndWaitForPanel(page, modal.getByRole("button", { name: /^登録$/ }));
 
     await page.goto(`/carbohydratepro/shopping/?search=${encodeURIComponent(title)}`);
     await expect(page.getByText(title)).toBeVisible();
+
+    await page.getByRole("button", { name: title + "を編集", exact: true }).click();
+    const editor = page.locator("#editShoppingModal");
+    await editor.locator('[name="memo"]').fill("短い画面から更新");
+    await expect(editor.getByRole("button", { name: /^保存$/ })).toBeInViewport();
+    await submitAndWaitForPanel(page, editor.getByRole("button", { name: /^保存$/ }));
+    await expect(page.getByText("短い画面から更新")).toBeVisible();
 
     const itemId = await itemAttributeByText(page, ".lp-delete-item", title);
     const toggle = await postForm(page, `/carbohydratepro/shopping/toggle-check/${itemId}/`, {});
@@ -94,6 +104,24 @@ test.describe("主要CRUDとAPI", () => {
 
     const taskId = await page.locator("[data-task-id]", { hasText: title }).first().getAttribute("data-task-id");
     expect(taskId).toBeTruthy();
+    const setName = uniqueName("転記先");
+    const set = await postJson(page, "/carbohydratepro/tasks/board/api/sets/", { name: setName });
+    const setId = (await set.json()).id;
+    await page.locator("[data-task-id]", { hasText: title }).first().click();
+    const edit = page.locator("#editTaskModal");
+    await edit.getByText("ToDoリストにコピー").click();
+    await edit.getByLabel("追加先のセット").selectOption({ label: setName });
+    await edit.getByRole("button", { name: "コピーする" }).click();
+    await expect(edit.getByRole("status")).toContainText("追加しました");
+    await page.goto("/carbohydratepro/tasks/board/");
+    await page.getByRole("button", { name: "すべて", exact: true }).click();
+    const all = page.getByRole("dialog", { name: "全セットのタスク" });
+    await all.getByLabel("タスク名・セット名で検索").fill(setName);
+    await all.getByRole("button", { name: new RegExp(title) }).click();
+    await expect(page.getByRole("dialog", { name: "タスクを編集" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    const removed = await deleteJson(page, '/carbohydratepro/tasks/board/api/sets/' + setId + '/');
+    expect(removed.ok()).toBeTruthy();
     const deleted = await postForm(page, `/carbohydratepro/tasks/delete/${taskId}/`, {});
     await expectOkOrRedirect(deleted);
   });
@@ -201,7 +229,7 @@ test.describe("主要CRUDとAPI", () => {
     await deleteFirstItemContaining(page, "/carbohydratepro/expenses/recurring/", purpose);
   });
 
-  test("E2E-BOARD-CRUD-001 一時タスクのセットとカードをAPIで登録・更新・削除できる", async ({ page }) => {
+  test("E2E-BOARD-CRUD-001 ToDoリストのセットとカードをAPIで登録・更新・削除できる", async ({ page }) => {
     // Spec: docs/e2e/release-test-spec.md#crud-and-api
     await page.goto("/carbohydratepro/tasks/board/");
     const setName = uniqueName("e2e-set");

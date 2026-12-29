@@ -16,7 +16,7 @@
     </div>
     
     <div class="form-card">
-        <form method="post" novalidate>
+        <form method="post" novalidate id="contact-compose" data-draft-scope="{{ draft_scope }}" data-bound="{{ form.is_bound|yesno:'1,0' }}">
             {% csrf_token %}
             
             <div class="form-group">
@@ -67,6 +67,10 @@
                 </small>
             </div>
             
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <small class="text-muted" role="status" id="contact-draft-note"></small>
+                <button type="button" class="btn btn-sm btn-link" id="contact-clear" hidden>下書きを破棄</button>
+            </div>
             <button type="submit" class="btn btn-primary">送信する</button>
         </form>
     </div>
@@ -101,12 +105,25 @@
                     <span class="history-type {{ msg.inquiry_type }}">
                         {{ msg.get_inquiry_type_display }}
                     </span>
+                    <span class="history-status status-{{ msg.status }}">{{ msg.get_status_display }}</span>
                     {% if msg.admin_reply %}<span class="history-replied">返信あり</span>{% endif %}
                 </div>
                 <span class="history-date">{{ msg.created_at|date:"Y/m/d H:i" }}</span>
             </div>
             <div class="history-subject">{{ msg.subject }}</div>
-            <div class="history-message">{{ msg.message }}</div>
+            <div class="history-message">{{ msg.message|truncatechars:140 }}</div>
+            <template>
+                <h2 id="inquiry-heading" class="contact-detail-subject">{{ msg.subject }}</h2>
+                <p class="text-muted small">{{ msg.get_inquiry_type_display }} · {{ msg.get_status_display }} · {{ msg.created_at|date:"Y/m/d H:i" }}</p>
+                <div class="contact-detail-body">{{ msg.message }}</div>
+                {% if msg.admin_reply %}
+                <section class="contact-detail-reply mt-3 p-3">
+                    <h3 class="h6">運営からの返信</h3>
+                    {% if msg.admin_reply_at %}<p class="small text-muted">{{ msg.admin_reply_at|date:"Y/m/d H:i" }}</p>{% endif %}
+                    <div class="contact-detail-body">{{ msg.admin_reply }}</div>
+                </section>
+                {% endif %}
+            </template>
             <span class="history-detail-link">詳細を見る <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
         </a>
         {% empty %}
@@ -136,5 +153,10 @@
         </nav>
         {% endif %}
     </div>
+    <dialog id="inquiry-dialog" aria-labelledby="inquiry-heading">
+        <div class="inquiry-close"><button type="button" autofocus class="btn btn-outline-secondary btn-sm">閉じる</button></div>
+        <div id="inquiry-full"></div>
+    </dialog>
 </div>
+<script src="{% static 'app/contact.js' %}" defer></script>
 {% endblock %}

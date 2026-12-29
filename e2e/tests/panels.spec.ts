@@ -4,7 +4,7 @@ import { uniqueName, postForm, deleteFirstItemContaining } from '../fixtures/htt
 
 test.use({ serviceWorkers: 'block' });
 
-test('E2E-PERF-002 主要画面の往復でナビを維持し一時タスクの追加取得を省く', async ({ page }) => {
+test('E2E-PERF-002 主要画面の往復でナビを維持しToDoリストの追加取得を省く', async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#panels
   await login(page, getCredentialsOrSkip());
   const navigation = page.getByRole('navigation', { name: 'メイン', exact: true });
@@ -16,7 +16,7 @@ test('E2E-PERF-002 主要画面の往復でナビを維持し一時タスクの�
     if (request.url().includes('/tasks/board/api/')) apis.push(request.url());
   });
   const screens = [
-    ['一時タスク', 'temp_task_board'], ['スケジュール', 'task_list'], ['メモ', 'memo_list'],
+    ['ToDoリスト', 'temp_task_board'], ['スケジュール', 'task_list'], ['メモ', 'memo_list'],
     ['買いものリスト', 'shopping_list'], ['習慣', 'habit_dashboard'], ['家計簿', 'expenses_list'], ['ホーム', 'dashboard'],
   ];
   for (let round = 0; round < 2; round++) {

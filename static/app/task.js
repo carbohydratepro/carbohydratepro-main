@@ -302,6 +302,38 @@ async function openCreateTaskModalWithDate(year, month, day) {
         alert('データの読み込みに失敗しました。');
     }
 }
+function initializeBoardCopy() {
+    const button = document.querySelector('#copy-to-board');
+    const select = document.querySelector('#copy-target');
+    const note = document.getElementById('copy-result');
+    if (!button || !select || !note)
+        return;
+    button.addEventListener('click', async () => {
+        if (button.disabled || !button.dataset.url || !button.form)
+            return;
+        const token = button.form.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (!token)
+            return;
+        button.disabled = select.disabled = true;
+        note.textContent = 'コピー中…';
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'POST',
+                body: new URLSearchParams({ csrfmiddlewaretoken: token.value, set_id: select.value }),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (response.status !== 201)
+                throw new Error('copy');
+            const result = await response.json();
+            note.textContent = '「' + result.set_name + '」に追加しました。';
+            button.textContent = 'コピー済み';
+        }
+        catch (_a) {
+            note.textContent = 'コピーを確認できませんでした。追加先を確認してください。';
+            button.disabled = select.disabled = false;
+        }
+    });
+}
 // 編集モーダル関連
 async function openEditTaskModal(taskId) {
     if (requireDemoLogin())
@@ -318,6 +350,7 @@ async function openEditTaskModal(taskId) {
             modalDialog.innerHTML = html;
         $('#editTaskModal').modal('show');
         initializeTaskFormControls();
+        initializeBoardCopy();
         const form = document.getElementById('editTaskForm');
         if (form instanceof HTMLFormElement) {
             form.addEventListener('submit', (e) => {

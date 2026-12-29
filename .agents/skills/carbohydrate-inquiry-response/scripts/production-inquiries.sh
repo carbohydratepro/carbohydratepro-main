@@ -12,9 +12,9 @@ COMPOSE_FILE="docker-compose-production.yml"
 usage() {
     cat <<'EOF'
 Usage:
-  production-inquiries.sh [--host HOST] [--ssh-config FILE] list [--status open|in_progress|resolved|all] [--limit N]
+  production-inquiries.sh [--host HOST] [--ssh-config FILE] list [--status open|in_progress|declined|resolved|all] [--limit N]
   production-inquiries.sh [--host HOST] [--ssh-config FILE] show ID
-  production-inquiries.sh [--host HOST] [--ssh-config FILE] set-status ID open|in_progress|resolved --yes
+  production-inquiries.sh [--host HOST] [--ssh-config FILE] set-status ID open|in_progress|declined|resolved --yes
 
 Environment:
   INQUIRY_SSH_HOST (または DEPLOY_HOST)  SSH接続先（ssh config の Host 別名を推奨）
@@ -52,7 +52,7 @@ case "${ACTION}" in
                 *) echo "エラー: 不明な引数です: $1" >&2; exit 1 ;;
             esac
         done
-        [[ "${STATUS}" =~ ^(open|in_progress|resolved|all)$ ]] || { echo "エラー: --status が不正です" >&2; exit 1; }
+        [[ "${STATUS}" =~ ^(open|in_progress|declined|resolved|all)$ ]] || { echo "エラー: --status が不正です" >&2; exit 1; }
         [[ "${LIMIT}" =~ ^[0-9]{1,3}$ ]] || { echo "エラー: --limit は1〜999で指定してください" >&2; exit 1; }
         ;;
     show)
@@ -62,7 +62,7 @@ case "${ACTION}" in
         CONTACT_ID="${1:-}"
         NEW_STATUS="${2:-}"
         [[ "${3:-}" == "--yes" ]] && CONFIRMED="1"
-        [[ "${NEW_STATUS}" =~ ^(open|in_progress|resolved)$ ]] || { echo "エラー: ステータスが不正です" >&2; exit 1; }
+        [[ "${NEW_STATUS}" =~ ^(open|in_progress|declined|resolved)$ ]] || { echo "エラー: ステータスが不正です" >&2; exit 1; }
         if [[ "${CONFIRMED}" != "1" ]]; then
             echo "エラー: 本番データの更新です。ユーザーの承認を得てから --yes を付けて実行してください。" >&2
             exit 1

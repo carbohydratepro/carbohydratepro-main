@@ -57,7 +57,7 @@
         {% endfor %}
       {% endif %}
       <div class="dropdown-divider"></div>
-      <form method="post" action="{% url 'logout_all' %}">
+      <form method="post" data-clear-contact-draft action="{% url 'logout_all' %}">
         {% csrf_token %}
         <button type="submit" class="dropdown-item text-wrap">
           <i class="fas fa-sign-out-alt mr-2" aria-hidden="true"></i>{% if account_switcher_can_switch %}<strong>全アカウントからログアウト</strong>
@@ -65,7 +65,7 @@
         </button>
       </form>
       {% if account_switcher_can_switch %}
-        <form method="post" action="{% url 'logout' %}">
+        <form method="post" data-clear-contact-draft action="{% url 'logout' %}">
           {% csrf_token %}
           <button type="submit" class="dropdown-item text-wrap">
             このアカウントだけログアウト

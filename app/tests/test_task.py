@@ -758,6 +758,32 @@ class RecurringTaskTest(TestCase):
             self.assertEqual(child.start_date.date(), expected_date.date())
 
 
+    def test_short_month_does_not_shift_following_occurrences(self) -> None:
+        from datetime import datetime, timezone as tz
+
+        from app.task.services import create_recurring_tasks
+
+        for frequency, start, interval, expected in (
+            ('monthly', (2026, 12, 29), 1, [(2027, 1, 29), (2027, 2, 28), (2027, 3, 29)]),
+            ('monthly', (2028, 1, 31), 1, [(2028, 2, 29), (2028, 3, 31), (2028, 4, 30)]),
+            ('monthly', (2026, 12, 31), 2, [(2027, 2, 28), (2027, 4, 30), (2027, 6, 30)]),
+            ('yearly', (2028, 2, 29), 2, [(2030, 2, 28), (2032, 2, 29)]),
+        ):
+            with self.subTest(start=start, frequency=frequency, interval=interval):
+                parent = Task.objects.create(
+                    user=self.user, title='月末の予定', frequency=frequency,
+                    repeat_interval=interval, repeat_count=len(expected),
+                    start_date=datetime(*start, 10, tzinfo=tz.utc),
+                    end_date=datetime(*start, 11, tzinfo=tz.utc),
+                )
+                create_recurring_tasks(parent)
+                children = Task.objects.filter(parent_task=parent).order_by('start_date')
+                self.assertEqual(
+                    list(children.values_list('start_date', 'end_date')),
+                    [(datetime(*d, 10, tzinfo=tz.utc), datetime(*d, 11, tzinfo=tz.utc)) for d in expected],
+                )
+
+
 class TaskFormEdgeCaseTest(TestCase):
     """タスクフォームのエッジケーステスト"""
 

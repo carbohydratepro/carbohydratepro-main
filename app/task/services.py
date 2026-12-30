@@ -24,24 +24,21 @@ def create_recurring_tasks(parent_task: Task) -> None:
     if interval > MAX_REPEAT_INTERVAL or count > MAX_REPEAT_COUNT:
         raise ValidationError('繰り返し間隔または回数が上限を超えています。')
 
-    current_start = parent_task.start_date
-    current_end = parent_task.end_date
-
-    for _ in range(count):
+    # 短い月で日付が丸められても、次回は親の開始・終了日から計算し直す。
+    for occurrence in range(1, count + 1):
+        steps = interval * occurrence
         if frequency == 'daily':
-            next_start = current_start + timedelta(days=interval)
-            next_end = current_end + timedelta(days=interval) if current_end else None
+            offset = timedelta(days=steps)
         elif frequency == 'weekly':
-            next_start = current_start + timedelta(weeks=interval)
-            next_end = current_end + timedelta(weeks=interval) if current_end else None
+            offset = timedelta(weeks=steps)
         elif frequency == 'monthly':
-            next_start = current_start + relativedelta(months=interval)
-            next_end = current_end + relativedelta(months=interval) if current_end else None
+            offset = relativedelta(months=steps)
         elif frequency == 'yearly':
-            next_start = current_start + relativedelta(years=interval)
-            next_end = current_end + relativedelta(years=interval) if current_end else None
+            offset = relativedelta(years=steps)
         else:
             break
+        next_start = parent_task.start_date + offset
+        next_end = parent_task.end_date + offset if parent_task.end_date else None
 
         Task.objects.create(
             user=parent_task.user,
@@ -58,8 +55,6 @@ def create_recurring_tasks(parent_task: Task) -> None:
             parent_task=parent_task,
         )
 
-        current_start = next_start
-        current_end = next_end
 
 
 # ---------------------------------------------------------------------------

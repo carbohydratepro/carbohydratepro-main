@@ -1,0 +1,41 @@
+{% load l10n %}
+<dialog id="lifeQuick" class="life-sheet" aria-labelledby="lifeTitle" data-url="{% url 'life_action' %}" data-account="{{ user.pk|unlocalize }}">
+  <div class="life-head">
+    <h2 id="lifeTitle">登録・検索</h2>
+    <button type="button" data-close aria-label="登録・検索を閉じる">×</button>
+  </div>
+  <form data-find role="search">
+    <input type="search" name="q" class="form-control" aria-label="全機能を検索" maxlength="80" required placeholder="メモ・予定・家計簿などを検索">
+    <button class="btn btn-outline-primary">検索</button>
+  </form>
+  <div data-find-results aria-live="polite"></div>
+  <form data-entry>
+    {% csrf_token %}
+    <div class="life-kinds" role="group" aria-label="登録先">
+      <button type="button" data-kind="todo" aria-pressed="true">ToDo</button>
+      <button type="button" data-kind="memo">メモ</button>
+      <button type="button" data-kind="task">予定</button>
+      <button type="button" data-kind="shopping">買い物</button>
+      <button type="button" data-kind="expense">支出</button>
+      <button type="button" data-kind="income">収入</button>
+    </div>
+    <input type="hidden" name="kind" value="todo">
+    <label><span data-title-label>やること</span><input autocomplete="off" class="form-control" name="title" required maxlength="200"></label>
+    <label hidden>本文<textarea name="content" rows="3" class="form-control" maxlength="10000" disabled></textarea></label>
+    <div class="life-pair">
+      <label hidden>日付<input name="day" type="date" class="form-control" disabled></label>
+      <label hidden>開始時刻（省略で終日）<input name="start" type="time" class="form-control" disabled></label>
+      <label hidden>金額（円）<input name="amount" type="number" inputmode="numeric" min="1" max="99999999" class="form-control" required disabled></label>
+    </div>
+    <div class="life-pair">
+      <label hidden>カテゴリ<select name="category" class="form-control" required disabled></select></label>
+      <label hidden>支払方法<select name="payment" class="form-control" required disabled></select></label>
+    </div>
+    <a data-finance-settings hidden href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>
+    <div class="life-foot">
+      <a href="{% url 'workspace_new' %}" data-new-diagram>図を作成</a>
+      <button class="btn btn-primary" data-save>登録する</button>
+    </div>
+  </form>
+  <p role="status" data-feedback></p>
+</dialog>

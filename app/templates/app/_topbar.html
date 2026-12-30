@@ -6,6 +6,9 @@
     <span>Life management</span>
   </a>
   <div class="topbar-right">
+    <button type="button" class="life-launch" aria-label="クイック登録と横断検索" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" data-quick-open>
+      <i class="fas fa-plus" aria-hidden="true"></i><span>登録・検索</span><kbd>Ctrl K</kbd>
+    </button>
     {% if is_demo %}
       <a href="{% url 'signup' %}" class="btn btn-outline-light btn-sm">
         <i class="fas fa-user-plus" aria-hidden="true"></i> サインアップ

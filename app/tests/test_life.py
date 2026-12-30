@@ -1,0 +1,63 @@
+from django.test import Client, TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from app.expenses.models import Category, PaymentMethod, Transaction
+from app.habit.models import Habit, HabitRecord
+from app.memo.models import Memo
+from app.shopping.models import ShoppingItem
+from app.task.models import Task, TempTaskItem
+from tests.factories import UserFactory
+
+
+class LifeTest(TestCase):
+    def setUp(self):
+        self.user, self.other = UserFactory(), UserFactory()
+        self.client.force_login(self.user)
+        self.url = reverse('life_action')
+
+    def post(self, op, **fields):
+        return self.client.post(self.url, {'op': op, 'owner': self.user.pk, **fields})
+
+    def test_guard(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertEqual(self.post('search', q='abc', owner=self.other.pk).status_code, 409)
+        csrf = Client(enforce_csrf_checks=True)
+        csrf.force_login(self.user)
+        self.assertEqual(csrf.post(self.url, {'op': 'search'}).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.post('search', q='abc').status_code, 302)
+
+    def test_create_search_and_isolation(self):
+        for kind in ['todo', 'task', 'memo', 'shopping']:
+            self.assertEqual(self.post('create', title='検証用', kind=kind).status_code, 200)
+        ShoppingItem.objects.create(user=self.other, title='検証用秘密', frequency='one_time')
+        result = self.post('search', q='検証用')
+        self.assertIn('no-store', result['Cache-Control'])
+        self.assertEqual(len(result.json()['results']), 4)
+        self.assertNotIn('秘密', str(result.json()))
+        self.assertEqual(self.post('create', kind='shopping', title=' ').status_code, 400)
+
+    def test_finance_owner(self):
+        pay = PaymentMethod.objects.create(user=self.user, name='現金')
+        cat = Category.objects.create(user=self.other, name='食事')
+        values = dict(kind='expense', title='昼', category=cat.pk, payment=pay.pk, amount=500)
+        self.assertEqual(self.post('create', **values).status_code, 400)
+        self.assertFalse(Transaction.objects.filter(user=self.user).exists())
+        values['category'] = Category.objects.create(user=self.user, name='食事').pk
+        self.assertEqual(self.post('create', **values).status_code, 200)
+
+    def test_mark_and_restore(self):
+        for who in [self.other, self.user]:
+            items = {'habit': Habit.objects.create(user=who, title='散歩'),
+                     'task': Task.objects.create(user=who, title='会議', start_date=timezone.now()),
+                     'shopping': ShoppingItem.objects.create(user=who, title='卵', frequency='one_time')}
+            for kind, obj in items.items():
+                mark = dict(kind=kind, day=timezone.localdate().isoformat(), id=obj.pk)
+                self.assertEqual(self.post('mark', **mark, done=1).status_code, 200 if who == self.user else 404)
+                if who == self.user:
+                    self.post('mark', **mark, done=1)
+                    self.post('mark', **mark, done=0)
+            self.assertFalse(HabitRecord.objects.filter(habit=items['habit']).exists())
+            self.assertFalse(ShoppingItem.objects.get(pk=items['shopping'].pk).is_checked)
+            self.assertEqual(Task.objects.get(pk=items['task'].pk).status, 'not_started')

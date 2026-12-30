@@ -210,7 +210,7 @@ def temp_task_board(request: HttpRequest) -> HttpResponse:
     """一時タスク管理ボード"""
     default = _get_or_create_default_set(request.user)
     sets = list(TempTaskSet.objects.filter(user=request.user).values('id', 'name', 'order'))
-    preferred = request.headers.get('X-Task-Set', '')
+    preferred = request.GET.get('set') or request.headers.get('X-Task-Set', '')
     selected = next((item['id'] for item in sets if str(item['id']) == preferred), default.pk)
     tasks = list(TempTaskItem.objects.filter(user=request.user, task_set_id=selected)
                  .values('id', 'title', 'status', 'order'))

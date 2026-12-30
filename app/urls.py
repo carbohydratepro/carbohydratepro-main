@@ -1,6 +1,7 @@
 from django.urls import include, path
 from django.views.generic import RedirectView
 from . import views
+from .life import actions
 from .memo import directory_views as memo_directory_views
 
 
@@ -8,6 +9,7 @@ urlpatterns = [
     path('workspace/', include('app.diagrams.urls')),
     path('', RedirectView.as_view(url='home/', permanent=False), name='app_root'),
     # ホーム（統合ダッシュボード）
+    path('life/action/', actions.action, name='life_action'),
     path('home/', views.dashboard, name='dashboard'),
     path('trash/', views.trash, name='trash'),
     path('trash/<int:deleted_item_id>/restore/', views.restore_deleted_item, name='restore_deleted_item'),

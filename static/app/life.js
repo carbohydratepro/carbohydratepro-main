@@ -1,0 +1,200 @@
+"use strict";
+(() => {
+    var _a, _b;
+    const dialog = document.querySelector('#lifeQuick');
+    if (!dialog)
+        return;
+    const sheet = dialog;
+    const entry = sheet.querySelector('[data-entry]');
+    const searchForm = sheet.querySelector('[data-find]');
+    const results = sheet.querySelector('[data-find-results]');
+    const message = sheet.querySelector('[data-feedback]');
+    const save = entry.querySelector('[data-save]');
+    const field = (name) => entry.elements.namedItem(name);
+    const owner = sheet.dataset.account;
+    const titles = {
+        todo: 'やること', task: '予定の名前', memo: 'メモのタイトル', shopping: '商品名', expense: '支出の用途', income: '収入の内容'
+    };
+    async function call(op, values) {
+        var _a;
+        const response = await fetch(sheet.dataset.url, {
+            method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+            headers: { 'X-CSRFToken': field('csrfmiddlewaretoken').value },
+            body: new URLSearchParams(Object.assign(Object.assign({}, values), { owner, op }))
+        });
+        if (!((_a = response.headers.get('Content-Type')) === null || _a === void 0 ? void 0 : _a.includes('application/json')))
+            throw Error('ログイン状態を確認してください。');
+        const data = await response.json();
+        if (!response.ok)
+            throw Error(data.error || '更新できませんでした。');
+        return data;
+    }
+    function explain(e) {
+        return e instanceof Error && !(e instanceof TypeError) ? e.message : '通信を確認してください。入力内容はそのままです。';
+    }
+    function dateToday() {
+        return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+    }
+    let optionsReady = false;
+    async function choose(kind) {
+        results.replaceChildren();
+        entry.hidden = false;
+        message.textContent = '';
+        field('kind').value = kind;
+        entry.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+        const money = kind === 'expense' || kind === 'income';
+        entry.querySelector('[data-title-label]').textContent = titles[kind];
+        field('title').maxLength = money ? 100 : 200;
+        for (const [key, show] of Object.entries({ content: kind === 'memo', start: kind === 'task',
+            day: kind === 'task' || money, amount: money, category: money, payment: money })) {
+            const input = field(key);
+            input.disabled = !show;
+            input.closest('label').hidden = !show;
+        }
+        if (!field('day').value)
+            field('day').value = dateToday();
+        const setup = entry.querySelector('[data-finance-settings]');
+        setup.hidden = true;
+        if (money && !optionsReady) {
+            try {
+                const choices = await call('options', {});
+                for (const [name, list] of [['category', choices.categories], ['payment', choices.payments]]) {
+                    field(name).replaceChildren(...list.map(([id, label]) => new Option(label, String(id))));
+                }
+                optionsReady = !!choices.categories.length && !!choices.payments.length;
+                setup.hidden = optionsReady || field('amount').disabled;
+            }
+            catch (e) {
+                message.textContent = explain(e);
+            }
+        }
+    }
+    function openQuick(keyboard) {
+        if (requireDemoLogin() || sheet.open || document.querySelector('.modal.show,dialog[open]'))
+            return;
+        sheet.showModal();
+        if (keyboard)
+            searchForm.querySelector('input').focus();
+        else
+            sheet.querySelector('[data-kind][aria-pressed=true]').focus();
+    }
+    (_a = document.querySelector('[data-quick-open]')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => openQuick(false));
+    document.addEventListener('keydown', e => {
+        if (!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            openQuick(true);
+        }
+    });
+    (_b = sheet.querySelector('[data-close]')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => sheet.close());
+    sheet.addEventListener('cancel', e => { if (save.disabled)
+        e.preventDefault(); });
+    entry.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
+        if (save.disabled)
+            return;
+        void choose(b.dataset.kind);
+        field('title').focus();
+    }));
+    let queryNumber = 0;
+    searchForm.addEventListener('input', () => {
+        ++queryNumber;
+        if (!searchForm.querySelector('input').value) {
+            results.replaceChildren();
+            message.textContent = '';
+            entry.hidden = false;
+        }
+    });
+    searchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const last = ++queryNumber;
+        results.replaceChildren();
+        message.textContent = '検索中…';
+        try {
+            const reply = await call('search', { q: searchForm.querySelector('input').value });
+            if (queryNumber !== last)
+                return;
+            entry.hidden = true;
+            message.textContent = reply.results.length ? '' : '一致する項目がありません。';
+            for (const item of reply.results) {
+                const link = document.createElement('a');
+                const group = document.createElement('small');
+                group.textContent = item.group;
+                link.href = item.url;
+                link.append(group, item.title);
+                link.addEventListener('click', () => sheet.close());
+                results.append(link);
+            }
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.textContent = '登録に戻る';
+            back.className = 'btn btn-link';
+            back.onclick = () => { searchForm.reset(); results.replaceChildren(); entry.hidden = false; message.textContent = ''; };
+            results.append(back);
+        }
+        catch (err) {
+            if (last === queryNumber)
+                message.textContent = explain(err);
+        }
+    });
+    entry.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (save.disabled)
+            return;
+        const values = {};
+        new FormData(entry).forEach((value, key) => { if (key !== 'csrfmiddlewaretoken')
+            values[key] = String(value); });
+        save.disabled = true;
+        entry.inert = true;
+        message.textContent = '保存中…';
+        try {
+            await call('create', values);
+            sheet.close();
+            entry.reset();
+            void choose('todo');
+            showToast('登録しました。', 'success');
+            if (document.querySelector('.dashboard-page'))
+                location.reload();
+        }
+        catch (err) {
+            message.textContent = explain(err);
+        }
+        finally {
+            save.disabled = false;
+            entry.inert = false;
+        }
+    });
+    document.addEventListener('click', async (e) => {
+        var _a;
+        const b = e.target instanceof Element ? e.target.closest('button[data-mark]') : null;
+        if (!b || b.getAttribute('aria-busy') === 'true' || requireDemoLogin())
+            return;
+        const home = b.closest('[data-life-day]');
+        const done = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-busy', 'true');
+        try {
+            await call('mark', { kind: b.dataset.mark, id: b.dataset.id, day: home.dataset.lifeDay,
+                done: done ? '1' : '0', restore: b.dataset.restore || '' });
+            b.setAttribute('aria-pressed', String(done));
+            const badge = (_a = b.parentElement) === null || _a === void 0 ? void 0 : _a.querySelector('[data-done-label]');
+            if (badge)
+                badge.hidden = !done;
+            const add = (key, step) => {
+                const count = home.querySelector('[data-' + key + '-count]');
+                if (count)
+                    count.textContent = String(Math.max(0, Number(count.textContent) + (done ? step : -step)));
+            };
+            if (b.dataset.mark === 'habit')
+                add('habit', 1);
+            if (b.dataset.mark === 'shopping') {
+                add('buy', -1);
+                if (b.dataset.low === 'insufficient')
+                    add('low', -1);
+            }
+        }
+        catch (err) {
+            showToast(explain(err), 'error');
+        }
+        finally {
+            b.removeAttribute('aria-busy');
+        }
+    });
+})();

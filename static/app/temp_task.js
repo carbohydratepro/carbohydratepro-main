@@ -682,7 +682,7 @@ async function loadFromServer() {
             if (!data.sets.length || !Array.isArray(data.tasks))
                 throw new Error('board');
             sets = data.sets;
-            const preferred = Number(localStorage.getItem(SET_STORAGE_KEY));
+            const preferred = Number(new URLSearchParams(location.search).get('set') || localStorage.getItem(SET_STORAGE_KEY));
             currentSetId = sets.some(set => set.id === preferred) ? preferred : sets[0].id;
             renderSetTabs();
             serverTasks = data.selected === currentSetId ? data.tasks : await apiGetTasks();

@@ -1,10 +1,10 @@
 {% extends request.panel_template|default:'app/base.html' %}
-{% load humanize static app_filters %}
+{% load humanize static app_filters l10n %}
 
 {% block title %}ホーム | Life management{% endblock %}
 
 {% block content %}
-<div class="container mt-2 dashboard-page workspace-list">
+<div class="container mt-2 dashboard-page workspace-list" data-life-day="{{ today|date:'Y-m-d' }}">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
         <h1 class="mb-0">ホーム</h1>
         <span class="text-muted small">{{ today|date:"Y年m月d日 (D)" }}</span>
@@ -101,15 +101,16 @@
                 <ul class="list-group list-group-flush">
                     {% for task in today_tasks %}
                     <li class="list-group-item py-2 d-flex align-items-center">
+                        {% if not task.is_external %}
+                        <button type="button" class="life-mark" data-mark="task" data-id="{{ task.pk|unlocalize }}" data-restore="{{ task.status }}" aria-pressed="{% if task.status == 'completed' %}true{% else %}false{% endif %}" aria-label="{{ task.title }} の完了"></button>
+                        {% endif %}
                         {% if task.all_day %}
                         <span class="badge badge-secondary mr-2">終日</span>
                         {% elif task.start_date %}
                         <span class="text-muted small mr-2">{{ task.start_date|date:"H:i" }}</span>
                         {% endif %}
                         <span class="text-truncate">{{ task.title }}</span>
-                        {% if task.status == 'completed' %}
-                        <span class="badge badge-success ml-auto">完了</span>
-                        {% endif %}
+                        <span class="badge badge-success ml-auto" data-done-label {% if task.status != 'completed' %}hidden{% endif %}>完了</span>
                     </li>
                     {% empty %}
                     <li class="list-group-item py-3 text-center text-muted">
@@ -125,17 +126,13 @@
         <div class="col-md-6 mb-3">
             <div class="card h-100">
                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-fire mr-1"></i>今日の習慣{% if habits_total %}<span class="dashboard-count">{{ habits_completed }}/{{ habits_total }}</span>{% endif %}</span>
+                    <span><i class="fas fa-fire mr-1"></i>今日の習慣{% if habits_total %}<span class="dashboard-count"><span data-habit-count>{{ habits_completed }}</span>/{{ habits_total }}</span>{% endif %}</span>
                     <a href="{% url 'habit_dashboard' %}" class="small">習慣へ <i class="fas fa-angle-right"></i></a>
                 </div>
                 <ul class="list-group list-group-flush">
                     {% for habit in habit_status %}
                     <li class="list-group-item py-2 d-flex align-items-center">
-                        {% if habit.completed %}
-                        <i class="fas fa-check-circle mr-2" style="color: {{ habit.color }};"></i>
-                        {% else %}
-                        <i class="far fa-circle text-muted mr-2"></i>
-                        {% endif %}
+                        <button type="button" class="life-mark" data-mark="habit" data-id="{{ habit.id|unlocalize }}" aria-pressed="{{ habit.completed|yesno:'true,false' }}" aria-label="{{ habit.title }} の記録"></button>
                         <span class="text-truncate">{{ habit.title }}</span>
                         <span class="small text-muted ml-auto">{{ habit.frequency }}</span>
                     </li>
@@ -155,12 +152,13 @@
         <div class="col-md-6 mb-3">
             <div class="card h-100">
                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                    <span><i class="fas fa-shopping-basket mr-1"></i>買い物リスト{% if shopping_count %}<span class="dashboard-count">残り{{ shopping_count }}件{% if shopping_insufficient_count %}・不足{{ shopping_insufficient_count }}件{% endif %}</span>{% endif %}</span>
+                    <span><i class="fas fa-shopping-basket mr-1"></i>買い物リスト{% if shopping_count %}<span class="dashboard-count">残り<span data-buy-count>{{ shopping_count }}</span>件{% if shopping_insufficient_count %}・不足<span data-low-count>{{ shopping_insufficient_count }}</span>件{% endif %}</span>{% endif %}</span>
                     <a href="{% url 'shopping_list' %}" class="small">リストへ <i class="fas fa-angle-right"></i></a>
                 </div>
                 <ul class="list-group list-group-flush">
                     {% for item in shopping_items %}
                     <li class="list-group-item py-2 d-flex align-items-center">
+                        <button type="button" class="life-mark" data-mark="shopping" data-id="{{ item.pk|unlocalize }}" data-low="{{ item.status }}" aria-pressed="false" aria-label="{{ item.title }} の購入"></button>
                         {% if item.status == 'insufficient' %}
                         <span class="badge badge-warning mr-2">不足</span>
                         {% endif %}

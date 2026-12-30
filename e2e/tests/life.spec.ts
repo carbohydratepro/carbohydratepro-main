@@ -46,3 +46,26 @@ test("E2E-LIFE-002 ToDoを登録して日付を指定し予定にする", async 
   await page.getByRole("button", { name: "予定に登録する" }).click();
   await expect(page).toHaveURL(/target_date=2027-01-03/);
 });
+
+test("E2E-LIFE-003 スマホで変更した表示順と外観をPCで開き直す", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-003
+  await login(page, getCredentialsOrSkip());
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.goto("/carbohydratepro/home/");
+  const settings = page.getByRole("link", { name: "ホームと外観の設定" });
+  await settings.click();
+  await page.getByLabel("外観", { exact: true }).selectOption("dark");
+  await page.getByRole("checkbox", { name: "今月の収支" }).uncheck();
+  await page.getByRole("button", { name: "今日の習慣を上に移動" }).click();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "設定を保存" }).click();
+  await expect(settings).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 824 });
+  await page.reload();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator(".dashboard-totals")).toHaveCount(0);
+  await expect(page.locator(".dashboard-page .card-header").first()).toContainText("今日の習慣");
+  await settings.click();
+  await page.getByRole("button", { name: "初期設定に戻す" }).click();
+  await expect(page.locator(".dashboard-totals")).toBeVisible();
+});

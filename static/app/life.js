@@ -198,3 +198,22 @@
         }
     });
 })();
+(() => {
+    const list = document.querySelector('.life-order');
+    if (!list)
+        return;
+    list.addEventListener('click', event => {
+        var _a, _b;
+        const control = event.target instanceof Element ? event.target.closest('[data-shift]') : null;
+        const item = control === null || control === void 0 ? void 0 : control.closest('li');
+        if (!item || !control)
+            return;
+        if (control.dataset.shift === 'up')
+            (_a = item.previousElementSibling) === null || _a === void 0 ? void 0 : _a.before(item);
+        else
+            (_b = item.nextElementSibling) === null || _b === void 0 ? void 0 : _b.after(item);
+        control.focus();
+        const position = Array.from(list.children).indexOf(item) + 1;
+        document.querySelector('[data-order-status]').textContent = item.querySelector('label').textContent + '、' + position + '番目';
+    });
+})();

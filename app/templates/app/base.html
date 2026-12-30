@@ -1,7 +1,8 @@
-{% load static l10n %}
+{% load static l10n life_settings %}
+{% life_settings as life %}
 
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-life-theme="{{ life.theme }}">
   <head>
     <title>{% block title %}Life management{% endblock %}</title>
     <!-- Required meta tags -->
@@ -62,6 +63,7 @@
     <script defer src="{% static 'app/demo-guard.js' %}"></script>
     <script src="{% static 'app/skeleton.js' %}" defer></script>
 
+      {% if life.theme != 'light' %}<link rel="stylesheet" {% if life.theme == 'auto' %}media="(prefers-color-scheme: dark)" {% endif %}href="{% static 'app/appearance.css' %}">{% endif %}
   </head>
   <body class="has-bottomnav">
     <a class="skip-link" href="#mainContent">本文へ移動</a>

@@ -90,3 +90,19 @@ class LifeTest(TestCase):
         self.assertEqual(Task.objects.filter(user=self.user, title='外出').count(), 1)
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_home_customization_is_account_bound(self):
+        from app.life.preferences import CARDS
+        from app.models import HomePreference
+        url = reverse('life_appearance')
+        data = {'owner': self.user.pk, 'theme': 'dark', 'order': list(reversed(CARDS)), 'show': ['tasks', 'memos']}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(HomePreference.objects.get(user=self.user).cards, ['memos', 'tasks'])
+        home = self.client.get(reverse('dashboard'))
+        self.assertContains(home, 'data-life-theme="dark"')
+        self.assertNotContains(home, 'dashboard-totals')
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, data).status_code, 409)
+        self.assertContains(self.client.get(reverse('dashboard')), 'dashboard-totals')
+        self.client.post(url, {**data, 'owner': self.other.pk, 'theme': 'bad'})
+        self.assertFalse(HomePreference.objects.filter(user=self.other).exists())

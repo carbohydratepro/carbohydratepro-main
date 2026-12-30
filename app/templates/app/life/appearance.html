@@ -1,0 +1,32 @@
+{% extends 'app/base.html' %}
+{% load l10n %}
+{% block title %}表示設定 | Life management{% endblock %}
+{% block content %}
+<div class="container life-form py-3">
+  <a class="btn btn-link pl-0" href="{% url 'dashboard' %}">‹ ホーム</a>
+  <h1 class="h3">表示設定</h1>
+  <p class="text-muted">同じアカウントで開いた端末に反映されます。</p>
+  <form method="post" class="card card-body">
+    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    <label for="life-theme">外観</label>
+    <select name="theme" id="life-theme" class="form-control mb-4">
+      {% for key, name in themes %}<option value="{{ key }}" {% if key == theme %}selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+    <h2 class="h5">ホームの表示と順序</h2>
+    {% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
+    <ol class="life-order list-unstyled">
+    {% for key, name, checked in rows %}
+      <li>
+        <input type="hidden" name="order" value="{{ key }}">
+        <label><input type="checkbox" name="show" value="{{ key }}" {% if checked %}checked{% endif %}>{{ name }}</label>
+        <button type="button" class="btn btn-link" aria-label="{{ name }}を上に移動" data-shift="up">↑</button>
+        <button type="button" class="btn btn-link" aria-label="{{ name }}を下に移動" data-shift="down">↓</button>
+      </li>
+    {% endfor %}
+    </ol>
+    <div role="status" class="sr-only" data-order-status></div>
+    <button class="btn btn-primary">設定を保存</button>
+    <button class="btn btn-link mt-2" name="reset" value="1">初期設定に戻す</button>
+  </form>
+</div>
+{% endblock %}

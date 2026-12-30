@@ -160,3 +160,18 @@
         finally { b.removeAttribute('aria-busy'); }
     });
 })();
+
+(() => {
+    const list = document.querySelector('.life-order');
+    if (!list) return;
+    list.addEventListener('click', event => {
+        const control = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-shift]') : null;
+        const item = control?.closest('li');
+        if (!item || !control) return;
+        if (control.dataset.shift === 'up') item.previousElementSibling?.before(item);
+        else item.nextElementSibling?.after(item);
+        control.focus();
+        const position = Array.from(list.children).indexOf(item) + 1;
+        document.querySelector('[data-order-status]')!.textContent = item.querySelector('label')!.textContent + '、' + position + '番目';
+    });
+})();

@@ -1,0 +1,61 @@
+/* Dark app chrome. Preserve user-defined chart colors, badges and the diagram canvas. */
+html[data-life-theme] {
+    color-scheme:dark;
+    --color-bg:#111925; --color-surface:#1b283b; --color-surface-alt:#24334a;
+    --color-text:#eef3ff; --color-text-muted:#b5c4da; --color-border:#40536b;
+    --color-primary:#9dc4ff; --color-primary-dark:#c8dfff; --color-primary-soft:#213e64;
+    --color-input-border:#8196b4; --color-ink-income:#70e1bc;
+    --color-ink-expense:#ff9cab; --color-ink-warning:#ffd188; --color-danger:#ff9cab;
+    --color-topbar:#142035;
+}
+body, .table, .form-control, .form-control:focus, .custom-select, .dropdown-item, .list-group-item,
+.app-main :is(.card,.card-body,.modal-content,.kanban-task-card,.memo-entry,.memo-entry-link,.habit-card),
+.modal-title, .app-main .text-dark, .btn-light, .btn-outline-secondary, .close {
+    color:var(--color-text) !important;
+}
+:is(.app-sidebar,.app-bottomnav,.modal-content,.dropdown-menu,.dropdown-item,.card,.list-group-item,
+.memo-directory,.memo-entry,.habit-card,.kanban-task-card,.kanban-column,.page-link,
+.form-control,.custom-select,.input-group-text,.table td,.table th,.btn-light,.nav-tabs,.toast,.modal-footer),
+.app-main .bg-white, .app-main .bg-light {
+    background-color:var(--color-surface) !important; border-color:var(--color-border) !important;
+}
+.app-main .form-control, .modal .form-control, .life-sheet .form-control, select.custom-select { border-color:var(--color-input-border) !important; }
+.app-main .btn-primary, .modal .btn-primary, .life-sheet .btn-primary, .app-main .btn-outline-primary:hover,
+.life-mark[aria-pressed=true]::before, .app-main .page-item.active .page-link, .app-main .kanban-add-btn {
+    background:#2862bf !important; border-color:#71a5f8 !important; color:#fff !important;
+}
+.app-main a:not(.btn):not(.badge), .btn-link, .btn-outline-primary, .life-sheet a, .app-main .text-primary { color:var(--color-primary); }
+.app-main :is(.dropdown-item:hover,.btn-light:hover,.memo-entry:hover), .dropdown-item:focus, .dropdown-item:hover {
+    background-color:var(--color-surface-alt) !important;
+}
+.app-main .text-success { color:var(--color-ink-income) !important; }
+.app-main .text-danger { color:var(--color-ink-expense) !important; }
+.app-main .text-warning { color:var(--color-ink-warning) !important; }
+.app-main :is(.memo-entry-meta,.text-muted), .modal .text-muted { color:var(--color-text-muted) !important; }
+.app-main .badge-success { color:#94ebc5; background:#184b43; }
+.app-main .alert { background:#213b59; border-color:#6381a6; color:var(--color-text); }
+.app-main .alert-danger { background:#4f2536; border-color:#bd6985; }
+.app-main .btn-outline-danger { color:#ffacba; border-color:#dd8092; }
+.app-main .btn-outline-danger:hover { color:white; }
+.app-main :is(.btn,.form-control,.custom-select):focus-visible { outline:3px solid #a7cbff; outline-offset:2px; }
+.app-main .task-calendar-cell .day-number:not(.text-muted,.today-number),
+.app-main .kanban-task-text, .app-main .kanban-input, .life-sheet .form-control,
+.app-main .board-status-switch button { color:var(--color-text); }
+.app-main .kanban-input, .app-main .board-status-switch { background:var(--color-surface-alt); }
+.app-main .board-status-switch button[aria-pressed=true] { color:var(--color-primary); background:var(--color-primary-soft); }
+.app-main .task-calendar-cell.today-cell { background:var(--color-primary-soft) !important; }
+.app-main .day-number.today-number { color:#172238 !important; }
+.life-sheet .form-control::placeholder, .app-main .kanban-input::placeholder { color:var(--color-text-muted); opacity:1; }
+.app-main .gantt-container { color-scheme:light; color:#19263b; }
+.app-main .btn-outline-primary, .life-sheet .btn-outline-primary { border-color:var(--color-primary); }
+.ws-list { --rule:var(--color-border); color:var(--color-text); }
+.ws-list :is(h1,h2,h3), .ws-list .ws-card a { color:var(--color-text); }
+.ws-list small, .app-main :is(.habit-section-title,.coeff-slider-label,.date-nav label,.set-add-btn) { color:var(--color-text-muted) !important; }
+.ws-list .ws-card, .ws-list #ws-empty, .ws-list input:not([type=checkbox]), .ws-list button:not(.ws-primary,.ws-danger) {
+    background:var(--color-surface); color:var(--color-text);
+}
+.ws:not(.ws-list) { color-scheme:light; background:#f5f7fb; }
+.app-main .habit-card.done .habit-card-title { color:var(--color-ink-income); }
+.app-main .date-picker-input { background:var(--color-surface); color:var(--color-text); }
+.app-main .ws-list .ws-primary { color:#fff !important; background-color:#2862bf; }
+.ws-list input::placeholder, .life-sheet [data-find] input::placeholder { color:var(--color-text-muted); opacity:1; }

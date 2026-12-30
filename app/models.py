@@ -132,3 +132,9 @@ class PurchaseLink(models.Model):
     """One checked one-time item can be billed once while its receipt exists."""
     item = models.OneToOneField(ShoppingItem, on_delete=models.CASCADE, related_name='purchase_link')
     receipt = models.ForeignKey(Transaction, on_delete=models.CASCADE, related_name='purchase_links')
+
+
+class HomePreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='home_preference')
+    theme = models.CharField(max_length=8, default='light')
+    cards = models.JSONField(default=list)

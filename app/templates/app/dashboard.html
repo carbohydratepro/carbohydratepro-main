@@ -1,15 +1,21 @@
 {% extends request.panel_template|default:'app/base.html' %}
-{% load humanize static app_filters l10n %}
+{% load humanize static app_filters l10n life_settings %}
 
 {% block title %}ホーム | Life management{% endblock %}
 
 {% block content %}
 <div class="container mt-2 dashboard-page workspace-list" data-life-day="{{ today|date:'Y-m-d' }}">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
-        <h1 class="mb-0">ホーム</h1>
+        <div class="d-flex align-items-center"><h1 class="mb-0">ホーム</h1>
+        {% if not is_demo %}<a href="{% url 'life_appearance' %}" class="life-config" aria-label="ホームと外観の設定"><i class="fas fa-sliders-h" aria-hidden="true"></i></a>{% endif %}</div>
         <span class="text-muted small">{{ today|date:"Y年m月d日 (D)" }}</span>
     </div>
 
+    {% life_settings as home %}
+    <div class="row">
+    {% for card in home.cards %}
+    {% if card == 'context' %}
+    <div class="col-12">
     <details class="dashboard-context mb-3">
       <summary><i class="fas fa-cloud-sun" aria-hidden="true"></i> 今日のひとこと・天気</summary>
       <div class="row mt-3">
@@ -42,9 +48,8 @@
     </div>
 
     </details>
-
-    <!-- 今月の収支サマリー -->
-    <div class="row">
+    </div>
+    {% elif card == 'money' %}
         <div class="col-12 mb-3">
             <div class="card dashboard-money">
                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
@@ -88,9 +93,7 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <div class="row">
+    {% elif card == 'tasks' %}
         <!-- 今日のタスク -->
         <div class="col-md-6 mb-3">
             <div class="card h-100">
@@ -122,6 +125,7 @@
             </div>
         </div>
 
+    {% elif card == 'habits' %}
         <!-- 今日の習慣 -->
         <div class="col-md-6 mb-3">
             <div class="card h-100">
@@ -145,9 +149,7 @@
                 </ul>
             </div>
         </div>
-    </div>
-
-    <div class="row">
+    {% elif card == 'shopping' %}
         <!-- 買い物リスト -->
         <div class="col-md-6 mb-3">
             <div class="card h-100">
@@ -175,6 +177,7 @@
             </div>
         </div>
 
+    {% elif card == 'memos' %}
         <!-- 最近のメモ -->
         <div class="col-md-6 mb-3">
             <div class="card h-100">
@@ -200,6 +203,8 @@
                 </ul>
             </div>
         </div>
+    {% endif %}
+    {% endfor %}
     </div>
 </div>
 <script src="{% static 'app/dashboard.js' %}" defer></script>

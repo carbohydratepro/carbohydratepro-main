@@ -5,6 +5,8 @@ from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Q
 
 from app.expenses.models import Category, PaymentMethod
+from app.habit.models import Habit
+from app.memo.models import MemoType
 from app.memo.services import ensure_default_memo_types
 
 
@@ -45,6 +47,11 @@ class Command(BaseCommand):
         PaymentMethod.objects.get_or_create(user=user, name="現金")
         Category.objects.get_or_create(user=user, name="食費", defaults={"chart_color": "#4ECDC4"})
         ensure_default_memo_types()
+
+        # 設定画面で編集できる本人用の項目と、キーボード操作の確認用の習慣。
+        PaymentMethod.objects.get_or_create(user=user, name="E2E現金")
+        MemoType.objects.get_or_create(user=user, name="E2Eメモ")
+        Habit.objects.get_or_create(user=user, title="E2E毎日の習慣")
 
         action = "created" if created or reset else "updated"
         self.stdout.write(self.style.SUCCESS(f"E2E user {action}: {email}"))

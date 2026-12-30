@@ -35,6 +35,7 @@ jobs:
       DJANGO_SETTINGS_MODULE: project.settings.e2e
       E2E_BASE_URL: http://127.0.0.1:8000
       E2E_USER_EMAIL: e2e@example.com
+      E2E_SECONDARY_USER_EMAIL: e2e-secondary@example.com
       E2E_USER_PASSWORD: e2e-password-123
 
     steps:
@@ -71,6 +72,10 @@ jobs:
         run: |
           python manage.py migrate --noinput --settings=project.settings.e2e
           python manage.py seed_e2e_user --email "$E2E_USER_EMAIL" --username e2e-user --password "$E2E_USER_PASSWORD" --reset --settings=project.settings.e2e
+          secondary_password=$(openssl rand -hex 24)
+          echo "::add-mask::$secondary_password"
+          echo "E2E_SECONDARY_USER_PASSWORD=$secondary_password" >> "$GITHUB_ENV"
+          python manage.py seed_e2e_user --email "$E2E_SECONDARY_USER_EMAIL" --username e2e-secondary --password "$secondary_password" --settings=project.settings.e2e
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium

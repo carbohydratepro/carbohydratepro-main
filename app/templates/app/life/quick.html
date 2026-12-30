@@ -1,8 +1,15 @@
-{% load l10n %}
-<dialog id="lifeQuick" class="life-sheet" aria-labelledby="lifeTitle" data-url="{% url 'life_action' %}" data-account="{{ user.pk|unlocalize }}">
+{% load l10n life_settings %}
+{% life_scope as scope %}
+<dialog data-binding="{{ scope.binding }}" data-lock="{{ scope.key }}" id="lifeQuick" class="life-sheet" aria-labelledby="lifeTitle" data-url="{% url 'life_action' %}" data-account="{{ user.pk|unlocalize }}">
   <div class="life-head">
     <h2 id="lifeTitle">登録・検索</h2>
     <button type="button" data-close aria-label="登録・検索を閉じる">×</button>
+  </div>
+  <div class="life-sync" hidden>
+    <span role="status" data-sync-text></span>
+    <button type="button" class="btn btn-link" data-sync-retry>再送</button>
+    <button type="button" class="btn btn-link" data-sync-review>未送信を確認</button>
+    <div data-sync-list></div>
   </div>
   <form data-find role="search">
     <input type="search" name="life-q" class="form-control" aria-label="全機能を検索" maxlength="80" required placeholder="メモ・予定・家計簿などを検索">

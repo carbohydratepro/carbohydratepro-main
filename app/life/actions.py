@@ -18,6 +18,7 @@ from app.habit.models import Habit, HabitRecord
 from app.memo.models import Memo, MemoType
 from app.memo.services import ensure_default_memo_types
 from app.panels import private_data
+from .delivery import deliver
 from app.shopping.models import ShoppingItem
 from app.task.models import Task, TaskLabel, TempTaskItem
 from app.task.selectors import get_day_view_tasks
@@ -162,5 +163,5 @@ def action(request: HttpRequest) -> JsonResponse:
     if op == 'mark':
         return mark(request)
     if op == 'create':
-        return save_entry(request)
+        return deliver(request, save_entry) if 'submission' in request.POST else save_entry(request)
     return error(INVALID)

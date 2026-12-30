@@ -16,15 +16,17 @@
     type Reply = { results: Result[]; categories: [number, string][]; payments: [number, string][]; error?: string };
     async function call(op: string, values: Record<string, string>): Promise<Reply> {
         const response = await fetch(sheet.dataset.url!, {
+            signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(18000) : undefined,
             method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
             headers: { 'X-CSRFToken': field('csrfmiddlewaretoken').value },
             body: new URLSearchParams({ ...values, owner, op })
         });
-        if (!response.headers.get('Content-Type')?.includes('application/json')) throw Error('ログイン状態を確認してください。');
+        if (!response.headers.get('Content-Type')?.includes('application/json')) throw new LifeServerError('ログイン状態を確認してください。', response.status);
         const data: Reply = await response.json();
-        if (!response.ok) throw Error(data.error || '更新できませんでした。');
+        if (!response.ok) throw new LifeServerError(data.error || '更新できませんでした。', response.status);
         return data;
     }
+    const create = lifeOutbox(sheet, data => call('create', data));
     function explain(e: unknown): string {
         return e instanceof Error && !(e instanceof TypeError) ? e.message : '通信を確認してください。入力内容はそのままです。';
     }
@@ -126,12 +128,16 @@
         entry.inert = true;
         message.textContent = '保存中…';
         try {
-            await call('create', values);
+            const sent = await create(values);
             sheet.close();
             entry.reset();
             void choose('todo');
-            showToast('登録しました。', 'success');
-            if (document.querySelector('.dashboard-page')) location.reload();
+            if (sent) {
+                showToast('登録しました。', 'success');
+                if (document.querySelector('.dashboard-page')) location.reload();
+            } else {
+                showToast('送信待ちに追加しました。接続が戻るまでこのタブを開いてください。', 'info', 8000);
+            }
         } catch (err) { message.textContent = explain(err); }
         finally { save.disabled = false; entry.inert = false; }
     });

@@ -106,3 +106,20 @@ class LifeTest(TestCase):
         self.assertContains(self.client.get(reverse('dashboard')), 'dashboard-totals')
         self.client.post(url, {**data, 'owner': self.other.pk, 'theme': 'bad'})
         self.assertFalse(HomePreference.objects.filter(user=self.other).exists())
+
+    def test_retry_is_session_bound_and_idempotent(self):
+        from uuid import uuid4
+        from app.life.delivery import session_scope
+        from app.models import DeliveryReceipt
+        request = self.client.get(reverse('dashboard')).wsgi_request
+        args = {'kind': 'shopping', 'title': '大根', 'submission': str(uuid4()),
+                'binding': session_scope(request, 'binding')}
+        self.assertEqual(self.post('create', **{**args, 'binding': 'wrong'}).status_code, 409)
+        self.assertEqual(self.post('create', **{**args, 'title': ''}).status_code, 400)
+        self.assertFalse(DeliveryReceipt.objects.filter(user=self.user).exists())
+        self.assertEqual(self.post('create', **args).status_code, 200)
+        self.assertTrue(self.post('create', **args).json()['replayed'])
+        self.assertEqual(ShoppingItem.objects.filter(user=self.user).count(), 1)
+        self.client.logout()
+        self.client.force_login(self.user)
+        self.assertEqual(self.post('create', **args).status_code, 409)

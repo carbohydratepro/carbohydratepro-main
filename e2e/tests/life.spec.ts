@@ -69,3 +69,52 @@ test("E2E-LIFE-003 スマホで変更した表示順と外観をPCで開き直�
   await page.getByRole("button", { name: "初期設定に戻す" }).click();
   await expect(page.locator(".dashboard-totals")).toBeVisible();
 });
+
+test("E2E-LIFE-004 圏外のメモをタブ内で保護して復帰後に同期する", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-004
+  await login(page, getCredentialsOrSkip());
+  await page.goto("/carbohydratepro/home/");
+  await page.setViewportSize({ width: 390, height: 812 });
+  const quick = page.locator("#lifeQuick");
+  const open = page.getByRole("button", { name: "クイック登録と横断検索" });
+  const note = "offline-life-" + Date.now();
+  const pending = () => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("life.pending.")));
+  await context.setOffline(true);
+  try {
+    await open.click();
+    await quick.getByRole("button", { name: "メモ", exact: true }).click();
+    await quick.getByLabel("メモのタイトル").fill(note);
+    await quick.getByRole("button", { name: "登録する" }).click();
+    await expect(quick).toBeHidden();
+    await expect.poll(async () => (await pending()).length).toBe(1);
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(note);
+    await open.click();
+    await quick.getByRole("button", { name: "未送信を確認" }).click();
+    await expect(quick.getByText(note)).toBeVisible();
+  } finally { await context.setOffline(false); }
+  await expect.poll(async () => (await pending()).length).toBe(0);
+  await page.goto("/carbohydratepro/memos/");
+  await expect(page.getByText(note, { exact: true })).toHaveCount(1);
+});
+
+test("E2E-LIFE-005 登録の応答だけが失われても再送で重複しない", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-005
+  await login(page, getCredentialsOrSkip());
+  await page.goto("/carbohydratepro/home/");
+  const title = "lost-life-" + Date.now();
+  await page.route("**/life/action/", async route => {
+    const first = await route.fetch();
+    expect(first.ok()).toBeTruthy();
+    await route.fulfill({ status: 200, contentType: "text/html", body: "" });
+  }, { times: 1 });
+  await page.getByRole("button", { name: "クイック登録と横断検索" }).click();
+  const dialog = page.locator("#lifeQuick");
+  await dialog.getByRole("button", { name: "買い物", exact: true }).click();
+  await dialog.getByLabel("商品名").fill(title);
+  const retry = page.waitForResponse(response => response.url().endsWith("/life/action/") && response.ok() && response.headers()["content-type"]?.includes("application/json"));
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  const saved = await retry;
+  expect((await saved.json()).replayed).toBe(true);
+  await page.goto("/carbohydratepro/shopping/");
+  await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+});

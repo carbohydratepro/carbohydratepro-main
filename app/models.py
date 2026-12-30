@@ -138,3 +138,14 @@ class HomePreference(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='home_preference')
     theme = models.CharField(max_length=8, default='light')
     cards = models.JSONField(default=list)
+
+
+class DeliveryReceipt(models.Model):
+    """No user content in the replay index."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    key = models.UUIDField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'key'], name='unique_quick_submission')]
+        indexes = [models.Index(fields=['user', 'created'])]

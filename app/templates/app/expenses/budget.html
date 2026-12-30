@@ -22,6 +22,20 @@
     </div>
     {% endif %}
 
+    {% if forecast %}
+    <section class="card card-body mb-3 life-forecast" aria-labelledby="forecast-title">
+        <h2 id="forecast-title" class="h5">月末の収支予測</h2>
+        <strong class="h3 {% if forecast.balance < 0 %}text-danger{% else %}text-success{% endif %}">{{ forecast.balance|floatformat:0|intcomma }}円</strong>
+        <div>定期収入の予定 ＋{{ forecast.incoming|floatformat:0|intcomma }}円</div>
+        <div>定期支出の予定 −{{ forecast.outgoing|floatformat:0|intcomma }}円</div>
+        {% if forecast.daily != None %}<div class="mt-2">今日からの予算目安 <b>{{ forecast.daily|floatformat:0|intcomma }}円／日</b></div>{% endif %}
+        <details class="small text-muted mt-2">
+          <summary>計算方法と注意点</summary>
+          今月の登録済み収支に、今日から月末までの未実行の定期収支を足します。今後の臨時の収支は含みません。同じ定期取引を先に手入力すると二重に見積もられます。
+          日額は全体予算の残りから定期支出予定を差し引き、今日を含む残りの日数で割って円未満を切り捨てます。予算が足りない場合は0円です。
+        </details>
+    </section>
+    {% endif %}
     <!-- 全体予算 -->
     <div class="card mb-3">
         <div class="card-header py-2"><i class="fas fa-wallet mr-1"></i>今月の全体予算</div>

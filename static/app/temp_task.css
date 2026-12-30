@@ -517,3 +517,20 @@ body.board-sheet-open { overflow: hidden; }
 #boardAllSheet .board-result { display:block; width:100%; text-align:left; padding:.7rem .4rem; color:inherit; background:transparent; border:0; border-bottom:1px solid #e2e6ed; overflow-wrap:anywhere; }
 #boardAllSheet .board-result:hover { background:#f3f5ff; }
 #boardAllSheet .board-result small { display:block; color:#495b90; }
+
+/* タブレットではサイドバーを引いた残り幅に応じて、操作群を見出しの下に送る。 */
+@media (min-width:768px) {
+    .temp-task-header { container: task-head / inline-size; flex-wrap:wrap; gap:var(--space-2); }
+    .temp-task-header > .temp-task-title { flex-shrink:0; margin:0; }
+    .temp-task-header > .page-actions-menu { max-width:100%; min-width:0; }
+    .temp-task-header .dropdown-menu { flex-wrap:wrap; }
+    .temp-task-header .dropdown-item {
+        display:inline-flex; align-items:center; justify-content:center; width:auto;
+        font-size:.875rem; min-height:var(--control-height); padding:6px 12px;
+        background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-control);
+    }
+    @container task-head (max-width: 36rem) {
+        .temp-task-header > .page-actions-menu { width:100%; }
+        .temp-task-header .dropdown-menu { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+}

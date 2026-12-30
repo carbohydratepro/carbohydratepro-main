@@ -124,6 +124,7 @@ def link(request: HttpRequest, kind: str, source: int = 0) -> HttpResponse:
             return redirect('temp_task_board')
     else:
         raise Http404
+    form.label_suffix = ''
     for field in form.fields.values():
         if not isinstance(field.widget, forms.CheckboxSelectMultiple):
             field.widget.attrs['class'] = 'form-control'

@@ -149,3 +149,24 @@ class DeliveryReceipt(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'key'], name='unique_quick_submission')]
         indexes = [models.Index(fields=['user', 'created'])]
+
+
+class JournalEntry(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    day = models.DateField()
+    note = models.TextField(max_length=4000, blank=True)
+    revision = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'day'], name='unique_journal_day')]
+
+
+class MealPlan(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    day = models.DateField()
+    slot = models.CharField(max_length=12, choices=[('morning', '朝'), ('noon', '昼'), ('evening', '夜')])
+    dish = models.ForeignKey(CookingDish, on_delete=models.CASCADE, related_name='meal_plans')
+
+    class Meta:
+        ordering = ['day', 'pk']
+        constraints = [models.UniqueConstraint(fields=['user', 'day', 'slot'], name='unique_meal_slot')]

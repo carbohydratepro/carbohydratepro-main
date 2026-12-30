@@ -181,3 +181,34 @@
         document.querySelector('[data-order-status]')!.textContent = item.querySelector('label')!.textContent + '、' + position + '番目';
     });
 })();
+
+(() => {
+    const diary = document.querySelector<HTMLTextAreaElement>('#reflection');
+    if (diary) {
+        diary.addEventListener('keydown', e => {
+            if (!e.isComposing && !e.repeat && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                diary.form?.requestSubmit();
+            }
+        });
+        const protect = (event: BeforeUnloadEvent) => {
+            if (diary.value !== diary.defaultValue) { event.preventDefault(); event.returnValue = ''; }
+        };
+        window.addEventListener('beforeunload', protect);
+        diary.form?.addEventListener('submit', () => window.removeEventListener('beforeunload', protect));
+    }
+    const planner = document.querySelector<HTMLFormElement>('#life-meal');
+    if (!planner) return;
+    document.querySelector('.life-week')?.addEventListener('submit', e => {
+        if (e instanceof SubmitEvent && e.submitter instanceof HTMLButtonElement &&
+            !window.confirm(e.submitter.getAttribute('aria-label') + '。よろしいですか？')) e.preventDefault();
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-meal-day]').forEach(button => {
+        button.onclick = () => {
+            planner.querySelector<HTMLInputElement>('[name=day]')!.value = button.dataset.mealDay!;
+            planner.querySelector<HTMLSelectElement>('[name=slot]')!.selectedIndex = Number(button.dataset.slot);
+            planner.scrollIntoView({ block: 'center' });
+            planner.querySelector<HTMLSelectElement>('[name=dish]')!.focus({ preventScroll: true });
+        };
+    });
+})();

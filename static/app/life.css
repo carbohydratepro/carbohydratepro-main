@@ -64,3 +64,42 @@ body:has(.life-sheet[open]) { overflow: hidden; }
 .life-sync { padding:8px 12px; color:var(--color-text); background:var(--color-surface-alt); border-radius:12px; font-size:.875rem; overflow-wrap:anywhere; }
 .life-sync [data-sync-text] { display:block; }
 .life-sync [data-sync-list] > div { border-top:1px solid var(--color-border); }
+.life-jump { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+.life-jump a {
+    display:flex; gap:6px; align-items:center; justify-content:center; min-height:44px;
+    padding:4px 14px; font-size:.875rem; font-weight:600;
+    background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-control);
+}
+.life-diary { container: diary / inline-size; }
+.life-diary :is(a,button,input,select), .life-forecast summary { min-height:44px !important; align-content:center; }
+.life-diary .life-head { flex-wrap:wrap; }
+.life-diary .life-head input { flex:1; min-width:140px; }
+.life-log-grid, .life-meal-fields { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.life-log-grid .card, .life-meal-day, .life-forecast { overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.life-log-grid h3 { font-size:.9375rem; font-weight:600; margin:16px 0 4px; color:var(--color-text-muted); }
+.life-meal-fields { grid-template-columns: minmax(155px,1.2fr) 6rem minmax(0,2fr) auto; align-items:end; }
+.life-week { display:grid; gap:8px; }
+.life-meal-day { display:grid; align-items:center; padding:8px; gap:8px; grid-template-columns:7rem repeat(3,minmax(0,1fr)); }
+.life-meal-day[aria-current] { border-color:var(--color-primary); }
+.life-meal-day h2 { font-size:.9375rem; font-weight:600; margin:0; padding:8px; }
+.life-meal-day > div { display:flex; align-items:center; gap:8px; }
+.life-meal-day small { color:var(--color-text-muted); flex:none; }
+.life-meal-day button { min-width:44px; flex:none; margin-left:auto; }
+@container diary (max-width: 45rem) {
+    .life-log-grid, .life-meal-day { grid-template-columns:1fr; }
+    .life-meal-fields { grid-template-columns:minmax(0,1fr) 5rem; gap:8px; }
+    .life-meal-fields > :nth-child(n+3) { grid-column:1/-1; }
+    .life-meal-day > div { padding-inline:8px; border-top:1px solid var(--color-border); }
+}
+@media(max-width:575.98px) {
+    .life-jump { gap:4px; }
+    .life-jump a { flex:auto; font-size:.8125rem; padding:4px 6px; }
+    .life-jump i { display:none; }
+}
+@media (min-width:355px) and (max-width:430px) {
+    .app-topbar:has(#accountMenuDropdown) .topbar-brand span { display:inline; }
+}
+.life-diary .life-meal-day h2 { line-height:1.5; }
+.life-forecast summary { cursor:pointer; }
+.app-main .card:has(input[value="set_overall"]) .text-warning { color:var(--color-ink-warning) !important; }
+.app-main .card:has(input[value="set_overall"]) .progress-bar.bg-warning { color:#332600; }

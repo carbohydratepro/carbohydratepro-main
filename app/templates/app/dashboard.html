@@ -11,6 +11,13 @@
         <span class="text-muted small">{{ today|date:"Y年m月d日 (D)" }}</span>
     </div>
 
+    {% if not is_demo %}
+    <nav aria-label="暮らしの記録" class="life-jump mb-3">
+      <a href="{% url 'life_journal' %}"><i class="fas fa-book-open" aria-hidden="true"></i>ライフログ</a>
+      <a href="{% url 'life_meals' %}"><i class="fas fa-utensils" aria-hidden="true"></i>週間献立</a>
+      <a href="{% url 'budget' %}"><i class="fas fa-chart-line" aria-hidden="true"></i>月末予測</a>
+    </nav>
+    {% endif %}
     {% life_settings as home %}
     <div class="row">
     {% for card in home.cards %}

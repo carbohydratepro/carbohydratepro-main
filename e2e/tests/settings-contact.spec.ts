@@ -121,7 +121,7 @@ test.describe("設定とお問い合わせ", () => {
     await submitAndWaitForNavigation(page, page.getByRole("button", { name: "送信する" }));
 
     await page.getByLabel("お問い合わせ履歴を検索").fill(subject);
-    await submitAndWaitForNavigation(page, page.getByRole("button", { name: "検索" }));
+    await submitAndWaitForNavigation(page, page.getByRole("button", { name: "検索", exact: true }));
     await expect(page.getByRole("link", { name: new RegExp(subject) })).toHaveCount(1);
 
     const url = page.url();

@@ -123,3 +123,47 @@ class LifeTest(TestCase):
         self.client.logout()
         self.client.force_login(self.user)
         self.assertEqual(self.post('create', **args).status_code, 409)
+
+    def test_journal_is_private_and_rejects_stale_edits(self):
+        from app.models import JournalEntry
+        day = timezone.localdate()
+        url = reverse('life_journal')
+        data = dict(day=day.isoformat(), note='今日のテスト', revision='0', owner=self.user.pk)
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(self.client.post(url, {**data, 'note': '古いタブ'}).status_code, 409)
+        self.assertEqual(JournalEntry.objects.get(user=self.user).note, data['note'])
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(url), data['note'])
+        self.assertEqual(self.client.post(url, data).status_code, 404)
+        self.assertEqual(self.client.get(url + '?day=bad').status_code, 404)
+
+    def test_meals_only_link_owned_dishes(self):
+        from app.models import CookingDish, MealPlan
+        dishes = [CookingDish.objects.create(user=u, title='丼') for u in (self.other, self.user)]
+        url = reverse('life_meals')
+        for index, dish in enumerate(dishes):
+            values = {'day': timezone.localdate().isoformat(), 'dish': dish.pk, 'slot': 'evening', 'owner': self.user.pk}
+            self.client.post(url, values)
+            self.assertEqual(MealPlan.objects.filter(user=self.user).count(), index)
+        self.assertContains(self.client.get(url), '丼')
+        meal = MealPlan.objects.get(user=self.user)
+        self.client.force_login(self.other)
+        self.client.post(url, {'owner': self.other.pk, 'remove': meal.pk})
+        self.assertTrue(MealPlan.objects.filter(pk=meal.pk).exists())
+
+    def test_forecast_month_end_excludes_executed_and_unrelated_income(self):
+        from datetime import date
+        from app.expenses.models import RecurringPayment
+        from app.life.overview import forecast
+        args = dict(user=self.user, purpose='固定費', amount=500, frequency='monthly', days_of_month=[30, 31],
+                    category=Category.objects.create(user=self.user, name='食'),
+                    payment_method=PaymentMethod.objects.create(user=self.user, name='財布'))
+        pay = RecurringPayment.objects.create(**args)
+        day = date(2028, 2, 29)
+        overall = {'has_budget': True, 'remaining': 1000}
+        result = forecast(self.user, day, overall)
+        self.assertEqual((result['outgoing'], result['balance'], result['daily']), (500, -500, 500))
+        pay.last_executed = day
+        pay.save()
+        self.assertEqual(forecast(self.user, day, overall)['outgoing'], 0)
+        self.assertEqual(forecast(self.other, day, overall)['balance'], 0)

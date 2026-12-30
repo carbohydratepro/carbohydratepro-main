@@ -118,3 +118,38 @@ test("E2E-LIFE-005 登録の応答だけが失われても再送で重複しな�
   await page.goto("/carbohydratepro/shopping/");
   await expect(page.getByText(title, { exact: true })).toHaveCount(1);
 });
+
+test("E2E-LIFE-006 ライフログと献立・月末予測を狭い画面でも操作する", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-006
+  await login(page, getCredentialsOrSkip());
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/carbohydratepro/home/");
+  await page.getByRole("link", { name: "ライフログ", exact: true }).click();
+  const note = "journal-" + Date.now();
+  await page.getByLabel("ひとこと日記").fill(note);
+  await page.getByRole("button", { name: "日記を保存" }).click();
+  await expect(page.getByLabel("ひとこと日記")).toHaveValue(note);
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("link", { name: "週間献立へ" }).click();
+  await expect(page.locator(".life-meal-day")).toHaveCount(7);
+  await page.getByRole("button", { name: /昼に料理を追加/ }).first().click();
+  await expect(page.getByLabel("食事", { exact: true })).toHaveValue("noon");
+  await expectNoHorizontalOverflow(page);
+  await page.goto("/carbohydratepro/budget/");
+  await expect(page.getByRole("heading", { name: "月末の収支予測" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test("E2E-LIFE-007 タブレットのToDo操作をサイドバーの内側に収める", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-007
+  await page.goto("/demo/board/");
+  for (const width of [768, 840, 992, 1024]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expectNoHorizontalOverflow(page);
+    for (const button of await page.locator(".temp-task-header .dropdown-item").all()) {
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+  }
+});

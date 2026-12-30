@@ -1,0 +1,38 @@
+{% extends "app/base.html" %}
+{% load l10n %}
+{% block title %}週間献立 | Life management{% endblock %}
+{% block content %}
+<div class="container workspace-list life-diary py-3">
+  <div class="life-head"><h1 class="h3">週間献立</h1><a href="{{ journal }}" class="btn btn-link">ライフログへ</a></div>
+  <p class="text-muted mb-2">{{ rows.0.0|date:"Y年n月j日" }} 〜 {{ rows.6.0|date:"Y年n月j日" }}</p>
+  <nav aria-label="週を選択" class="life-head mb-3">
+    <a href="{{ previous }}" class="btn btn-outline-secondary">前週</a>
+    <a href="{% url 'life_meals' %}#meal-today" class="btn btn-link">今日へ</a>
+    <a href="{{ next }}" class="btn btn-outline-secondary">翌週</a>
+  </nav>
+  <form method="post" class="card card-body mb-3" id="life-meal">
+    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    {{ form.non_field_errors }}
+    <div class="life-meal-fields">
+    {% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+    <button class="btn btn-primary">献立を保存</button>
+    </div>
+    <small class="text-muted mt-2">同じ日・食事に保存すると料理を置き換えます。<a href="{% url 'cooking_create' %}">料理を登録</a></small>
+  </form>
+  <form method="post" class="life-week">
+    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    {% for date, slots in rows %}
+    <section class="card life-meal-day" {% if date == today %}aria-current="date" id="meal-today"{% endif %}>
+      <h2>{{ date|date:"n/j（D）" }}{% if date == today %} 今日{% endif %}</h2>
+      {% for meal in slots %}
+      <div><small>{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}</small>
+        {% if meal %}<a href="{% url 'cooking_detail' meal.dish_id %}">{{ meal.dish.title }}</a>
+        <button class="btn btn-link" name="remove" value="{{ meal.pk|unlocalize }}" aria-label="{{ date|date:'n月j日' }}{{ meal.get_slot_display }}の{{ meal.dish.title }}を献立から外す">×</button>
+        {% else %}<button class="btn btn-link" type="button" data-meal-day="{{ date|date:'Y-m-d' }}" data-slot="{{ forloop.counter0 }}" aria-label="{{ date|date:'n月j日' }}{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}に料理を追加">＋ 追加</button>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </form>
+</div>
+{% endblock %}

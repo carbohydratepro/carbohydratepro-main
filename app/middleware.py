@@ -5,6 +5,8 @@ from django.http import HttpRequest, HttpResponse
 # URL名 -> (page, action, 対象HTTPメソッド) のマッピング
 TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
     "dashboard": ("home", "view", ["GET"]),
+    "life_journal": ("home", "view", ["GET"]),
+    "life_meals": ("cooking", "view", ["GET"]),
     "life_appearance": ("account", "view", ["GET"]),
     "life_link": ("home", "view", ["GET"]),
     "life_from": ("home", "view", ["GET"]),

@@ -104,9 +104,11 @@ def budget_view(request: HttpRequest) -> HttpResponse:
             return redirect('budget')
 
     today = timezone.localdate()
+    from app.life.overview import forecast
     overview = selectors.build_budget_overview(request.user, today.year, today.month)
     context = {
         'target_month': today.strftime('%Y年%m月'),
+        'forecast': forecast(request.user, today, overview['overall']),
         **overview,
     }
     return render(request, 'app/expenses/budget.html', context)

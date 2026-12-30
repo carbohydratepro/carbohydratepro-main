@@ -17,6 +17,7 @@
     </a>
   </div>
 
+  {% if not is_demo %}<a class="btn btn-outline-primary mb-3" href="{% url 'life_meals' %}">週間献立を見る</a>{% endif %}
   <form method="get" class="card card-body py-3 mb-3" role="search">
     <div class="form-row align-items-end">
       <div class="col-md-7 mb-2 mb-md-0">

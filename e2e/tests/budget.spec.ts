@@ -21,9 +21,9 @@ test.describe("予算", () => {
     await expect(page.getByRole("heading", { name: "予算" })).toBeVisible();
 
     // 全体予算を設定 → 進捗バーが出る
-    await page.locator('form input[name="amount"]').first().fill("120000");
-    await page.locator("form").filter({ hasText: /設定|更新/ }).first()
-      .getByRole("button", { name: /設定|更新/ }).first().click();
+    const overall = page.getByRole("main").locator('form:has(input[name="action"][value="set_overall"])');
+    await overall.getByRole("spinbutton").fill("120000");
+    await overall.getByRole("button", { name: /設定|更新/ }).click();
     await page.waitForLoadState("networkidle");
     await expect(page.locator(".progress").first()).toBeVisible();
     await expect(page.locator(".progress-bar").first()).toBeAttached();

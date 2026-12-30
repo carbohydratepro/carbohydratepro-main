@@ -1,0 +1,41 @@
+{% extends "app/base.html" %}
+{% load humanize l10n %}
+{% block title %}ライフログ | Life management{% endblock %}
+{% block content %}
+<div class="container workspace-list life-diary py-3">
+  <div class="life-head"><h1 class="h3">ライフログ</h1><a class="btn btn-link" href="{{ meals }}">週間献立へ</a></div>
+  <nav class="life-head mb-3" aria-label="日付を変更">
+    <a class="btn btn-outline-secondary" href="{{ previous }}">前日</a>
+    <strong>{{ day|date:"Y年n月j日（D）" }}</strong>
+    <a class="btn btn-outline-secondary" href="{{ next }}">翌日</a>
+  </nav>
+  <form method="get" class="life-head mb-3">
+    <input type="date" name="day" aria-label="振り返る日" class="form-control" required value="{{ day|date:'Y-m-d' }}">
+    <button class="btn btn-outline-primary">表示</button><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
+  </form>
+  <div class="life-log-grid">
+    <section class="card card-body">
+      <h2 class="h5">この日の記録</h2>
+      <p class="mb-1">収入 <b class="text-success">{{ money.income|floatformat:0|intcomma }}円</b>　支出 <b class="text-danger">{{ money.expense|floatformat:0|intcomma }}円</b></p>
+      <h3>予定</h3>
+      {% for task in tasks %}<div>{% if task.status == 'completed' %}完了 · {% endif %}{{ task.title }}</div>{% empty %}なし{% endfor %}
+      <h3>記録した習慣</h3>
+      {% for record in habits %}<div>{{ record.habit.title }}</div>{% empty %}なし{% endfor %}
+      <h3>作った料理</h3>
+      {% for record in cooked %}<div>{{ record.dish.title }} × {{ record.count }}</div>{% empty %}なし{% endfor %}
+      <h3>作成したメモ</h3>
+      {% for memo in memos %}<a href="{% url 'memo_detail' memo.pk %}">{{ memo.title }}</a>{% empty %}なし{% endfor %}
+    </section>
+    <form method="post" class="card card-body" id="life-journal">
+      {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+      <input type="hidden" name="revision" value="{{ revision|unlocalize }}">
+      <input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+      <label for="reflection" class="h5">ひとこと日記</label>
+      {% if problem %}<div role="alert" class="alert alert-warning">{{ problem }}<hr>保存済み{{ stored.note|linebreaksbr }}</div>{% endif %}
+      <textarea name="note" id="reflection" rows="7" maxlength="4000" class="form-control mb-3" placeholder="今日できたこと、明日したいこと">{{ note }}</textarea>
+      <button class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">日記を保存</button>
+      <small class="text-muted d-none d-md-block mt-2">Ctrl または ⌘ と Enter でも保存できます。</small>
+    </form>
+  </div>
+</div>
+{% endblock %}

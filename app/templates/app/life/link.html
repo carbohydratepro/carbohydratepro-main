@@ -1,0 +1,29 @@
+{% extends 'app/base.html' %}
+{% load l10n %}
+{% block title %}{{ heading }} | Life management{% endblock %}
+{% block content %}
+<div class="container workspace-list life-form py-3">
+  <a href="{{ back }}" class="btn btn-link pl-0">‹ 戻る</a>
+  <h1 class="h3 mb-3">{{ heading }}</h1>
+  <form method="post" class="card card-body">
+    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    <p class="text-muted">{{ hint }}</p>
+    {% if kind == 'receipt' and not form.items.field.queryset.exists %}
+      <p role="status">記録できる商品はありません。買い物リストで購入済みにしてください。</p>
+    {% elif kind == 'ingredients' and not form.lines.field.choices %}
+      <p role="status">新しく追加する材料はありません。</p>
+    {% elif kind == 'schedule' and not form.todo.field.queryset.exists %}
+      <p role="status">未完了のToDoがありません。</p>
+    {% else %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="form-group">
+          {{ field.label_tag }}{{ field.errors }}{{ field }}
+        </div>
+      {% endfor %}
+      {% if kind == 'receipt' %}<a class="mb-3" href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>{% endif %}
+      <button class="btn btn-primary">{{ submit }}</button>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

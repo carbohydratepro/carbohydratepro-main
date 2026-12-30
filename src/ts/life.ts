@@ -7,7 +7,7 @@
     const results = sheet.querySelector<HTMLElement>('[data-find-results]')!;
     const message = sheet.querySelector<HTMLElement>('[data-feedback]')!;
     const save = entry.querySelector<HTMLButtonElement>('[data-save]')!;
-    const field = (name: string) => entry.elements.namedItem(name) as HTMLInputElement;
+    const field = (name: string) => entry.elements.namedItem(name === 'csrfmiddlewaretoken' ? name : 'life-' + name) as HTMLInputElement;
     const owner = sheet.dataset.account!;
     const titles: Record<string, string> = {
         todo: 'やること', task: '予定の名前', memo: 'メモのタイトル', shopping: '商品名', expense: '支出の用途', income: '収入の内容'
@@ -121,7 +121,7 @@
         e.preventDefault();
         if (save.disabled) return;
         const values: Record<string, string> = {};
-        new FormData(entry).forEach((value, key) => { if (key !== 'csrfmiddlewaretoken') values[key] = String(value); });
+        new FormData(entry).forEach((value, key) => { if (key.startsWith('life-')) values[key.slice(5)] = String(value); });
         save.disabled = true;
         entry.inert = true;
         message.textContent = '保存中…';

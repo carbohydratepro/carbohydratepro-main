@@ -25,6 +25,7 @@
                 <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
             </button>
             <div class="dropdown-menu dropdown-menu-right">
+                {% if is_demo %}<button type="button" class="dropdown-item page-secondary-action" onclick="requireDemoLogin()">予定にする</button>{% else %}<a class="dropdown-item page-secondary-action" href="{% url 'life_link' 'schedule' %}">予定にする</a>{% endif %}
                 <button type="button" disabled class="dropdown-item" onclick="openBoardSetEditor(true)">セット名を変更</button>
                 <button type="button" disabled class="dropdown-item text-danger" onclick="deleteCurrentBoardSet()">このセットを削除</button>
                 <div class="dropdown-divider"></div>

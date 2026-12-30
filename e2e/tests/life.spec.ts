@@ -27,3 +27,22 @@ test("E2E-LIFE-001 ホームの達成と取消、登録と検索をPCとスマ�
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("E2E-LIFE-002 ToDoを登録して日付を指定し予定にする", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-002
+  await login(page, getCredentialsOrSkip());
+  await page.goto("/carbohydratepro/tasks/board/");
+  await page.getByRole("button", { name: "クイック登録と横断検索" }).click();
+  const name = "life2-" + Date.now();
+  const dialog = page.locator("#lifeQuick");
+  await dialog.getByLabel("やること").fill(name);
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: "予定にする", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByLabel("予定にするToDo").selectOption({ label: name });
+  await page.getByLabel("予定日").fill("2027-01-03");
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "予定に登録する" }).click();
+  await expect(page).toHaveURL(/target_date=2027-01-03/);
+});

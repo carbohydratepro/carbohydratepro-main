@@ -61,3 +61,32 @@ class LifeTest(TestCase):
             self.assertFalse(HabitRecord.objects.filter(habit=items['habit']).exists())
             self.assertFalse(ShoppingItem.objects.get(pk=items['shopping'].pk).is_checked)
             self.assertEqual(Task.objects.get(pk=items['task'].pk).status, 'not_started')
+
+    def test_receipt_rejects_duplicate_and_other_account(self):
+        item = ShoppingItem.objects.create(user=self.user, title='卵', is_checked=True, frequency='one_time')
+        alien = ShoppingItem.objects.create(user=self.other, title='豆', is_checked=True, frequency='one_time')
+        url = reverse('life_link', args=['receipt'])
+        data = {'owner': self.user.pk, 'items': [item.pk, alien.pk], 'total': 120, 'purpose': '食品',
+                'category': Category.objects.create(user=self.user, name='食').pk,
+                'payment': PaymentMethod.objects.create(user=self.user, name='財布').pk}
+        self.client.post(url, data)
+        self.assertFalse(Transaction.objects.filter(user=self.user).exists())
+        data['items'] = [item.pk]
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.client.post(url, data)
+        self.assertEqual(Transaction.objects.get(user=self.user).amount, 120)
+
+    def test_ingredient_and_schedule(self):
+        from app.models import CookingDish
+        dish = CookingDish.objects.create(user=self.user, title='丼', ingredients='卵\n米')
+        url = reverse('life_from', args=['ingredients', dish.pk])
+        for _ in range(2):
+            self.client.post(url, {'owner': self.user.pk, 'lines': ['卵']})
+        self.assertEqual(ShoppingItem.objects.filter(user=self.user).count(), 1)
+        todo = TempTaskItem.objects.create(user=self.user, title='外出')
+        plan = reverse('life_link', args=['schedule'])
+        for _ in range(2):
+            self.client.post(plan, {'owner': self.user.pk, 'todo': todo.pk, 'day': '2027-01-01'})
+        self.assertEqual(Task.objects.filter(user=self.user, title='外出').count(), 1)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)

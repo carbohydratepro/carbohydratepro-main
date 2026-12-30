@@ -26,6 +26,10 @@
     </div>
   </div>
 
+  {% if dish.ingredients %}
+  {% if is_demo %}<button type="button" class="btn btn-outline-primary mb-3" onclick="requireDemoLogin()">材料を買い物リストへ</button>{% else %}
+  <a class="btn btn-outline-primary mb-3" href="{% url 'life_from' 'ingredients' dish.pk %}">材料を買い物リストへ</a>{% endif %}
+  {% endif %}
   {% if dish.photos %}
     <div class="cooking-gallery mb-4" aria-label="料理写真">
       {% for photo in dish.photos %}

@@ -10,7 +10,7 @@
     const results = sheet.querySelector('[data-find-results]');
     const message = sheet.querySelector('[data-feedback]');
     const save = entry.querySelector('[data-save]');
-    const field = (name) => entry.elements.namedItem(name);
+    const field = (name) => entry.elements.namedItem(name === 'csrfmiddlewaretoken' ? name : 'life-' + name);
     const owner = sheet.dataset.account;
     const titles = {
         todo: 'やること', task: '予定の名前', memo: 'メモのタイトル', shopping: '商品名', expense: '支出の用途', income: '収入の内容'
@@ -140,8 +140,8 @@
         if (save.disabled)
             return;
         const values = {};
-        new FormData(entry).forEach((value, key) => { if (key !== 'csrfmiddlewaretoken')
-            values[key] = String(value); });
+        new FormData(entry).forEach((value, key) => { if (key.startsWith('life-'))
+            values[key.slice(5)] = String(value); });
         save.disabled = true;
         entry.inert = true;
         message.textContent = '保存中…';

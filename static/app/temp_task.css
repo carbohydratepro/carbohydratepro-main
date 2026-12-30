@@ -172,7 +172,8 @@
 }
 
 .kanban-add-btn {
-    padding: 6px 12px;
+    min-width: var(--control-height);
+    padding: 6px var(--space-3);
     min-height: var(--control-height);
     background-color: var(--color-primary);
     color: white;

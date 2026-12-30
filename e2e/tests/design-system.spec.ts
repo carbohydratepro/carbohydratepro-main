@@ -223,3 +223,53 @@ test("E2E-UI-019 320pxでも機能を選び、移動先と現在地を確認で�
   await expect(page.getByRole("progressbar", { name: "今月の予算の使用率" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test.describe("小さいタッチ画面", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 660 } });
+
+  test("E2E-UI-020 主操作と一括操作の押しやすさを保つ", async ({ page }) => {
+    // Spec: docs/e2e/release-test-spec.md#e2e-ui-020
+    await page.goto("/demo/expenses/");
+    for (const name of ["説明を表示", "収支登録"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      const box = await button.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.goto("/demo/memos/");
+    const cancel = page.getByRole("button", { name: "キャンセル", exact: true });
+    await expect(page.locator(".bulk-action-cancel")).toBeHidden();
+    await page.getByRole("button", { name: "選択", exact: true }).click();
+    await expect(cancel).toBeVisible();
+    const sizes = await page.locator(".bulk-action-buttons button").evaluateAll(buttons =>
+      buttons.map(button => {
+        const box = button.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        return [box.width >= 44, box.height >= 44, text.getClientRects().length === 1, box.right <= innerWidth];
+      }));
+    expect(sizes).toEqual([[true, true, true, true], [true, true, true, true]]);
+    await cancel.click();
+    await expect(page.locator(".bulk-action-cancel")).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+  });
+});
+
+test("E2E-UI-021 金額とホームの列数を本文の幅に合わせる", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-ui-021
+  await page.goto("/demo/home/");
+  const amount = page.locator(".dashboard-totals .money-value").last();
+  await amount.evaluate(node => { node.textContent = "-9,999,999円"; });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const column = page.locator(".dashboard-page > .row > .col-md-6").first();
+    await expect(column).toHaveCSS("max-width", width === 1440 ? "50%" : "100%");
+    const fits = await amount.evaluate(node => {
+      const text = document.createRange();
+      text.selectNodeContents(node);
+      return node.scrollWidth <= node.clientWidth && text.getClientRects().length === 1;
+    });
+    expect(fits, String(width)).toBe(true);
+    await expectNoHorizontalOverflow(page);
+  }
+});

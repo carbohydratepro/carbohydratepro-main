@@ -15,13 +15,13 @@
 }
 .app-main .card-body,
 .app-main .form-card,
-.app-main .history-card { padding: 20px; }
+.app-main .history-card { padding: var(--panel-padding); }
 .app-main .form-card, .app-main .history-card {
     border: 1px solid var(--color-border);
     background: var(--color-surface);
 }
 .app-main .card-header, .app-main .card-footer {
-    padding: 12px 20px;
+    padding: var(--space-3) var(--panel-padding);
     border-color: var(--color-border);
 }
 /* 色付きの旧見出しだけを中立化。本文の警告・カテゴリ色は維持する。 */
@@ -37,7 +37,7 @@
 .app-main :is(h1.h2, h1.h3, h1.h4, h2.mb-0) { font-size: 1.5rem; }
 .app-main :is(h2.h4, h2.h5, h2.h6, h3.h5) { font-size: 1.05rem; }
 .app-main .page-heading-row,
-.app-main .settings-page-header { gap: 12px; margin-bottom: 20px; }
+.app-main .settings-page-header { gap: var(--space-3); margin-bottom: var(--space-5); }
 .app-main .page-heading-row > :is(h1, h2, h3, h4, h5),
 .app-main .settings-page-header > :is(h1, h2, h3, h4, h5) { font-size: 1.5rem; font-weight: 700; }
 .app-main input[type="range"], .app-main input[type="checkbox"], .app-main input[type="radio"] { accent-color: var(--color-primary); }
@@ -64,7 +64,7 @@
 .app-main .form-group > label, .modal .form-group > label {
     font-size: 0.9rem; font-weight: 500; color: var(--color-text); margin-bottom: 8px;
 }
-.app-main .form-group, .modal .form-group { margin-bottom: 20px; }
+.app-main .form-group, .modal .form-group { margin-bottom: var(--space-5); }
 .app-main .form-control, .modal .form-control,
 .app-main .custom-select, .modal .custom-select,
 .app-main .date-picker-input, .app-main .kanban-input {
@@ -207,12 +207,12 @@
 .app-main .page-card { border: 1px solid var(--color-border); }
 .app-main .demo-banner { background: var(--color-primary-soft); color: var(--color-text); text-align: left; }
 .app-main .demo-banner h1 { color: var(--color-text); }
-.app-main .list-group-item { border-color: var(--color-border); padding: 12px 20px; }
+.app-main .list-group-item { border-color: var(--color-border); padding: var(--space-3) var(--panel-padding); }
 .app-main .page-link { color: var(--color-primary); border-color: var(--color-border); min-height: var(--control-height); }
 .app-main .page-item.active .page-link { background: var(--color-primary); border-color: var(--color-primary); color: white; }
 
 @media (max-width: 575.98px) {
-    .app-main .card-body, .app-main .form-card, .app-main .history-card { padding: 16px; }
+    :root { --panel-padding: var(--space-4); }
     .modal .modal-body { padding: 16px; }
     .app-main .habit-page, .app-main .habit-list-page { padding: 16px 12px; }
 }
@@ -222,6 +222,17 @@
 .app-main .text-muted { color: var(--color-text-muted) !important; }
 .app-main :is(.btn, .page-link), .modal .btn { font-weight: 600; }
 .app-main a.btn, .app-topbar a.btn { align-content: center; }
+.app-topbar .topbar-right > .btn { min-height: var(--control-height); }
+.app-main :is(.page-heading-row, .page-actions, .memo-entry, .form-inline) .btn,
+.app-main .memo-toolbar-settings { min-width: var(--control-height); }
+.app-main .page-heading-row .btn-link .fa-info-circle { color: var(--color-primary) !important; }
+@media (max-width: 575.98px) {
+    .app-main .page-heading-row { gap: var(--space-2); align-items: center; }
+    .app-main .page-heading-row > :is(h1, h2, h3, h4, h5) { font-size: 1.25rem; }
+}
+@media (max-width: 359.98px) {
+    .app-main .page-heading-row > h4 > .fa-shopping-cart { display: none; }
+}
 .app-main .btn:focus-visible, .modal .btn:focus-visible,
 :is(.app-main, .modal, .dropdown-menu) :is(a, button, summary):focus-visible {
     outline: 3px solid var(--color-primary);
@@ -316,11 +327,10 @@ html { scroll-padding-top: calc(var(--topbar-height) + 12px); }
 .dashboard-page :is(.list-group-item, .dashboard-money) { font-variant-numeric: tabular-nums; }
 .dashboard-page .list-group-item { min-height: 44px; }
 .dashboard-page .list-group-item > :is(.badge, .small) { flex-shrink: 0; }
+.dashboard-page { container: dashboard / inline-size; }
+.dashboard-money .card-body { container: totals / inline-size; }
 .dashboard-page .dashboard-totals { margin-inline: 0; }
-.dashboard-totals > div { padding-inline: 4px; overflow-wrap: anywhere; }
-.dashboard-totals > div + div { border-left: 1px solid var(--color-border); }
-.dashboard-totals .h5 { font-weight: 600; margin-top: 4px; }
-.dashboard-totals .h5:not(.money-value-long) { font-size: clamp(1rem, 2vw, 1.5rem); }
+.dashboard-totals .h5 { font-weight: 600; }
 .dashboard-money .text-success { color: var(--color-ink-income) !important; }
 .dashboard-money .text-danger { color: var(--color-ink-expense) !important; }
 .dashboard-money .text-warning { color: var(--color-ink-warning) !important; }
@@ -341,31 +351,39 @@ html { scroll-padding-top: calc(var(--topbar-height) + 12px); }
     .dashboard-page .dashboard-money .card-body { padding-inline: 12px; }
     .dashboard-page .card-header { font-size: .9375rem; }
     .dashboard-page .card-header > a, .dashboard-page .dashboard-month, .dashboard-page .dashboard-count { font-size: .8125rem; }
-    .dashboard-totals .h5:not(.money-value-long) { font-size: clamp(.8125rem, 4vw, 1.125rem); }
-    .dashboard-totals .money-value { white-space: normal; overflow-wrap: anywhere; }
-    .dashboard-totals:has(.money-value-long) > div {
-        display: flex;
-        flex: 0 0 100%;
-        max-width: 100%;
-        justify-content: space-between;
-        align-items: center;
-        border: 0;
-        padding: 4px 0;
-    }
-    .dashboard-page .dashboard-totals:has(.money-value-long) .h5 {
-        margin-top: 0;
-        font-size: 1rem !important;
-        white-space: normal;
-    }
     .dashboard-money .budget-caption .money-value { white-space: normal; overflow-wrap: anywhere; }
-
 }
 
-/* 768～991px ではサイドバー分を除いた横幅で見出しが収まるようにする。 */
-@media (min-width: 768px) and (max-width: 991.98px) {
+/* 収支欄は符号・カンマ・円を含む数値をひとまとまりで読めるようにする。 */
+.dashboard-totals > div {
+    display: var(--total-layout, block);
+    flex-basis: var(--total-width, 33.333333%);
+    max-width: var(--total-width, 33.333333%);
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+}
+.dashboard-totals .money-value {
+    font-size: var(--total-size, clamp(.875rem, 4.6cqi, 1.375rem)) !important;
+    white-space: normal;
+    margin: 0;
+    line-height: 1.5;
+}
+.dashboard-totals > div + div { border-left: var(--total-border, 1px solid var(--color-border)); }
+@container totals (max-width: 45rem) {
+    .dashboard-totals:has(.money-value-long) { --total-layout: flex; --total-width: 100%; --total-border: 0; --total-size: 1rem; }
+}
+@container totals (max-width: 19rem) {
+    .dashboard-totals { --total-layout: flex; --total-width: 100%; --total-border: 0; --total-size: 1rem; }
+}
+
+/* サイドバーの有無にかかわらず本文幅で列数を選ぶ。 */
+@container dashboard (max-width: 47rem) {
     .dashboard-page > .row > .col-md-6 { flex: 0 0 100%; max-width: 100%; }
 }
-.app-main .ledger-summary .row { row-gap: 16px; }
+.ledger-summary { container: ledger / inline-size; }
+.app-main .ledger-summary .row { row-gap: var(--space-4); }
 .app-main .ledger-summary .card-body { padding-block: 16px !important; }
 .ledger-summary .h6 { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ledger-summary .text-success { color: var(--color-ink-income) !important; }
@@ -373,6 +391,6 @@ html { scroll-padding-top: calc(var(--topbar-height) + 12px); }
 .ledger-summary .text-warning { color: var(--color-ink-warning) !important; }
 .ledger-summary .text-info { color: var(--color-text) !important; }
 .ledger-summary small[class] { color: var(--color-text-muted) !important; }
-@media (min-width: 768px) and (max-width: 991.98px) {
+@container ledger (max-width: 42rem) {
     .ledger-summary .col-md-3 { flex: 0 0 50%; max-width: 50%; }
 }

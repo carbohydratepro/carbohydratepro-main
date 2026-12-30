@@ -1,0 +1,4 @@
+interface:
+  display_name: "CarbohydratePro デザイン"
+  short_description: "家計簿・予定・メモなどの画面設計と実装を端末幅ごとに検証する"
+  default_prompt: "$carbohydrate-design でこの画面の情報の優先順位、操作性とレスポンシブ表示を検証して改善してください。"

@@ -56,6 +56,8 @@ Ruff / Pyright / djlint。
 
 ## Skill
 
+- 画面設計・レスポンシブ表示・UIの見直し: [$carbohydrate-design](.agents/skills/carbohydrate-design/SKILL.md)
+
 - 開発環境の起動・停止・再起動・ログ・Django管理操作: `$carbohydrate-dev-environment`
 - Amazon Lightsail への本番デプロイ: `$carbohydrate-production-deploy`
 - commit / push / pull などの Git 操作: `$carbohydrate-git-workflow`

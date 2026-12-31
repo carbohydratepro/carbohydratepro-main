@@ -71,13 +71,13 @@ class TrashViewTest(TestCase):
         )
         self.assertFalse(DeletedItem.objects.filter(pk=deleted_item.pk).exists())
 
-    def test_only_latest_ten_items_are_retained_per_user(self) -> None:
+    def test_only_latest_thirty_items_are_retained_per_user(self) -> None:
         memo_type = MemoTypeFactory(user=self.user)
         other_user = UserFactory()
         other_memo = MemoFactory(user=other_user)
         archive_and_delete(other_memo, other_user)
 
-        for index in range(12):
+        for index in range(32):
             memo = MemoFactory(
                 user=self.user,
                 memo_type=memo_type,
@@ -88,8 +88,8 @@ class TrashViewTest(TestCase):
         names = list(
             DeletedItem.objects.filter(user=self.user).values_list("object_name", flat=True)
         )
-        self.assertEqual(len(names), 10)
-        self.assertEqual(names[0], "履歴11")
+        self.assertEqual(len(names), 30)
+        self.assertEqual(names[0], "履歴31")
         self.assertNotIn("履歴0", names)
         self.assertNotIn("履歴1", names)
         self.assertEqual(DeletedItem.objects.filter(user=other_user).count(), 1)

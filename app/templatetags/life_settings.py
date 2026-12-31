@@ -12,8 +12,9 @@ def life_settings(context):
 
 @register.simple_tag(takes_context=True)
 def life_scope(context):
-    from app.life.delivery import session_scope
+    from app.life.delivery import session_scope, recovery_scope
     request = context['request']
     if context.get('is_demo'):
         return {}
-    return {'binding': session_scope(request, 'binding'), 'key': session_scope(request, 'storage')}
+    return {'binding': session_scope(request, 'binding'), 'key': session_scope(request, 'storage'),
+            'vault': recovery_scope(request, 'index'), 'recovery': recovery_scope(request, 'storage')}

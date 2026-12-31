@@ -14,9 +14,9 @@ from .cooking.models import CookingDish, CookingHistory, CookingStep
 from .expenses.models import RecurringPayment, Transaction
 from .habit.models import Habit, HabitRecord
 from .memo.models import Memo, MemoFolder
-from .models import DeletedItem
+from .models import DeletedItem, MealPlan, PurchaseLink
 from .diagrams.models import Diagram
-from .diagrams.services import ensure_capacity, lock_owner
+from .diagrams.services import ensure_capacity
 from .diagrams.validation import Invalid, validate
 from .shopping.models import ShoppingItem
 from .task.models import Task, TempTaskItem, TempTaskSet
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from django.db.models import Model, QuerySet
 
 
-TRASH_LIMIT = 10
+TRASH_LIMIT = 30
 SNAPSHOT_VERSION = 1
 
 
@@ -62,6 +62,7 @@ def _set_name(instance: models.Model) -> str:
 
 
 DELETION_SPECS = (
+    DeletionSpec("meal", "献立", MealPlan, lambda meal: f"{meal.day} {meal.get_slot_display()}・{meal.dish.title}"),
     DeletionSpec("transaction", "家計簿", Transaction, _transaction_name),
     DeletionSpec("recurring_payment", "定期支払い", RecurringPayment, _purpose_name),
     DeletionSpec("task", "予定", Task, _title_name),
@@ -103,7 +104,11 @@ def _build_payload(instance: models.Model) -> dict[str, Any]:
         "relations": {},
     }
 
-    if isinstance(instance, MemoFolder):
+    if isinstance(instance, (Transaction, ShoppingItem)):
+        links = PurchaseLink.objects.filter(item__user_id=instance.user_id, receipt__user_id=instance.user_id)
+        links = links.filter(receipt=instance) if isinstance(instance, Transaction) else links.filter(item=instance)
+        payload['relations']['purchases'] = [_snapshot_instance(link) for link in links]
+    elif isinstance(instance, MemoFolder):
         from .memo.directories import descendants
         folders = descendants(instance, list(MemoFolder.objects.filter(user_id=instance.user_id)))
         payload['relations']['folders'] = [_snapshot_instance(folder) for folder in folders[1:]]
@@ -128,6 +133,10 @@ def _build_payload(instance: models.Model) -> dict[str, Any]:
             for item in instance.items.order_by("pk")
         ]
     elif isinstance(instance, CookingDish):
+        payload['relations']['meals'] = [
+            _snapshot_instance(meal, excluded_fields={'dish'})
+            for meal in instance.meal_plans.filter(user_id=instance.user_id)
+        ]
         payload["relations"]["steps"] = [
             _snapshot_instance(step, excluded_fields={"dish"})
             for step in instance.steps.order_by("position", "pk")
@@ -211,7 +220,7 @@ def archive_and_delete_queryset(
     queryset: QuerySet[Model],
     user: AbstractBaseUser,
 ) -> int:
-    """QuerySetを削除し、復元対象として新しい順に最大10件を保存する。"""
+    """QuerySetを削除し、復元対象として新しい順に最大30件を保存する。"""
     deleted_count = queryset.count()
     if deleted_count == 0:
         return 0
@@ -313,8 +322,7 @@ def restore_deleted_item(deleted_item: DeletedItem, user: AbstractBaseUser) -> m
         raise RestoreError("復元データの形式が不正です。")
 
     with transaction.atomic():
-        if spec.model is Diagram:
-            lock_owner(user)
+        get_user_model().objects.select_for_update().get(pk=user.pk)
         locked_item = DeletedItem.objects.select_for_update().filter(pk=deleted_item.pk, user=user).first()
         if locked_item is None:
             raise RestoreError("すでに復元されたか、履歴がありません。")
@@ -337,6 +345,12 @@ def restore_deleted_item(deleted_item: DeletedItem, user: AbstractBaseUser) -> m
                 overrides[relation_key] = None
         restored = _restore_snapshot(spec.model, locked_item.payload["object"], user, overrides=overrides)
 
+        if isinstance(restored, (ShoppingItem, Transaction)):
+            for link in relations.get('purchases', []):
+                _restore_snapshot(PurchaseLink, link, user)
+        if isinstance(restored, CookingDish):
+            for meal in relations.get('meals', []):
+                _restore_snapshot(MealPlan, meal, user, overrides={'dish_id': restored.pk})
         if isinstance(restored, MemoFolder):
             for folder in relations.get('folders', []):
                 _restore_snapshot(MemoFolder, folder, user)

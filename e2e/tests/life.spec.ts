@@ -153,3 +153,39 @@ test("E2E-LIFE-007 タブレットのToDo操作をサイドバーの内側に収
     }
   }
 });
+
+test("E2E-LIFE-008 端末保存は本人に限り再ログイン後に復元できる", async ({ page, context }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-008
+  const { getSecondaryCredentialsOrSkip } = await import("../fixtures/auth");
+  await login(page, getCredentialsOrSkip());
+  const title = "recover-" + Date.now();
+  const sheet = page.locator("#lifeQuick");
+  await page.keyboard.press("Control+k");
+  await sheet.locator("summary").click();
+  await sheet.locator("[data-persist]").check();
+  await sheet.locator('[data-kind=memo]').click();
+  await sheet.getByLabel("メモのタイトル").fill(title);
+  await context.setOffline(true);
+  try {
+    await sheet.locator("[data-save]").click();
+    await expect(sheet).toBeHidden();
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(title);
+    await page.close();
+  } finally { await context.setOffline(false); }
+  await context.clearCookies();
+  const next = await context.newPage();
+  await login(next, getSecondaryCredentialsOrSkip());
+  await next.keyboard.press("Control+k");
+  await expect(next.locator("[data-recover]")).toBeHidden();
+  await context.clearCookies();
+  await login(next, getCredentialsOrSkip());
+  await next.keyboard.press("Control+k");
+  await next.locator("[data-sync-review]").click();
+  await expect(next.locator("[data-sync-list]")).toContainText(title);
+  next.once("dialog", d => d.accept());
+  await next.locator("[data-recover]").click();
+  await expect(next.locator("[data-recover]")).toBeHidden();
+  await next.goto("/carbohydratepro/memos/");
+  await expect(next.getByText(title, {exact:true})).toHaveCount(1);
+  await next.close();
+});

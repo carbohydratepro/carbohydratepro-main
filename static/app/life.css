@@ -103,3 +103,14 @@ body:has(.life-sheet[open]) { overflow: hidden; }
 .life-forecast summary { cursor:pointer; }
 .app-main .card:has(input[value="set_overall"]) .text-warning { color:var(--color-ink-warning) !important; }
 .app-main .card:has(input[value="set_overall"]) .progress-bar.bg-warning { color:#332600; }
+
+.life-recovery summary { padding:8px 0; cursor:pointer; color:var(--color-text-muted); font-size:.875rem; }
+.life-recovery input[type=checkbox] { width:20px; min-height:20px; flex:none; }
+.life-recovery label { min-height:44px; }
+.trash-scopes { display:flex; flex-wrap:wrap; gap:6px; }
+.trash-scopes a { display:inline-flex; align-items:center; border-radius:24px; min-height:44px; padding:6px 14px; background:var(--color-surface-alt); color:var(--color-text); }
+.trash-scopes a[aria-current] { color:var(--color-primary); box-shadow:inset 0 0 0 2px currentColor; }
+.trash-row > div { overflow-wrap:anywhere; min-width:0; }
+.trash-row form { flex:none; }
+.trash-row button { min-height:44px; }
+@media (max-width:575px) { .trash-row button { width:100%; } }

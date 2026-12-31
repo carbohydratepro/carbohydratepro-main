@@ -15,6 +15,14 @@ def session_scope(request: HttpRequest, use: str) -> str:
     return salted_hmac('life.quick.' + use, value, algorithm='sha256').hexdigest()
 
 
+def recovery_scope(request: HttpRequest, use: str) -> str:
+    """Allow only the logged-in owner to reopen encrypted drafts on this browser."""
+    if not request.user.is_authenticated or not request.session.session_key:
+        return ''
+    identity = f'{request.user.pk}:{request.user.created_at}'
+    return salted_hmac('life.recovery.v1.' + use, identity, algorithm='sha256').hexdigest()
+
+
 def deliver(request: HttpRequest, write) -> JsonResponse:
     # The caller wraps the receipt and the insert in one atomic transaction.
     scope = session_scope(request, 'binding')

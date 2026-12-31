@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from app.deletion import archive_and_delete
 from app.expenses.models import RecurringPayment
 from app.models import CookingDish, CookingHistory, HabitRecord, JournalEntry, MealPlan, Memo, Task, Transaction
 from app.panels import private_data
@@ -125,14 +126,21 @@ def meals(request: HttpRequest) -> HttpResponse:
                 pk = forms.IntegerField(min_value=1, max_value=2**63-1).clean(request.POST['remove'])
             except forms.ValidationError:
                 raise Http404
-            MealPlan.objects.filter(user=user, pk=pk, day__in=dates, dish__user=user).delete()
+            meal = MealPlan.objects.select_for_update().filter(user=user, pk=pk, day__in=dates, dish__user=user).first()
+            if meal:
+                archive_and_delete(meal, user)
+                messages.success(request, '献立を外しました。ごみ箱から元に戻せます。')
             return redirect(target('life_meals', day))
         if form.is_valid():
             data = form.cleaned_data
             if not 1900 <= data['day'].year <= 9998:
                 form.add_error('day', '日付を確認してください。')
             else:
-                MealPlan.objects.update_or_create(user=user, day=data['day'], slot=data['slot'], defaults={'dish': data['dish']})
+                slot = MealPlan.objects.select_for_update().filter(user=user, day=data['day'], slot=data['slot'])
+                old = slot.exclude(dish=data['dish']).filter(dish__user=user).first()
+                if old:
+                    archive_and_delete(old, user)
+                MealPlan.objects.get_or_create(user=user, day=data['day'], slot=data['slot'], defaults={'dish': data['dish']})
                 messages.success(request, '献立を保存しました。')
                 return redirect(target('life_meals', data['day']))
     week = {d: {} for d in dates}

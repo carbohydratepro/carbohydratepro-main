@@ -150,6 +150,8 @@
         try {
             const sent = await create(values);
             sheet.close();
+            const persistence = sheet.querySelector('[data-persist]');
+            persistence.defaultChecked = persistence.checked;
             entry.reset();
             void choose('todo');
             if (sent) {
@@ -158,7 +160,9 @@
                     location.reload();
             }
             else {
-                showToast('送信待ちに追加しました。接続が戻るまでこのタブを開いてください。', 'info', 8000);
+                showToast(sheet.querySelector('[data-persist]').checked
+                    ? 'この端末に送信待ちとして保存しました。'
+                    : '送信待ちに追加しました。接続が戻るまでこのタブを開いてください。', 'info', 8000);
             }
         }
         catch (err) {

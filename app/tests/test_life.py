@@ -167,3 +167,29 @@ class LifeTest(TestCase):
         pay.save()
         self.assertEqual(forecast(self.user, day, overall)['outgoing'], 0)
         self.assertEqual(forecast(self.other, day, overall)['balance'], 0)
+
+    def test_archived_meals_and_receipts_keep_links(self):
+        from app.deletion import archive_and_delete, restore_deleted_item, RestoreError
+        from app.models import CookingDish, MealPlan, PurchaseLink
+        dish = CookingDish.objects.create(user=self.user, title='カレー')
+        day = timezone.localdate()
+        meal = MealPlan.objects.create(user=self.user, day=day, slot='noon', dish=dish)
+        archived = archive_and_delete(dish, self.user)
+        with self.assertRaises(RestoreError):
+            restore_deleted_item(archived, self.other)
+        restore_deleted_item(archived, self.user)
+        self.assertTrue(MealPlan.objects.filter(pk=meal.pk, day=day, dish_id=meal.dish_id).exists())
+        row = archive_and_delete(MealPlan.objects.get(pk=meal.pk), self.user)
+        MealPlan.objects.create(user=self.user, day=day, slot='noon', dish_id=meal.dish_id)
+        with self.assertRaises(RestoreError):
+            restore_deleted_item(row, self.user)
+        self.assertContains(self.client.get(reverse('trash') + '?kind=meal'), 'カレー')
+        item = ShoppingItem.objects.create(user=self.user, title='米')
+        expense = Transaction.objects.create(user=self.user, amount=100, purpose='米', date=timezone.now(),
+            category=Category.objects.create(user=self.user, name='食事'),
+            payment_method=PaymentMethod.objects.create(user=self.user, name='財布'),
+            transaction_type='expense', major_category='variable')
+        PurchaseLink.objects.create(item=item, receipt=expense)
+        for obj in [expense, item]:
+            restore_deleted_item(archive_and_delete(obj, self.user), self.user)
+            self.assertEqual(PurchaseLink.objects.filter(item__user=self.user, receipt__user=self.user).count(), 1)

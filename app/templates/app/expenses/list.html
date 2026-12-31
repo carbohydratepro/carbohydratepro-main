@@ -72,7 +72,7 @@
             {% endlocalize %}
             {% else %}
             <input type="month" id="target_date" name="target_date" aria-label="対象月" class="date-filter-control form-control form-control-sm"
-                   value="{{ default_target_date }}" onchange="this.form.requestSubmit()">
+                   value="{{ default_target_date }}" data-date-apply required min="1900-01" max="9998-12">
             {% endif %}
         </form>
     </div>

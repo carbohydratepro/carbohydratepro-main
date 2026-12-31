@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -30,10 +30,13 @@ def task_list(request: HttpRequest) -> HttpResponse:
     week_start = request.session.get('task_week_start', 'sunday')
 
     if target_date_str:
-        if view_mode == 'day':
-            target_date = make_aware(datetime.strptime(target_date_str, '%Y-%m-%d'))
-        else:
-            target_date = make_aware(datetime.strptime(target_date_str, '%Y-%m'))
+        try:
+            pattern = '%Y-%m-%d' if view_mode == 'day' else '%Y-%m'
+            target_date = make_aware(datetime.strptime(target_date_str, pattern))
+        except ValueError as exc:
+            raise Http404 from exc
+        if not 1900 <= target_date.year <= 9998:
+            raise Http404
     else:
         if view_mode == 'day':
             target_date = timezone.localtime()

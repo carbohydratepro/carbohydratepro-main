@@ -516,6 +516,7 @@ async function loadDateStatus(dateStr: string): Promise<void> {
     if (!resp.ok) { console.error('status fetch error:', resp.status); return; }
     const json = await resp.json() as { status: Array<Record<string, unknown>>; date: string };
 
+    if (document.querySelector<HTMLInputElement>('#datePickerInput')?.value !== dateStr) return;
     const undoneList = document.getElementById('undoneList');
     const doneList = document.getElementById('doneList');
     if (!undoneList || !doneList) return;

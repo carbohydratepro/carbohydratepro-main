@@ -56,12 +56,12 @@
                     {% if view_mode == 'day' %}
                     <label for="target_date" class="mr-2 mb-0 d-none d-sm-inline">日選択:</label>
                     <input type="date" id="target_date" name="target_date" class="date-filter-control form-control form-control-sm"
-                           value="{{ target_date }}" onchange="this.form.requestSubmit()">
+                           value="{{ target_date }}" data-date-apply required min="1900-01-01" max="9998-12-31" aria-label="スケジュールの日付">
                     <input type="hidden" name="view_mode" value="day">
                     {% else %}
                     <label for="target_date" class="mr-2 mb-0 d-none d-sm-inline">月選択:</label>
                     <input type="month" id="target_date" name="target_date" class="date-filter-control form-control form-control-sm"
-                           value="{{ default_target_date }}" onchange="this.form.requestSubmit()">
+                           value="{{ default_target_date }}" data-date-apply required min="1900-01" max="9998-12" aria-label="スケジュールの月">
                     <input type="hidden" name="view_mode" value="month">
                     {% endif %}
                 </form>
@@ -178,10 +178,14 @@
     <!-- 月表示: カレンダー表示 -->
     <div class="card mb-4">
         <div class="card-body p-0">
-            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
-                <h5 class="mb-0">{{ target_month }}</h5>
+            <div class="calendar-bar border-bottom">
+                <button type="button" class="btn btn-outline-secondary" data-month-shift="-1" aria-label="前月">‹ 前月</button>
+                <strong aria-live="polite">{{ target_month }}</strong>
+                <button type="button" class="btn btn-link" data-month-shift="0">今月</button>
+                <button type="button" class="btn btn-outline-secondary" data-month-shift="1" aria-label="翌月">翌月 ›</button>
             </div>
-            <table class="table table-bordered mb-0 task-calendar">
+            <p class="calendar-help" id="month-help">上下スクロールで月を移動<span class="d-none d-md-inline"> ・ Page Up / Page Down</span></p>
+            <table class="table table-bordered mb-0 task-calendar" tabindex="0" aria-label="{{ target_month }}の予定" aria-describedby="month-help">
                 <thead>
                     <tr>
                         {% for label in weekday_labels %}

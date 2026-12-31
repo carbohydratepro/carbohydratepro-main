@@ -37,7 +37,7 @@ function switchViewMode(mode: string): void {
     newUrl.searchParams.set('view_mode', mode);
 
     if (mode === 'day') {
-        const dateStr = new Date().toISOString().split('T')[0];
+        const dateStr = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo'}).format(new Date());
         newUrl.searchParams.set('target_date', dateStr);
     } else {
         if (targetDate?.match(/^\d{4}-\d{2}-\d{2}$/)) {
@@ -45,7 +45,7 @@ function switchViewMode(mode: string): void {
         } else if (targetDate?.match(/^\d{4}-\d{2}$/)) {
             newUrl.searchParams.set('target_date', targetDate);
         } else {
-            newUrl.searchParams.set('target_date', new Date().toISOString().substring(0, 7));
+            newUrl.searchParams.set('target_date', new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo'}).format(new Date()).slice(0,7));
         }
     }
 
@@ -405,7 +405,7 @@ async function openCreateTaskModal(): Promise<void> {
         if (modalDialog) modalDialog.innerHTML = html;
 
         // 日付フィールドに今日の日付をデフォルト設定
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo'}).format(new Date());
         const startDateField = document.getElementById('id_start_date') as HTMLInputElement | null;
         const endDateField = document.getElementById('id_end_date') as HTMLInputElement | null;
         if (startDateField && !startDateField.value) startDateField.value = todayStr;
@@ -426,12 +426,86 @@ async function openCreateTaskModal(): Promise<void> {
     }
 }
 
-// 月選択フォームのイベント処理
+// A single gesture advances one month, including trackpad inertia after a panel swap.
+let calendarWheelUntil = 0;
+let returnToMonth = '';
 function initializeMonthFilter(): void {
-    const monthInput = document.getElementById('target_date');
-    monthInput?.addEventListener('change', () => {
-        (document.getElementById('monthFilterForm') as HTMLFormElement | null)?.requestSubmit();
+    const table = document.querySelector<HTMLTableElement>('.task-calendar');
+    const picker = document.querySelector<HTMLInputElement>('#dateSelectionForm [name=target_date]');
+    if (!table || !picker) return;
+    const pickerValue = picker.value;
+    const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
+    const shift = (step: number, withFocus = false) => {
+        if (!table.isConnected || document.querySelector('.modal.show,dialog[open],.app-confirm-overlay,[aria-busy=true]')) return;
+        const [y,m] = pickerValue.split('-').map(Number);
+        const date = new Date(Date.UTC(y, m-1+step, 1));
+        if (!Number.isFinite(date.valueOf()) || date.getUTCFullYear() < 1900 || date.getUTCFullYear() > 9998) return;
+        const destination = step ? date.toISOString().slice(0,7) : today().slice(0,7);
+        if (pickerValue === destination) return;
+        const url = new URL(location.href);
+        url.hash = '';
+        url.searchParams.set('view_mode', 'month');
+        url.searchParams.set('target_date', destination);
+        returnToMonth = withFocus ? destination : '';
+        AppPage.go(url);
+    };
+    document.querySelectorAll<HTMLButtonElement>('[data-month-shift]').forEach(b => {
+        const step = Number(b.dataset.monthShift);
+        b.disabled = (step === 0 && pickerValue === today().slice(0,7)) ||
+            (step < 0 && pickerValue === '1900-01') || (step > 0 && pickerValue === '9998-12');
+        b.addEventListener('click', e => shift(step,e.detail === 0));
     });
+    if (pickerValue === returnToMonth) {
+        returnToMonth = '';
+        requestAnimationFrame(() => table.focus({preventScroll:true}));
+    }
+    table.addEventListener('keydown', e => {
+        if (e.target !== table || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+        if (e.key === 'PageUp' || e.key === 'PageDown' || e.key === 'Home') {
+            e.preventDefault();
+            shift(e.key === 'Home' ? 0 : e.key === 'PageDown' ? 1 : -1, true);
+        }
+    });
+    const clips = (direction: number) => {
+        const r = table.getBoundingClientRect();
+        const nav = document.querySelector('.app-bottomnav')?.getBoundingClientRect().height || 0;
+        return direction > 0 ? r.bottom > innerHeight-nav+6 : r.top < 46;
+    };
+    let last = 0, total = 0;
+    table.addEventListener('wheel', e => {
+        if (e.ctrlKey || e.shiftKey || e.metaKey || e.altKey || !e.deltaY ||
+            Math.abs(e.deltaX) >= Math.abs(e.deltaY) || clips(e.deltaY)) return;
+        const now = performance.now();
+        if (e.cancelable) e.preventDefault();
+        if (now < calendarWheelUntil) {
+            calendarWheelUntil = Math.max(calendarWheelUntil,now+115);
+            return;
+        }
+        if (now-last > 200 || Math.sign(total) !== Math.sign(e.deltaY)) total = 0;
+        last = now;
+        total += e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 500 : 1);
+        if (Math.abs(total) >= 56) {
+            calendarWheelUntil = now+470;
+            shift(Math.sign(total));
+            total = 0;
+        }
+    }, {passive:false});
+    let touch: {x:number; y:number; at:number; top:boolean; bottom:boolean} | undefined;
+    table.addEventListener('touchstart', e => {
+        const t = e.touches[0];
+        touch = e.touches.length === 1 ? {x:t.clientX,y:t.clientY,at:performance.now(),top:clips(-1),bottom:clips(1)} : undefined;
+    }, {passive:true});
+    table.addEventListener('touchcancel', () => { touch = undefined; });
+    table.addEventListener('touchend', e => {
+        const from = touch;
+        touch = undefined;
+        if (!from || e.touches.length || performance.now() - from.at > 950) return;
+        const to = e.changedTouches[0];
+        const dy = from.y - to.clientY;
+        if (Math.abs(dy) < 58 || Math.abs(dy) < Math.abs(from.x-to.clientX)*1.5 || (dy < 0 ? from.top : from.bottom)) return;
+        if (e.cancelable) e.preventDefault();
+        shift(Math.sign(dy));
+    }, {passive:false});
 }
 
 // フィルター関連のイベント処理

@@ -4,7 +4,11 @@
 {% block content %}
 <div class="container workspace-list life-diary py-3">
   <div class="life-head"><h1 class="h3">週間献立</h1><a href="{{ journal }}" class="btn btn-link">ライフログへ</a></div>
-  <p class="text-muted mb-2">{{ rows.0.0|date:"Y年n月j日" }} 〜 {{ rows.6.0|date:"Y年n月j日" }}</p>
+  <form method="get" class="life-head mb-2">
+    <span class="text-muted">{{ rows.0.0|date:"Y年n月j日" }} 〜 {{ rows.6.0|date:"n月j日" }}</span>
+    <input type="date" class="form-control w-auto" aria-label="表示する週の日付" name="day" data-date-apply min="1900-01-01" max="9998-12-31" required value="{{ day|date:'Y-m-d' }}">
+    <noscript><button>移動</button></noscript>
+  </form>
   <nav aria-label="週を選択" class="life-head mb-3">
     <a href="{{ previous }}" class="btn btn-outline-secondary">前週</a>
     <a href="{% url 'life_meals' %}#meal-today" class="btn btn-link">今日へ</a>

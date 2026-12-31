@@ -52,3 +52,35 @@ test("E2E-DAILY-002 送信待ちを編集してから同期する", async ({page
   await expect(page.getByText(title+'済',{exact:true})).toHaveCount(1);
   await expect(page.getByText(title,{exact:true})).toHaveCount(0);
 });
+
+test("E2E-DAILY-003 日付選択を即時反映し、カレンダーを上下スクロールする", async ({page})=>{
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-003
+  await login(page,getCredentialsOrSkip());
+  await page.setViewportSize({width:1400,height:1100});
+  await page.goto('/carbohydratepro/tasks/?view_mode=month&target_date=2027-12');
+  const month=page.locator('.task-calendar');
+  await month.hover();
+  await page.mouse.wheel(0,128);
+  await expect(page.locator('#target_date')).toHaveValue('2028-01');
+  await page.waitForTimeout(540);
+  await month.hover();
+  await page.mouse.wheel(0,-128);
+  await expect(page.locator('#target_date')).toHaveValue('2027-12');
+  await month.focus();
+  await page.keyboard.press('PageDown');
+  await expect(page.locator('.calendar-bar strong')).toContainText('2028年01月');
+  await page.locator('#target_date').fill('2028-02');
+  await expect(page.locator('.calendar-bar strong')).toContainText('2028年02月');
+  await page.goto('/carbohydratepro/tasks/?view_mode=day&target_date=2028-02-28');
+  await page.locator('#target_date').fill('2028-02-29');
+  await expect(page).toHaveURL(/target_date=2028-02-29/);
+  await page.goto('/carbohydratepro/life/journal/');
+  await page.getByLabel("振り返る日").fill('2028-02-29');
+  await expect(page).toHaveURL(/day=2028-02-29/);
+  await page.goto('/carbohydratepro/life/meals/');
+  await page.getByLabel("表示する週の日付").fill("2028-03-15");
+  await expect(page).toHaveURL(/day=2028-03-15/);
+  await page.goto('/carbohydratepro/expenses/');
+  await page.locator('#target_date').fill("2027-11");
+  await expect(page).toHaveURL(/target_date=2027-11/);
+});

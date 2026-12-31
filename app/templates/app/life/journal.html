@@ -10,8 +10,8 @@
     <a class="btn btn-outline-secondary" href="{{ next }}">翌日</a>
   </nav>
   <form method="get" class="life-head mb-3">
-    <input type="date" name="day" aria-label="振り返る日" class="form-control" required value="{{ day|date:'Y-m-d' }}">
-    <button class="btn btn-outline-primary">表示</button><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
+    <input type="date" name="day" data-date-apply min="1900-01-01" max="9998-12-31" aria-label="振り返る日" class="form-control" required value="{{ day|date:'Y-m-d' }}">
+    <noscript><button class="btn btn-outline-primary">表示</button></noscript><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
   </form>
   <a class="btn btn-link pl-0 mb-2" href="{% url 'life_report' %}?day={{ day|date:'Y-m-d' }}">この月の生活レポート ›</a>
   <div class="life-log-grid">

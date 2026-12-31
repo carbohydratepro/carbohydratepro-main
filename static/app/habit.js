@@ -513,6 +513,7 @@ function attachPanelSwipe() {
 }
 // ---- 日付ナビ（date picker） ----
 async function loadDateStatus(dateStr) {
+    var _a;
     try {
         const resp = await fetch(`/carbohydratepro/habits/status/?date=${dateStr}`);
         if (!resp.ok) {
@@ -520,6 +521,8 @@ async function loadDateStatus(dateStr) {
             return;
         }
         const json = await resp.json();
+        if (((_a = document.querySelector('#datePickerInput')) === null || _a === void 0 ? void 0 : _a.value) !== dateStr)
+            return;
         const undoneList = document.getElementById('undoneList');
         const doneList = document.getElementById('doneList');
         if (!undoneList || !doneList)

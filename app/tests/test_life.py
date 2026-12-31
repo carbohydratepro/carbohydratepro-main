@@ -296,3 +296,12 @@ class LifeTest(TestCase):
         self.assertNotContains(self.client.get('/offline/'), self.user.username)
         self.client.logout()
         self.assertEqual(self.client.get(url, **headers).status_code, 302)
+
+    def test_calendar_is_validated_and_renders_month_boundaries(self):
+        url = reverse('task_list')
+        for day in ('2024-00', 'bad', '9999-12'):
+            self.assertEqual(self.client.get(url, {'target_date':day}).status_code, 404)
+        result = self.client.get(url, {'target_date':'2028-02'})
+        self.assertContains(result, '2028年02月')
+        self.assertContains(result, 'data-month-shift')
+        self.assertContains(result, 'data-date-apply')

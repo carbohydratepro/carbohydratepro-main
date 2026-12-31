@@ -294,3 +294,22 @@
     window.addEventListener('pageshow', refresh);
     refresh();
 })();
+
+// Limit automatic navigation to explicit GET filters. Editors retain their save buttons.
+(() => {
+    let timer = 0;
+    const apply = (event: Event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-date-apply') ||
+            !input.form || input.form.method !== 'get') return;
+        window.clearTimeout(timer);
+        const value = input.value;
+        if (!value || !input.validity.valid || value === input.defaultValue ||
+            !/^\d{4}-\d\d(-\d\d)?$/.test(value) || +value.slice(0,4)<1900 || +value.slice(0,4)>9998) return;
+        timer = window.setTimeout(() => {
+            if (input.isConnected && input.value === value) input.form?.requestSubmit();
+        }, event.type === 'change' ? 0 : 180);
+    };
+    document.addEventListener('input',apply);
+    document.addEventListener('change',apply);
+})();

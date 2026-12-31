@@ -123,3 +123,18 @@ body:has(.life-sheet[open]) { overflow: hidden; }
 .life-sheet [data-find-results] a:focus-visible { background:var(--color-surface-alt); outline-offset:-3px; }
 .life-hit { outline:3px solid var(--color-primary) !important; outline-offset:-3px; scroll-margin:84px; border-radius:8px; }
 a.life-hit { padding:6px; display:inline-block; }
+
+.life-basket { max-width:940px; overflow-wrap:anywhere; }
+.life-basket label { cursor:pointer; min-height:44px; display:flex; align-items:center; gap:10px; }
+.life-basket input[type=checkbox] { width:21px; height:21px; flex:none; accent-color:var(--color-primary); }
+.life-ingredients { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.life-ingredients .card { flex-direction:row; padding:14px 16px; margin:0; }
+.life-ingredients label:has(:checked) { border-color:var(--color-primary); }
+.life-ingredients small { margin-top:4px; }
+.life-basket-submit { display:flex; justify-content:flex-end; position:sticky; bottom:0; background:var(--color-surface); padding:12px 0; z-index:2; }
+.life-basket-submit button, .life-basket .btn, .life-to-basket { min-height:44px; }
+.life-ingredients label { scroll-margin-block:80px 144px; }
+@media (max-width:767.98px) {
+    .life-basket-submit { bottom:calc(56px + env(safe-area-inset-bottom)); }
+    .life-basket-submit button, .life-to-basket { width:100%; }
+}

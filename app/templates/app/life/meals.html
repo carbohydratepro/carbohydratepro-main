@@ -10,6 +10,7 @@
     <a href="{% url 'life_meals' %}#meal-today" class="btn btn-link">今日へ</a>
     <a href="{{ next }}" class="btn btn-outline-secondary">翌週</a>
   </nav>
+  <a href="{% url 'life_weekly_list' %}?day={{ day|date:'Y-m-d' }}" class="btn btn-outline-primary life-to-basket mb-3">この週の材料をまとめる</a>
   <form method="post" class="card card-body mb-3" id="life-meal">
     {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
     {{ form.non_field_errors }}

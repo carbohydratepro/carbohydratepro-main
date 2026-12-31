@@ -29,6 +29,15 @@ class ScheduleForm(forms.Form):
         return date
 
 
+class PriceChoices(forms.CheckboxSelectMultiple):
+    def create_option(self, name, value, *args, **kwargs):
+        option = super().create_option(name, value, *args, **kwargs)
+        item = getattr(value, 'instance', None)
+        if item is not None and item.price is not None:
+            option['attrs']['data-yen'] = str(item.price)
+        return option
+
+
 class ReceiptForm(forms.Form):
     items = forms.ModelMultipleChoiceField(queryset=ShoppingItem.objects.none(), label='購入済みの商品',
                                             widget=forms.CheckboxSelectMultiple)
@@ -65,6 +74,7 @@ def link(request: HttpRequest, kind: str, source: int = 0) -> HttpResponse:
         hint = '購入済みの一時商品を選び、レシートの合計を入力します。記録済みの商品は除外します。'
         rows = ShoppingItem.objects.filter(user=user, frequency='one_time', is_checked=True, purchase_link__isnull=True)
         form = ReceiptForm(data)
+        form.fields['items'].widget = PriceChoices()
         form.fields['items'].queryset = rows
         form.fields['items'].label_from_instance = lambda row: row.title + (f'（{row.price:,.0f}円）' if row.price else '')
         form.fields['payment'].queryset = PaymentMethod.objects.filter(user=user)

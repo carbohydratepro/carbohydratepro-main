@@ -215,3 +215,33 @@ test("E2E-LIFE-009 スマホ下部からの登録とPCの検索結果移動", as
   await expect(page.locator(".life-hit")).toContainText(title);
   await expect(page.locator(".life-hit")).toBeInViewport();
 });
+
+test("E2E-LIFE-010 週間献立の同一材料をまとめて買い物に追加できる", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-010
+  await login(page, getCredentialsOrSkip());
+  const dish = "炊き込みご飯" + Date.now();
+  await page.goto("/carbohydratepro/cooking/new/");
+  await page.getByLabel("料理名").fill(dish);
+  await page.getByLabel("材料リスト").fill("しめじ 1袋\nにんじん 0.5本\n塩 少々");
+  await page.locator("#id_recipe_text").fill("炊飯器で炊く");
+  await page.getByRole("button", {name:"登録する"}).click();
+  await expect(page.getByRole("heading", { name: dish })).toBeVisible();
+  await page.goto("/carbohydratepro/life/meals/?day=2032-03-08");
+  for (const slot of ["morning","noon"]) {
+    await page.locator("#id_slot").selectOption(slot);
+    await page.locator("#id_dish").selectOption({label:dish});
+    await page.getByRole("button",{name:"献立を保存"}).click();
+    await expect(page.locator('[data-meal-id]').filter({hasText:dish})).toHaveCount(slot === "morning" ? 1 : 2);
+  }
+  await page.getByRole("link",{name:"この週の材料をまとめる"}).click();
+  await expect(page.getByText("しめじ 2袋")).toBeVisible();
+  await expect(page.getByText("にんじん 1本")).toBeVisible();
+  await page.setViewportSize({width:320,height:660});
+  await expectNoHorizontalOverflow(page);
+  await page.locator("[data-all]").uncheck();
+  const submit = page.getByRole("button", {name:"選んだ材料を追加"});
+  await expect(submit).toBeDisabled();
+  await page.getByText("しめじ 2袋").click();
+  await submit.click();
+  await expect(page.locator(".shopping-one-time-row").filter({hasText:"しめじ 2袋"})).toHaveCount(1);
+});

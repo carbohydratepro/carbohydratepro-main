@@ -163,6 +163,10 @@ class LifeTest(TestCase):
         overall = {'has_budget': True, 'remaining': 1000}
         result = forecast(self.user, day, overall)
         self.assertEqual((result['outgoing'], result['balance'], result['daily']), (500, -500, 500))
+        stamp = timezone.make_aware(timezone.datetime(2028, 2, 29, 12))
+        Transaction.objects.create(user=self.user, date=stamp, amount=500, purpose='固定費',
+            payment_method=pay.payment_method, category=pay.category, transaction_type='expense', major_category='fixed')
+        self.assertEqual(forecast(self.user, day, overall)['duplicates'], [(day, '固定費', 500)])
         pay.last_executed = day
         pay.save()
         self.assertEqual(forecast(self.user, day, overall)['outgoing'], 0)
@@ -214,3 +218,29 @@ class LifeTest(TestCase):
         result = self.client.get(link.split('#')[0])
         self.assertContains(result, '記録0')
         self.assertEqual(result.context['transactions_page'].number, 2)
+
+    def test_week_preview_and_checked_items_are_scoped_and_stale_safe(self):
+        from app.models import MealPlan, CookingDish
+        day = timezone.localdate()
+        dish = CookingDish.objects.create(user=self.user, title='朝ごはん', ingredients='米 0.5合\n卵 1個\n米 20g\n塩 少々')
+        for slot in ('morning', 'noon'):
+            MealPlan.objects.create(user=self.user, day=day, slot=slot, dish=dish)
+        other = CookingDish.objects.create(user=self.other, title='他人', ingredients='秘密')
+        MealPlan.objects.create(user=self.other, day=day, slot='evening', dish=other)
+        ShoppingItem.objects.create(user=self.user, title='卵 2個', frequency='one_time')
+        url = reverse('life_weekly_list')
+        response = self.client.get(url)
+        self.assertNotContains(response, '秘密')
+        self.assertNotContains(response, '卵 2個')
+        self.assertContains(response, '米 1合')
+        self.assertContains(response, '米 40g')
+        self.assertContains(response, '単位の違い')
+        args = dict(owner=self.user.pk, version=response.context['version'], items=['0','0','1'])
+        self.assertEqual(self.client.post(url, {**args, 'owner': self.other.pk}).status_code, 409)
+        self.assertEqual(self.client.post(url, {**args, 'items': ['999']}).status_code, 409)
+        self.assertRedirects(self.client.post(url, args), reverse('shopping_list'))
+        self.assertEqual(self.client.post(url, args).status_code, 409)
+        self.assertEqual(ShoppingItem.objects.filter(user=self.user).count(), 3)
+        self.assertFalse(ShoppingItem.objects.filter(user=self.other).exists())
+        ShoppingItem.objects.create(user=self.user, title='パン', frequency='one_time', is_checked=True, price=120)
+        self.assertContains(self.client.get(reverse('life_link', args=['receipt'])), 'data-yen="120.00"')

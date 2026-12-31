@@ -19,6 +19,12 @@
       {% for field in form %}
         <div class="form-group">
           {{ field.label_tag }}{{ field.errors }}{{ field }}
+          {% if kind == 'receipt' and field.name == 'items' %}
+            <div data-subtotal class="mt-2" hidden>
+              <output aria-live="polite" class="d-block"></output>
+              <button type="button" class="btn btn-outline-primary mt-1">商品価格の合計を入力</button>
+            </div>
+          {% endif %}
         </div>
       {% endfor %}
       {% if kind == 'receipt' %}<a class="mb-3" href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>{% endif %}

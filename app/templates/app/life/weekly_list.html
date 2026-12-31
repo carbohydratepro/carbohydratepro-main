@@ -1,0 +1,44 @@
+{% extends 'app/base.html' %}
+{% load l10n %}
+{% block title %}今週の買い物 | Life management{% endblock %}
+{% block content %}
+<div class="container workspace-list life-basket py-3">
+  <a href="{{ back }}" class="btn btn-link pl-0">‹ 週間献立</a>
+  <h1 class="h3">今週の買い物</h1>
+  <p>{{ first|date:"Y年n月j日" }} 〜 {{ last|date:"n月j日" }}<span class="text-muted ml-2">追加候補 {{ rows|length }}件</span></p>
+  {% if error %}<p role="alert" class="alert alert-warning">{{ error }}</p>{% endif %}
+  {% if existing %}<p>未購入の同じ商品 {{ existing }}件を除きました。</p>{% endif %}
+  {% if skipped %}<p role="alert">長文や上限を超える材料 {{ skipped }}行は元の料理で確認してください。</p>{% endif %}
+  {% if rows %}
+  <p class="text-muted small">「米 2合」のように、名前と分量を空白で区切ると同じ単位を合計します。単位が違う材料は別々に表示します。</p>
+  <form method="post" data-weekly>
+    {% csrf_token %}
+    <input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    <input type="hidden" name="version" value="{{ version }}">
+    <div class="life-head mb-2">
+      <label class="mb-0"><input type="checkbox" data-all checked> すべて選択</label>
+      <output aria-live="polite" data-count></output>
+    </div>
+    <div class="life-ingredients">
+      {% for row in rows %}
+      <label class="card">
+        <input type="checkbox" name="items" value="{{ forloop.counter0|unlocalize }}" checked>
+        <span><strong>{{ row.title }}</strong>
+          {% if row.mixed %}<small class="d-block">単位の違いを確認</small>{% endif %}
+          {% if not row.measured and row.times > 1 %}<small class="d-block">{{ row.times }}回分の分量を確認</small>{% endif %}
+          <small class="d-block text-muted">{{ row.sources|join:" ／ " }}</small>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="life-basket-submit"><button type="submit" class="btn btn-primary">選んだ材料を追加</button></div>
+  </form>
+  {% else %}
+    <section class="card card-body">
+      <h2 class="h5">追加する材料はありません</h2>
+      <p>料理の材料欄に1行ずつ入力し、週間献立に料理を追加してください。</p>
+      <a href="{{ shopping }}">買い物リストを見る</a>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

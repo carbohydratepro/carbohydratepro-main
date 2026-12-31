@@ -28,6 +28,13 @@
         <strong class="h3 {% if forecast.balance < 0 %}text-danger{% else %}text-success{% endif %}">{{ forecast.balance|floatformat:0|intcomma }}円</strong>
         <div>定期収入の予定 ＋{{ forecast.incoming|floatformat:0|intcomma }}円</div>
         <div>定期支出の予定 −{{ forecast.outgoing|floatformat:0|intcomma }}円</div>
+        {% if forecast.duplicates %}
+        <div class="alert alert-warning mt-2 mb-1" role="status">
+          <strong>定期収支と重複の可能性があります</strong>
+          {% for due,purpose,amount in forecast.duplicates %}<div>{{ due|date:"n/j" }}　{{ purpose }}　{{ amount|floatformat:0|intcomma }}円</div>{% endfor %}
+          <small>同じ日・用途・金額・収支区分の登録があります。予測には両方を含むため、<a href="{% url 'recurring_payment_list' %}">定期収支</a>をご確認ください。</small>
+        </div>
+        {% endif %}
         {% if forecast.daily != None %}<div class="mt-2">今日からの予算目安 <b>{{ forecast.daily|floatformat:0|intcomma }}円／日</b></div>{% endif %}
         <details class="small text-muted mt-2">
           <summary>計算方法と注意点</summary>

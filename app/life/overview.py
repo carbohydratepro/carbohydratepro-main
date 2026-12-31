@@ -31,16 +31,25 @@ def forecast(user, today: date, overall: dict) -> dict:
     last = monthrange(today.year, today.month)[1]
     end = first + timedelta(days=last)
     booked = sums(Transaction.objects.filter(user=user, date__gte=first, date__lt=end))
+    recorded = {
+        (timezone.localdate(t.date), t.transaction_type, t.purpose.strip(), t.amount)
+        for t in Transaction.objects.filter(user=user, date__gte=first + timedelta(days=today.day - 1),
+                                            date__lt=end).only('date', 'transaction_type', 'purpose', 'amount')
+    }
+    overlaps = []
     future = {'income': Decimal(0), 'expense': Decimal(0)}
     for payment in RecurringPayment.objects.filter(user=user, is_active=True, transaction_type__in=list(future)):
         for offset in range(last - today.day + 1):
             if payment.should_execute_on(today + timedelta(days=offset)):
                 future[payment.transaction_type] += payment.amount
+                due = today + timedelta(days=offset)
+                if (due, payment.transaction_type, payment.purpose.strip(), payment.amount) in recorded:
+                    overlaps.append((due, payment.purpose, payment.amount))
     balance = booked['income'] - booked['expense'] + future['income'] - future['expense']
     daily = None
     if overall['has_budget']:
         daily = max(Decimal(0), overall['remaining'] - future['expense']) // (last - today.day + 1)
-    return {'balance': balance, 'incoming': future['income'], 'outgoing': future['expense'], 'daily': daily}
+    return {'duplicates': sorted(overlaps), 'balance': balance, 'incoming': future['income'], 'outgoing': future['expense'], 'daily': daily}
 
 
 def selected_day(request):

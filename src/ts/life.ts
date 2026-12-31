@@ -250,3 +250,47 @@
         hit.scrollIntoView({block:'center', inline:'center'});
     }), {once:true});
 })();
+
+(() => {
+    const form = document.querySelector<HTMLFormElement>('[data-weekly]');
+    if (!form) return;
+    const choices = Array.from(form.querySelectorAll<HTMLInputElement>('[name=items]'));
+    const all = form.querySelector<HTMLInputElement>('[data-all]')!;
+    function count(): void {
+        const n = choices.filter(x => x.checked).length;
+        all.checked = n === choices.length;
+        all.indeterminate = n > 0 && !all.checked;
+        form!.querySelector('output')!.textContent = n + ' / ' + choices.length + '件を選択';
+        form!.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = !n;
+    }
+    all.addEventListener('change', () => { for (const input of choices) input.checked = all.checked; });
+    form.addEventListener('change', count);
+    window.addEventListener('pageshow', count);
+    count();
+})();
+
+(() => {
+    const panel = document.querySelector<HTMLElement>('[data-subtotal]');
+    const form = panel?.closest('form');
+    if (!panel || !form) return;
+    const button = panel.querySelector('button')!;
+    const total = form.querySelector<HTMLInputElement>('[name=total]')!;
+    let sum = 0;
+    const refresh = () => {
+        const selected = Array.from(form.querySelectorAll<HTMLInputElement>('input[name=items]:checked'));
+        panel.hidden = !selected.length;
+        const missing = selected.filter(x => !x.dataset.yen).length;
+        sum = selected.reduce((n, x) => n + Math.round(Number(x.dataset.yen || 0) * 100), 0) / 100;
+        panel.querySelector('output')!.textContent = selected.length + '件・価格の合計 ' + sum.toLocaleString('ja-JP')
+            + '円' + (missing ? '（価格未登録 ' + missing + '件）' : '') + '。レシートと照合してください。';
+        button.hidden = !!missing || !Number.isInteger(sum) || sum <= 0 || sum > 99999999;
+    };
+    button.onclick = () => {
+        if (total.value && !window.confirm('入力済みの金額を商品価格の合計に変更しますか？')) return;
+        total.value = String(sum);
+        total.focus();
+    };
+    form.addEventListener('change', refresh);
+    window.addEventListener('pageshow', refresh);
+    refresh();
+})();

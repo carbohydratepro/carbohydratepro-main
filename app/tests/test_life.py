@@ -350,3 +350,56 @@ class LifeTest(TestCase):
         report = self.client.get(reverse('life_report'), {'day': '2024-03-01'})
         self.assertContains(report, '前年同月比')
         self.assertContains(report, '+75.0%')
+
+    def test_templates_are_private_limited_and_reusable_without_dates(self):
+        from app.models import QuickTemplate
+        own = self.post('template_save', kind='task', title='定例', start='09:30', day='2024-03-03',
+                        content='private', submission='example', unused='other')
+        self.assertEqual(own.status_code, 200)
+        item, = own.json()['templates']
+        self.assertIn('no-store', own['Cache-Control'])
+        self.assertEqual(item['values'], {'kind': 'task', 'title': '定例', 'start': '09:30'})
+        self.assertEqual(self.post('template_save', kind='task', title='定例').status_code, 409)
+        self.assertFalse(Task.objects.filter(user=self.user).exists())
+        self.assertEqual(self.post('templates', owner=self.other.pk).status_code, 409)
+        self.client.force_login(self.other)
+        self.assertEqual(self.post('templates', owner=self.other.pk).json(), {'templates': []})
+        self.assertEqual(self.post('template_delete', id=item['id'], owner=self.other.pk).status_code, 404)
+        self.client.force_login(self.user)
+        for i in range(7):
+            self.assertEqual(self.post('template_save', kind='memo', title=f'標準{i}', content='内容').status_code, 200)
+        self.assertEqual(self.post('template_save', kind='shopping', title='水').status_code, 400)
+        self.assertEqual(self.post('template_delete', id='-123').status_code, 404)
+        self.assertEqual(self.post('template_delete', id=item['id']).status_code, 200)
+        self.assertEqual(QuickTemplate.objects.filter(user=self.user).count(), 7)
+
+    def test_template_finance_checks_ownership_on_save_and_use(self):
+        pay = PaymentMethod.objects.create(user=self.user, name='財布')
+        cat = Category.objects.create(user=self.other, name='食事')
+        values = dict(kind='expense', title='昼', category=cat.pk, payment=pay.pk, amount=300)
+        self.assertEqual(self.post('template_save', **values).status_code, 400)
+        values['category'] = Category.objects.create(user=self.user, name='食事').pk
+        entry = self.post('template_save', **values).json()['templates'][0]['values']
+        self.assertEqual(entry['amount'], '300')
+        self.assertEqual(self.post('template_save', **dict(values, amount=-1)).status_code, 400)
+        pay.delete()
+        self.assertEqual(self.post('create', **entry).status_code, 400)
+        self.assertFalse(Transaction.objects.filter(user=self.user).exists())
+
+    def test_navigation_ownership_allowlist_and_reset(self):
+        from app.models import HomePreference
+        from app.life.preferences import CARDS
+        url = reverse('life_appearance')
+        config = dict(order=list(CARDS), show=['money'], theme='auto', owner=self.user.pk)
+        choices = ['memo_list', 'life_meals', 'task_list']
+        for bad in (['memo_list'] * 3, ['memo_list'], ['contact', 'logout', 'task_list'], ['https://example.invalid'] * 3):
+            self.assertContains(self.client.post(url, dict(config, navigation=bad)), '異なる画面')
+        self.assertFalse(HomePreference.objects.filter(user=self.user).exists())
+        self.assertEqual(self.client.post(url, dict(config, navigation=choices, owner=self.other.pk)).status_code, 409)
+        self.assertEqual(self.client.post(url, dict(config, navigation=choices)).status_code, 302)
+        self.assertEqual(HomePreference.objects.get(user=self.user).navigation, choices)
+        self.assertFalse(HomePreference.objects.filter(user=self.other).exists())
+        self.post('template_save', kind='todo', title='確認')
+        self.assertEqual(self.client.post(url, dict(config, reset='1')).status_code, 302)
+        self.assertFalse(HomePreference.objects.filter(user=self.user).exists())
+        self.assertEqual(len(self.post('templates').json()['templates']), 1)

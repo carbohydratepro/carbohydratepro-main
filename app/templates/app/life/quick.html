@@ -19,6 +19,13 @@
   <div data-find-results aria-live="polite"></div>
   <form data-entry>
     {% csrf_token %}
+    <div data-presets hidden>
+      <div class="life-head">
+        <strong>定型入力</strong><small class="d-none d-md-inline">左から Alt＋1〜8</small>
+        <button type="button" class="btn btn-link" data-preset-manage aria-pressed="false">整理</button>
+      </div>
+      <div data-preset-list role="group" aria-label="保存した定型"></div>
+    </div>
     <div class="life-kinds" role="group" aria-label="登録先">
       <button type="button" data-kind="todo" aria-pressed="true">ToDo</button>
       <button type="button" data-kind="memo">メモ</button>
@@ -40,6 +47,10 @@
       <label hidden>支払方法<select name="life-payment" class="form-control" required disabled></select></label>
     </div>
     <a data-finance-settings hidden href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>
+    <div class="d-flex flex-wrap align-items-center">
+      <button type="button" class="btn btn-link" data-preset-save>定型に保存</button>
+      <small role="status" data-preset-notice></small>
+    </div>
     <details class="life-recovery my-2">
       <summary>未送信データの保護</summary>
       <label class="d-flex align-items-center"><input type="checkbox" data-persist class="mr-2">この端末で7日間復旧できるようにする</label>

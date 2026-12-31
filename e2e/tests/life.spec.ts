@@ -102,18 +102,27 @@ test("E2E-LIFE-005 登録の応答だけが失われても再送で重複しな�
   await login(page, getCredentialsOrSkip());
   await page.goto("/carbohydratepro/home/");
   const title = "lost-life-" + Date.now();
+  // Drop only the first creation response. Template and option requests use the same endpoint.
+  let submission = "";
   await page.route("**/life/action/", async route => {
+    const params = new URLSearchParams(route.request().postData() ?? "");
+    if (params.get("op") !== "create" || submission) return route.continue();
+    submission = params.get("submission") ?? "";
+    expect(submission).toBeTruthy();
     const first = await route.fetch();
     expect(first.ok()).toBeTruthy();
     await route.fulfill({ status: 200, contentType: "text/html", body: "" });
-  }, { times: 1 });
+  });
   await page.getByRole("button", { name: "クイック登録と横断検索" }).click();
   const dialog = page.locator("#lifeQuick");
   await dialog.getByRole("button", { name: "買い物", exact: true }).click();
   await dialog.getByLabel("商品名").fill(title);
-  const retry = page.waitForResponse(response => response.url().endsWith("/life/action/") && response.ok() && response.headers()["content-type"]?.includes("application/json"));
+  const retry = page.waitForResponse(response => response.url().endsWith("/life/action/") &&
+    new URLSearchParams(response.request().postData() ?? "").get("op") === "create" &&
+    response.ok() && response.headers()["content-type"]?.includes("application/json"));
   await dialog.getByRole("button", { name: "登録する" }).click();
   const saved = await retry;
+  expect(new URLSearchParams(saved.request().postData() ?? "").get("submission")).toBe(submission);
   expect((await saved.json()).replayed).toBe(true);
   await page.goto("/carbohydratepro/shopping/");
   await expect(page.getByText(title, { exact: true })).toHaveCount(1);

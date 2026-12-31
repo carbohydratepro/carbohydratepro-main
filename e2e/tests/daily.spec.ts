@@ -106,3 +106,69 @@ test("E2E-DAILY-004 人数に合わせた材料で買い物の確認画面に移
   await expect(page.getByText("バニラ 少々",{exact:true})).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test("E2E-DAILY-005 下部の3枠を入れ替え、外した機能もその他から開ける", async ({page}) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-005
+  await login(page, getCredentialsOrSkip());
+  await page.setViewportSize({width:320,height:620});
+  await page.goto('/carbohydratepro/life/appearance/');
+  await page.locator('[name=navigation]').first().selectOption('task_list');
+  await expect(page.locator('[name=navigation]').nth(1)).toHaveValue('expense_list');
+  for (const [i, key] of ['memo_list','life_meals','shopping_list'].entries()) {
+    await page.locator('[name=navigation]').nth(i).selectOption(key);
+  }
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button",{name:"設定を保存"}).click();
+  const bar = page.locator('.app-bottomnav');
+  await expect(bar.locator(':scope > a')).toHaveText(['ホーム','メモ','献立','買い物']);
+  await bar.getByRole('link',{name:'メモ',exact:true}).click();
+  await expect(bar.locator('a[aria-current=page]')).toHaveText('メモ');
+  await bar.getByRole('button',{name:'その他のメニュー'}).click();
+  await bar.getByRole('link',{name:'家計簿'}).click();
+  await expect(page).toHaveURL(/\/expenses\//);
+  await expectNoHorizontalOverflow(page);
+  await page.goto('/carbohydratepro/life/appearance/');
+  await page.getByRole("button",{name:"初期設定に戻す"}).click();
+  await expect(bar.locator(':scope > a')).toHaveText(['ホーム','家計簿','予定','習慣']);
+});
+
+test("E2E-DAILY-006 定型はPCのキーとスマホのタップから使え、確定前に編集できる", async ({page}) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-006
+  await login(page, getCredentialsOrSkip());
+  const title = "記録<em>朝</em>" + Date.now();
+  await page.goto('/carbohydratepro/home/');
+  await page.keyboard.press('Control+k');
+  const sheet = page.locator('#lifeQuick');
+  const preset = sheet.locator('[data-preset-list] button').filter({hasText:title});
+  const name = sheet.locator('[name=life-title]');
+  await sheet.locator('[data-kind=memo]').click();
+  await name.fill(title);
+  await sheet.locator('[name=life-content]').fill("記入欄");
+  await sheet.locator('[data-preset-save]').click();
+  await expect(preset).toBeVisible();
+  await expect(preset.locator('em')).toHaveCount(0);
+  await page.reload();
+  await page.keyboard.press('Control+k');
+  await expect(preset).toBeVisible();
+  await page.keyboard.press('Alt+1');
+  await expect(name).toHaveValue(title);
+  await expect(sheet.locator('[name=life-content]')).toHaveValue('記入欄');
+  await expect(sheet.locator('[data-save]')).toBeFocused();
+  await page.setViewportSize({width:320,height:650});
+  await page.reload();
+  await page.locator('[data-bottom-quick]').click();
+  await preset.click();
+  await expectNoHorizontalOverflow(page);
+  await expect(name).toHaveValue(title);
+  await name.fill("作業中");
+  page.once('dialog', d => d.dismiss());
+  await preset.click();
+  await expect(name).toHaveValue("作業中");
+  await sheet.locator('[data-preset-manage]').click();
+  page.once('dialog', d => d.accept());
+  await preset.click();
+  await expect(preset).toHaveCount(0);
+  await expect(name).toHaveValue("作業中");
+  await sheet.locator('[data-save]').click();
+  await expect(sheet).not.toBeVisible();
+});

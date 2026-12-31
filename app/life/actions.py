@@ -3,6 +3,7 @@ from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
@@ -17,7 +18,7 @@ from app.diagrams.models import Diagram
 from app.expenses.models import Category, PaymentMethod, Transaction
 from app.habit.models import Habit, HabitRecord
 from app.memo.models import Memo, MemoType
-from app.models import JournalEntry, MealPlan
+from app.models import JournalEntry, MealPlan, QuickTemplate
 from app.memo.services import ensure_default_memo_types
 from app.panels import private_data
 from .delivery import deliver, session_scope
@@ -79,6 +80,42 @@ class EntryForm(forms.Form):
     amount = forms.DecimalField(max_digits=10, decimal_places=0, min_value=1, max_value=99999999, required=False)
     category = forms.IntegerField(min_value=1, max_value=2**63-1, required=False)
     payment = forms.IntegerField(min_value=1, max_value=2**63-1, required=False)
+
+
+def templates(request: HttpRequest, op: str) -> JsonResponse:
+    user = request.user
+    rows = QuickTemplate.objects.filter(user=user).order_by('-pk')
+    if op != 'templates':
+        get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
+    if op == 'template_delete':
+        key = request.POST.get('id', '')
+        if not key.isascii() or not key.isdigit() or len(key) > 18 or not rows.filter(pk=int(key)).delete()[0]:
+            return error(INVALID, 404)
+    elif op == 'template_save':
+        form = EntryForm(request.POST)
+        if not form.is_valid():
+            return error('タイトルや入力内容を確認してください。')
+        data = form.cleaned_data
+        kind, title = data['kind'], data['title']
+        values = {}
+        if kind in ('expense', 'income'):
+            if not data['amount'] or len(title) > 100:
+                return error('用途は100文字以内、金額は1〜99,999,999円で入力してください。')
+            if not (Category.objects.filter(user=user, pk=data['category']).exists()
+                    and PaymentMethod.objects.filter(user=user, pk=data['payment']).exists()):
+                return error('カテゴリと支払方法を確認してください。')
+            values.update(amount=str(int(data['amount'])), category=str(data['category']), payment=str(data['payment']))
+        elif kind == 'memo':
+            values['content'] = data['content']
+        elif kind == 'task' and data['start']:
+            values['start'] = data['start'].strftime('%H:%M')
+        # Never persist a fixed date, request metadata or fields from other kinds.
+        if rows.filter(kind=kind, title=title).exists():
+            return error('同じ種類・名前の定型があります。別の名前で保存してください。', 409)
+        if rows.count() >= 8:
+            return error('定型は8件までです。使わない定型を削除してください。')
+        QuickTemplate.objects.create(user=user, kind=kind, title=title, values=values)
+    return JsonResponse({'templates': [{'id': str(row.pk), 'values': dict(row.values, kind=row.kind, title=row.title)} for row in rows[:8]]})
 
 
 def save_entry(request: HttpRequest) -> JsonResponse:
@@ -162,6 +199,8 @@ def action(request: HttpRequest) -> JsonResponse:
     if request.POST.get('owner') != str(request.user.pk):
         return error('アカウントを確認して再読み込みしてください。', 409)
     op = request.POST.get('op')
+    if op in ('templates', 'template_save', 'template_delete'):
+        return templates(request, op)
     if op == 'search':
         return search(request)
     if op == 'options':

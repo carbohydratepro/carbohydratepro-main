@@ -138,6 +138,17 @@ class HomePreference(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='home_preference')
     theme = models.CharField(max_length=8, default='light')
     cards = models.JSONField(default=list)
+    navigation = models.JSONField(null=True, blank=True)
+
+
+class QuickTemplate(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=10)
+    title = models.CharField(max_length=200)
+    values = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'kind', 'title'], name='unique_daily_template')]
 
 
 class DeliveryReceipt(models.Model):

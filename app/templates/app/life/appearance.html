@@ -12,8 +12,23 @@
     <select name="theme" id="life-theme" class="form-control mb-4">
       {% for key, name in themes %}<option value="{{ key }}" {% if key == theme %}selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
-    <h2 class="h5">ホームの表示と順序</h2>
     {% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
+    <fieldset class="life-tab-options mb-4">
+      <legend class="h5">スマホの下部メニュー</legend>
+      <p class="small text-muted">ホーム・登録・その他は固定です。選択中の画面を選ぶと位置が入れ替わります。残りは「その他」から開けます。</p>
+      <div>
+      {% for key, short, label, icon in selected_tabs %}
+        <label>{% cycle '左から2番目' '左から4番目' '左から5番目' %}
+          <select class="form-control" name="navigation" required>
+          {% for value, item in choices %}
+            <option value="{{ value }}" {% if key == value %}selected{% endif %}>{{ item.1 }}</option>
+          {% endfor %}
+          </select>
+        </label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    <h2 class="h5">ホームの表示と順序</h2>
     <ol class="life-order list-unstyled">
     {% for key, name, checked in rows %}
       <li>

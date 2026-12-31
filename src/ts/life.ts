@@ -13,7 +13,8 @@
         todo: 'やること', task: '予定の名前', memo: 'メモのタイトル', shopping: '商品名', expense: '支出の用途', income: '収入の内容'
     };
     type Result = { title: string; group: string; url: string };
-    type Reply = { results: Result[]; categories: [number, string][]; payments: [number, string][]; error?: string };
+    type Preset = { id: string; values: Record<string, string> };
+    type Reply = { templates: Preset[]; results: Result[]; categories: [number, string][]; payments: [number, string][]; error?: string };
     async function call(op: string, values: Record<string, string>): Promise<Reply> {
         const response = await fetch(sheet.dataset.url!, {
             signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(18000) : undefined,
@@ -34,7 +35,9 @@
         return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
     }
     let optionsReady = false;
+    let selection = 0;
     async function choose(kind: string): Promise<void> {
+        const version = ++selection;
         results.replaceChildren();
         entry.hidden = false;
         message.textContent = '';
@@ -55,17 +58,125 @@
         if (money && !optionsReady) {
             try {
                 const choices = await call('options', {});
+                if (version !== selection) return;
                 for (const [name, list] of [['category', choices.categories], ['payment', choices.payments]] as const) {
                     field(name).replaceChildren(...list.map(([id, label]) => new Option(label, String(id))));
                 }
                 optionsReady = !!choices.categories.length && !!choices.payments.length;
                 setup.hidden = optionsReady || field('amount').disabled;
-            } catch (e) { message.textContent = explain(e); }
+            } catch (e) { if (version === selection) message.textContent = explain(e); }
         }
     }
+    const presets = entry.querySelector<HTMLElement>('[data-presets]')!;
+    const list = entry.querySelector<HTMLElement>('[data-preset-list]')!;
+    const manage = entry.querySelector<HTMLButtonElement>('[data-preset-manage]')!;
+    const remember = entry.querySelector<HTMLButtonElement>('[data-preset-save]')!;
+    let templates: Preset[] = [];
+    let presetVersion = 0;
+    function entryValues(): Record<string, string> {
+        const values: Record<string, string> = {};
+        new FormData(entry).forEach((value, key) => { if (key.startsWith('life-')) values[key.slice(5)] = String(value); });
+        return values;
+    }
+    async function applyPreset(item: Preset): Promise<void> {
+        if (save.disabled || entry.hidden || entry.inert) return;
+        if (['title','content','amount','start'].some(name => field(name).value) &&
+            !confirm('入力中の内容を定型に置き換えますか？')) return;
+        const data = item.values;
+        queryNumber++;
+        searchForm.reset();
+        entry.inert = true;
+        save.disabled = true;
+        try {
+            await choose(data.kind);
+            for (const key of ['title','content','amount','start']) field(key).value = data[key] || '';
+            field('day').value = dateToday();
+            if (data.category) {
+                for (const key of ['category', 'payment']) {
+                    field(key).value = data[key];
+                    if (!field(key).value) {
+                        message.textContent = 'カテゴリと支払方法を再確認してください。';
+                        optionsReady = false;
+                    }
+                }
+            }
+        } finally {
+            save.disabled = false;
+            entry.inert = false;
+        }
+        if (matchMedia('(min-width: 768px)').matches) save.focus();
+        else save.scrollIntoView({block: 'nearest'});
+    }
+    function showPresets(editing: boolean): void {
+        presets.hidden = !templates.length;
+        list.replaceChildren();
+        manage.setAttribute('aria-pressed', String(editing));
+        manage.textContent = editing ? '完了' : '整理';
+        templates.forEach((item, i) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const kind = Array.from(entry.querySelectorAll<HTMLElement>('[data-kind]'))
+                .find(b => b.dataset.kind === item.values.kind)?.textContent;
+            const title = kind + ' · ' + item.values.title;
+            button.title = title;
+            button.textContent = (editing ? '削除　' : '') + title;
+            if (!editing) button.setAttribute('aria-keyshortcuts', 'Alt+' + (i+1));
+            button.onclick = () => {
+                if (!editing) void applyPreset(item);
+                else if (confirm('「' + title + '」を定型から削除しますか？')) void updatePresets('template_delete', {id:item.id});
+            };
+            list.append(button);
+        });
+    }
+    async function updatePresets(op: string, values: Record<string, string>): Promise<void> {
+        const loading = op === 'templates';
+        if (!loading && (save.disabled || entry.inert)) return;
+        const version = ++presetVersion;
+        if (!loading) {
+            save.disabled = true;
+            entry.inert = true;
+            message.textContent = '';
+        }
+        try {
+            const reply = await call(op, values);
+            if (version !== presetVersion) return;
+            templates = reply.templates;
+            showPresets(op === 'template_delete');
+            if (!loading) {
+                const notice = entry.querySelector<HTMLElement>('[data-preset-notice]')!;
+                notice.textContent = op === 'template_save' ? '定型に保存しました。' : '定型から削除しました。';
+                window.setTimeout(() => { notice.textContent = ''; }, 3000);
+            }
+        } catch (e) {
+            if (!loading) message.textContent = explain(e);
+        } finally {
+            if (!loading) {
+                save.disabled = false;
+                entry.inert = false;
+            }
+        }
+    }
+    manage.onclick = () => showPresets(manage.getAttribute('aria-pressed') !== 'true');
+    remember.onclick = () => {
+        if (entry.reportValidity()) void updatePresets('template_save', entryValues());
+    };
+    sheet.addEventListener('keydown', e => {
+        if (e.defaultPrevented || e.isComposing || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat ||
+            !/^Digit[1-8]$/.test(e.code) || entry.hidden || manage.getAttribute('aria-pressed') === 'true') return;
+        const item = templates[Number(e.code.slice(-1))-1];
+        if (item) {
+            e.preventDefault();
+            void applyPreset(item);
+        }
+    });
     function openQuick(keyboard: boolean): void {
         if (requireDemoLogin() || sheet.open || document.querySelector('.modal.show,dialog[open]')) return;
         sheet.showModal();
+        if (!save.disabled) {
+            templates = [];
+            showPresets(false);
+            if (navigator.onLine) void updatePresets('templates', {});
+        }
         if (keyboard) searchForm.querySelector('input')!.focus();
         else sheet.querySelector<HTMLButtonElement>('[data-kind][aria-pressed=true]')!.focus();
     }
@@ -136,8 +247,7 @@
     entry.addEventListener('submit', async e => {
         e.preventDefault();
         if (save.disabled) return;
-        const values: Record<string, string> = {};
-        new FormData(entry).forEach((value, key) => { if (key.startsWith('life-')) values[key.slice(5)] = String(value); });
+        const values = entryValues();
         save.disabled = true;
         entry.inert = true;
         message.textContent = '保存中…';
@@ -186,6 +296,17 @@
 })();
 
 (() => {
+    const slots = Array.from(document.querySelectorAll<HTMLSelectElement>('.life-tab-options select'));
+    let current = slots.map(slot => slot.value);
+    slots.forEach((slot, index) => slot.addEventListener('change', () => {
+        const previous = current.indexOf(slot.value);
+        if (previous >= 0 && previous !== index) {
+            slots[previous].value = current[index];
+            document.querySelector('[data-order-status]')!.textContent =
+                slots[previous].selectedOptions[0].textContent + 'と' + slot.selectedOptions[0].textContent + 'の位置を入れ替えました。';
+        }
+        current = slots.map(item => item.value);
+    }));
     const list = document.querySelector('.life-order');
     if (!list) return;
     list.addEventListener('click', event => {

@@ -357,7 +357,13 @@
 (() => {
     let timer = 0;
     const apply = (event) => {
+        var _a;
         const input = event.target;
+        if (input instanceof HTMLSelectElement && input.hasAttribute('data-portions') &&
+            ((_a = input.form) === null || _a === void 0 ? void 0 : _a.method) === 'get' && event.type === 'change') {
+            input.form.requestSubmit();
+            return;
+        }
         if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-date-apply') ||
             !input.form || input.form.method !== 'get')
             return;

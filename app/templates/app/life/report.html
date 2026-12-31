@@ -33,6 +33,34 @@
     <div><dt>日記</dt><dd>{{ summary.notes }}日</dd></div>
     <div><dt>新規メモ</dt><dd>{{ summary.memos }}件</dd></div>
   </dl>
+  {% if comparisons %}
+  <section class="mt-3 mb-4" aria-labelledby="compare-title">
+    <h2 id="compare-title">収支の変化</h2>
+    <p class="small text-muted">{{ first|date:"Y年n月j日" }} 〜 {{ comparisons.0.through|date:"n月j日" }} の実績を比較。進行中の期間は今日までを集計します。</p>
+    <div class="report-ranks">
+      {% for row in comparisons %}
+      <div class="card report-change">
+        <div class="life-head">
+          <strong>{{ row.label }}</strong>
+          <a href="{{ row.url }}">{{ row.previous|date:"Y年n月j日" }} 〜 {{ row.last|date:"n月j日" }} ›</a>
+        </div>
+        {% if row.available %}
+        <div class="report-pair"><span>支出</span>
+          <b>{% if row.delta > 0 %}+{% endif %}{{ row.delta|floatformat:0|intcomma }}円{% if row.rate != None %}（{% if row.rate > 0 %}+{% endif %}{{ row.rate|floatformat:1 }}%）{% endif %}</b></div>
+        <div class="report-pair"><span>収入</span><b>{% if row.income > 0 %}+{% endif %}{{ row.income|floatformat:0|intcomma }}円</b></div>
+        <div class="report-pair"><span>収支</span><b>{% if row.balance > 0 %}+{% endif %}{{ row.balance|floatformat:0|intcomma }}円</b></div>
+        {% if row.changes %}
+        <h3 class="mt-3 pt-3 border-top">支出の変化が大きいカテゴリ</h3>
+        {% for name, diff in row.changes %}
+        <div class="report-pair"><span>{{ name }}</span><b>{% if diff > 0 %}+{% endif %}{{ diff|floatformat:0|intcomma }}円</b></div>
+        {% endfor %}
+        {% endif %}
+        {% else %}<p class="text-muted">比較先の収支記録がありません。</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
   {% if categories or top_habits %}
   <div class="report-ranks">
     {% if categories %}

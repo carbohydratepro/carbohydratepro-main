@@ -305,3 +305,48 @@ class LifeTest(TestCase):
         self.assertContains(result, '2028年02月')
         self.assertContains(result, 'data-month-shift')
         self.assertContains(result, 'data-date-apply')
+
+    def test_scale_meals_and_transfer(self):
+        from app.models import CookingDish, MealPlan
+        from app.cooking.quantities import scaled_lines
+        day = timezone.localdate()
+        ingredients = '肉 0.5kg\n肉 250g\n水 1L\n水 500ml\n卵 1/2個\n塩 少々\n酒 大さじ1/2\n粉 1/0g'
+        dish = CookingDish.objects.create(user=self.user, title='鍋', ingredients=ingredients, servings=2)
+        MealPlan.objects.create(user=self.user, day=day, slot='noon', dish=dish)
+        foreign = CookingDish.objects.create(user=self.other, title='別の料理', ingredients='水 5L', servings=2)
+        MealPlan.objects.create(user=self.other, day=day, slot='noon', dish=foreign)
+        url = reverse('life_weekly_list')
+        page = self.client.get(url, {'people': '4'})
+        for name in ('肉 1.5kg', '水 3L', '卵 1個', '塩 少々', '酒 大さじ1', '粉 1/0g'):
+            self.assertContains(page, name)
+        for invalid in ('0', '-1', '100', '1e9'):
+            self.assertEqual(self.client.get(url, {'people': invalid}).status_code, 404)
+        self.assertContains(self.client.get(reverse('life_from', args=['ingredients', dish.pk]), {'people': 4}), '肉 1kg')
+        self.assertEqual(self.client.get(reverse('life_from', args=['ingredients', foreign.pk]), {'people': 4}).status_code, 404)
+        dish.refresh_from_db()
+        self.assertEqual(dish.ingredients, ingredients)
+        dish.servings = None
+        self.assertEqual(scaled_lines(dish, 3), ingredients.splitlines())
+
+    def test_spend_comparisons_stop_at_matching_day_and_isolate(self):
+        from datetime import date
+        from unittest.mock import patch
+        from app.life.reports import comparisons, midnight
+        for user in (self.user, self.other):
+            cat = Category.objects.create(user=user, name='食事')
+            pay = PaymentMethod.objects.create(user=user, name='財布')
+            for day, amount, kind in [('2024-03-01', 300, 'expense'), ('2024-03-31', 50, 'expense'),
+                                      ('2024-02-29', 200, 'expense'), ('2023-03-01', 50, 'income')]:
+                Transaction.objects.create(user=user, date=midnight(date.fromisoformat(day)), amount=amount,
+                    category=cat, payment_method=pay, purpose='食事', transaction_type=kind, major_category='variable')
+        with patch('app.life.reports.timezone.localdate', return_value=date(2024, 3, 30)):
+            monthly, yearly = comparisons(self.user, date(2024, 3, 1), date(2024, 4, 1), False)
+            self.assertEqual(monthly['last'], date(2024, 2, 29))
+            self.assertEqual((monthly['rate'], monthly['delta'], monthly['changes']), (50, 100, [('食事', 100)]))
+            self.assertEqual((yearly['rate'], yearly['balance']), (None, -350))
+            annual, = comparisons(self.user, date(2024, 1, 1), date(2025, 1, 1), True)
+            self.assertEqual((annual['delta'], annual['income']), (500, -50))
+            self.assertFalse(comparisons(self.user, date(2024, 4, 1), date(2024, 5, 1), False))
+        report = self.client.get(reverse('life_report'), {'day': '2024-03-01'})
+        self.assertContains(report, '前年同月比')
+        self.assertContains(report, '+75.0%')

@@ -6,11 +6,12 @@
   <a href="{{ back }}" class="btn btn-link pl-0">‹ 週間献立</a>
   <h1 class="h3">今週の買い物</h1>
   <p>{{ first|date:"Y年n月j日" }} 〜 {{ last|date:"n月j日" }}<span class="text-muted ml-2">追加候補 {{ rows|length }}件</span></p>
+  {% include "app/life/portions.html" %}
   {% if error %}<p role="alert" class="alert alert-warning">{{ error }}</p>{% endif %}
   {% if existing %}<p>未購入の同じ商品 {{ existing }}件を除きました。</p>{% endif %}
   {% if skipped %}<p role="alert">長文や上限を超える材料 {{ skipped }}行は元の料理で確認してください。</p>{% endif %}
   {% if rows %}
-  <p class="text-muted small">「米 2合」のように、名前と分量を空白で区切ると同じ単位を合計します。単位が違う材料は別々に表示します。</p>
+  <p class="text-muted small">「米 2合」のように、名前と分量を空白で区切ると重量（mg・g・kg）と容量（ml・L・cc）はそれぞれ換算して合計します。その他は同じ単位ごとに表示します。</p>
   <form method="post" data-weekly>
     {% csrf_token %}
     <input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">

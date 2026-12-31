@@ -84,3 +84,25 @@ test("E2E-DAILY-003 日付選択を即時反映し、カレンダーを上下ス
   await page.locator('#target_date').fill("2027-11");
   await expect(page).toHaveURL(/target_date=2027-11/);
 });
+
+test("E2E-DAILY-004 人数に合わせた材料で買い物の確認画面に移動する", async ({page}) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-004
+  await login(page, getCredentialsOrSkip());
+  const title = "牛乳プリン" + Date.now();
+  await page.goto("/carbohydratepro/cooking/new/");
+  await page.getByLabel("料理名").fill(title);
+  await page.locator("#id_servings").fill("2");
+  await page.getByLabel("材料リスト").fill("牛乳 0.5L\n砂糖 20g\nバニラ 少々");
+  await page.locator("#id_recipe_text").fill("混ぜる");
+  await page.getByRole("button", {name:"登録する"}).click();
+  await expect(page.getByRole("heading", {name:title})).toBeVisible();
+  await page.setViewportSize({width:320,height:680});
+  await page.locator("#life-people").selectOption("4");
+  await expect(page).toHaveURL(/people=4/);
+  await expect(page.locator('.cooking-preline').first()).toContainText("砂糖 40g");
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("link",{name:"材料を買い物リストへ"}).click();
+  await expect(page.getByText("牛乳 1L",{exact:true})).toBeVisible();
+  await expect(page.getByText("バニラ 少々",{exact:true})).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

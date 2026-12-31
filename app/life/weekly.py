@@ -1,8 +1,6 @@
 """A weekly shopping preview built exclusively from the current owner's meal plan."""
 from datetime import date, timedelta
 from decimal import Decimal
-import re
-import unicodedata
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -14,29 +12,15 @@ from django.urls import reverse
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.http import require_http_methods
 
+from app.cooking.quantities import display, ingredient, servings
 from app.models import MealPlan, ShoppingItem
 from app.panels import private_data
 from .overview import selected_day, target
 
 
-# Only sum explicit, unambiguous amounts. Ranges, fractions and "適量" remain literal.
-AMOUNT = re.compile(r'(.+?)\s+([0-9]{1,6}(?:\.[0-9]{1,3})?)\s*(g|kg|mg|ml|mL|L|個|本|枚|袋|玉|缶|束|丁|切れ|パック|合)')
-SPOON = re.compile(r'(.+?)\s+(大さじ|小さじ)\s*([0-9]{1,4}(?:\.[0-9]{1,3})?)')
-
-
-def ingredient(line: str) -> tuple[str, str, Decimal]:
-    match = AMOUNT.fullmatch(line)
-    if match:
-        return match[1], (match[3] if match[3] == 'L' else match[3].lower()), Decimal(match[2])
-    match = SPOON.fullmatch(line)
-    if match:
-        return match[1], match[2], Decimal(match[3])
-    return line, '', Decimal(1)
-
-
-def preview(user, monday: date) -> tuple[list[dict], int, int]:
+def preview(user, monday: date, people: int | None = None) -> tuple[list[dict], int, int]:
     plans = MealPlan.objects.filter(user=user, dish__user=user, day__gte=monday,
-        day__lt=monday + timedelta(days=7)).select_related('dish').only('day', 'slot', 'dish__title', 'dish__ingredients')
+        day__lt=monday + timedelta(days=7)).select_related('dish').only('day', 'slot', 'dish__title', 'dish__ingredients', 'dish__servings')
     combined = {}
     units: dict[str, set[str]] = {}
     skipped = 0
@@ -47,8 +31,7 @@ def preview(user, monday: date) -> tuple[list[dict], int, int]:
             if len(raw) > 200:
                 skipped += 1
                 continue
-            text = ' '.join(unicodedata.normalize('NFKC', raw).split())
-            name, unit, amount = ingredient(text)
+            name, unit, amount = ingredient(raw, people, meal.dish.servings)
             units.setdefault(name, set()).add(unit)
             if (name, unit) not in combined and len(combined) >= 300:
                 skipped += 1
@@ -58,10 +41,7 @@ def preview(user, monday: date) -> tuple[list[dict], int, int]:
             row['uses'].append(f'{meal.day:%m/%d} {meal.get_slot_display()}・{meal.dish.title}')
     rows = []
     for (name, unit), item in combined.items():
-        qty = format(item['qty'].normalize(), 'f')
-        title = name
-        if unit:
-            title += ' ' + (unit + qty if unit in ('大さじ', '小さじ') else qty + unit)
+        title = display(name, unit, item['qty'])
         if len(title) > 200:
             skipped += 1
             continue
@@ -85,9 +65,10 @@ def weekly_list(request: HttpRequest) -> HttpResponse:
         if request.POST.get('owner') != str(user.pk):
             return HttpResponse('アカウントを確認してください。', status=409)
         get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
-    rows, existing, skipped = preview(user, first)
+    people = servings(request)
+    rows, existing, skipped = preview(user, first, people)
     # A changed list must never silently remap a selected row to a different product.
-    revision = salted_hmac('meal.weekly.v1', repr((user.pk, first, rows)), algorithm='sha256').hexdigest()
+    revision = salted_hmac('meal.weekly.v1', repr((user.pk, first, people, rows)), algorithm='sha256').hexdigest()
     error = ''
     if request.method == 'POST':
         chosen = set(request.POST.getlist('items'))
@@ -103,7 +84,7 @@ def weekly_list(request: HttpRequest) -> HttpResponse:
             messages.success(request, f'献立から{len(chosen)}件を買い物リストに追加しました。')
             return redirect('shopping_list')
     return render(request, 'app/life/weekly_list.html', {
-        'first': first, 'last': first + timedelta(days=6), 'back': target('life_meals', day),
+        'people': people, 'portions': range(1, 100), 'first': first, 'last': first + timedelta(days=6), 'back': target('life_meals', day),
         'rows': rows, 'version': revision, 'existing': existing, 'skipped': skipped, 'error': error,
         'shopping': reverse('shopping_list'),
     }, status=409 if error else 200)

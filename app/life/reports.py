@@ -1,6 +1,6 @@
 """Personal monthly and annual summaries. Aggregate at the database before rendering."""
 from calendar import monthrange
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from urllib.parse import urlencode
 
@@ -76,6 +76,57 @@ def breakdown(user, first: date, end: date, annual: bool) -> dict:
             'categories': categories, 'top_habits': top_habits}
 
 
+def spending(user, start: date, stop: date) -> dict:
+    totals = Transaction.objects.filter(user=user, date__gte=midnight(start), date__lt=midnight(stop),
+        category__user=user, transaction_type__in=('income', 'expense')).order_by().values(
+            'transaction_type', 'category__name').annotate(total=Sum('amount'))
+    by_category = {}
+    income = Decimal(0)
+    for item in totals:
+        if item['transaction_type'] == 'expense':
+            by_category[item['category__name']] = item['total']
+        else:
+            income += item['total']
+    expense = sum(by_category.values(), Decimal(0))
+    return {'income': income, 'expense': expense, 'balance': income-expense, 'by_category': by_category,
+            'available': bool(totals)}
+
+
+def comparisons(user, first: date, end: date, annual: bool) -> list[dict]:
+    today = timezone.localdate()
+    if first > today:
+        return []
+    stop = min(end, today + timedelta(days=1))
+    current = spending(user, first, stop)
+    if not current['available']:
+        return []
+    periods = [('前年比', -12)] if annual else [('前月比', -1), ('前年同月比', -12)]
+    result = []
+    for label, months in periods:
+        prior = change_month(first, months)
+        if prior.year < 1900:
+            continue
+        limit = change_month(end, months)
+        if stop < end:
+            start = change_month(today.replace(day=1), months)
+            limit = start.replace(day=min(today.day, monthrange(start.year, start.month)[1])) + timedelta(days=1)
+        previous = spending(user, prior, limit)
+        delta = current['expense'] - previous['expense']
+        rate = delta * 100 / previous['expense'] if previous['expense'] else None
+        now, before = current['by_category'], previous['by_category']
+        changes = [(name, now.get(name, 0) - before.get(name, 0)) for name in now.keys() | before.keys()
+                   if now.get(name, 0) != before.get(name, 0)]
+        result.append({
+            'label': label, 'previous': prior, 'last': limit - timedelta(days=1),
+            'through': stop - timedelta(days=1), 'available': previous['available'],
+            'rate': rate, 'delta': delta, 'income': current['income'] - previous['income'],
+            'balance': current['balance'] - previous['balance'],
+            'changes': sorted(changes, key=lambda item: (-abs(item[1]), item[0]))[:3],
+            'url': period_link(prior, 'year' if annual else 'month'),
+        })
+    return result
+
+
 @login_required
 @private_data
 @require_GET
@@ -99,5 +150,6 @@ def report(request: HttpRequest) -> HttpResponse:
         'current': period_link(timezone.localdate(), mode),
         'expenses': reverse('expense_list') + '?' + urlencode({
             'view_mode': mode, 'target_date': first.strftime('%Y' if annual else '%Y-%m')}),
+        'comparisons': comparisons(request.user, first, end, annual),
         **breakdown(request.user, first, end, annual),
     })

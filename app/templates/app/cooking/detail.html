@@ -16,7 +16,7 @@
         {% if dish.is_favorite %}<i class="fas fa-star text-warning small" aria-label="お気に入り"></i>{% endif %}
       </h1>
       <div class="text-muted small">
-        {% if dish.servings %}<span class="mr-3"><i class="fas fa-user-friends mr-1" aria-hidden="true"></i>{{ dish.servings }}人分</span>{% endif %}
+        {% if dish.servings %}<span class="mr-3"><i class="fas fa-user-friends mr-1" aria-hidden="true"></i>{% if people %}元のレシピ {% endif %}{{ dish.servings }}人分</span>{% endif %}
         {% if dish.cooking_time_minutes %}<span><i class="far fa-clock mr-1" aria-hidden="true"></i>約{{ dish.cooking_time_minutes }}分</span>{% endif %}
       </div>
     </div>
@@ -28,7 +28,7 @@
 
   {% if dish.ingredients %}
   {% if is_demo %}<button type="button" class="btn btn-outline-primary mb-3" onclick="requireDemoLogin()">材料を買い物リストへ</button>{% else %}
-  <a class="btn btn-outline-primary mb-3" href="{% url 'life_from' 'ingredients' dish.pk %}">材料を買い物リストへ</a>{% endif %}
+  <a class="btn btn-outline-primary mb-3" href="{% url 'life_from' 'ingredients' dish.pk %}{% if people %}?people={{ people }}{% endif %}">材料を買い物リストへ</a>{% endif %}
   {% endif %}
   {% if dish.photos %}
     <div class="cooking-gallery mb-4" aria-label="料理写真">
@@ -63,8 +63,9 @@
   <div class="row">
     <div class="col-lg-4 mb-4">
       <section class="card h-100">
-        <div class="card-header"><i class="fas fa-list mr-1" aria-hidden="true"></i>材料{% if dish.servings %}（{{ dish.servings }}人分）{% endif %}</div>
-        <div class="card-body cooking-preline">{% if dish.ingredients %}{{ dish.ingredients }}{% else %}<span class="text-muted">材料はまだ登録されていません。</span>{% endif %}</div>
+        <div class="card-header"><i class="fas fa-list mr-1" aria-hidden="true"></i>材料{% if dish.servings %}（{{ people|default:dish.servings }}人分）{% endif %}</div>
+        {% if dish.servings and dish.ingredients and not is_demo %}<div class="px-3 pt-3">{% include "app/life/portions.html" %}</div>{% endif %}
+        <div class="card-body cooking-preline">{% if dish.ingredients %}{{ adjusted|default:dish.ingredients }}{% else %}<span class="text-muted">材料はまだ登録されていません。</span>{% endif %}</div>
       </section>
     </div>
     <div class="col-lg-8 mb-4">

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from app.cooking.quantities import scaled_lines, servings
 from app.models import Category, CookingDish, Memo, PaymentMethod, PurchaseLink, ShoppingItem, Task, Transaction
 from app.panels import private_data
 from app.task.models import TempTaskItem
@@ -114,7 +115,11 @@ def link(request: HttpRequest, kind: str, source: int = 0) -> HttpResponse:
         dish = get_object_or_404(CookingDish, user=user, pk=source)
         title, back, action = '材料を買い物リストへ', reverse('cooking_detail', args=[source]), '選んだ材料を追加'
         hint = dish.title + ' の材料から選びます。未購入の同じ商品は除外しています。'
-        choices = list(dict.fromkeys(s.strip()[:200] for s in dish.ingredients.splitlines() if s.strip()))
+        people = servings(request)
+        if dish.servings and people:
+            back += f'?people={people}'
+            hint = f'{dish.title}（{people}人分）の材料です。未購入の同じ商品は除外しています。'
+        choices = list(dict.fromkeys(s.strip() for s in scaled_lines(dish, people) if 0 < len(s.strip()) <= 200))
         present = set(ShoppingItem.objects.filter(user=user, is_checked=False, title__in=choices).values_list('title', flat=True))
         form = ListForm(data)
         form.fields['lines'].choices = [(s, s) for s in choices if s not in present]

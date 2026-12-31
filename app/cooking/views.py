@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import selectors, services
+from .quantities import scaled_lines, servings
 from .forms import CookingDishForm, CookingHistoryForm, CookingStepFormSet
 from .models import CookingDish, CookingHistory
 
@@ -53,7 +54,11 @@ def cooking_list(request: HttpRequest) -> HttpResponse:
 @login_required
 def cooking_detail(request: HttpRequest, dish_id: int) -> HttpResponse:
     dish = get_object_or_404(CookingDish, pk=dish_id, user=request.user)
-    return render(request, "app/cooking/detail.html", _detail_context(dish))
+    people = servings(request)
+    return render(request, "app/cooking/detail.html", {
+        **_detail_context(dish), 'people': people, 'portions': range(1, 100),
+        'adjusted': '\n'.join(scaled_lines(dish, people)) if people else '',
+    })
 
 
 def _dish_form_response(

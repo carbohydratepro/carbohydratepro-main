@@ -136,14 +136,14 @@ a.life-hit { padding:6px; display:inline-block; }
 .life-basket-submit button, .life-basket .btn, .life-to-basket { min-height:44px; }
 .life-ingredients label { scroll-margin-block:80px 144px; }
 @media (max-width:767.98px) {
-    .life-basket form { padding-bottom:72px; }
+    .life-basket [data-weekly] { padding-bottom:72px; }
     .life-basket-submit { position:fixed; left:0; right:0; padding:8px 16px; bottom:calc(56px + env(safe-area-inset-bottom)); border-top:1px solid var(--color-border); }
     .life-basket-submit button, .life-to-basket { width:100%; }
 }
 
 @media(max-width:767.98px) and (max-height:460px) {
     .life-basket-submit { position:static; }
-    .life-basket form { padding-bottom:0; }
+    .life-basket [data-weekly] { padding-bottom:0; }
 }
 .life-report { container: report / inline-size; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .life-report h1,.life-report h2 { font-weight:650; }
@@ -209,3 +209,13 @@ a.report-line:hover,a.report-line:focus-visible { background:var(--color-surface
 @media(max-width:575px) {
     .life-jump:has(a:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr; }
 }
+
+.life-portions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:12px; }
+.life-portions label { margin:0; font-weight:600; }
+.life-portions select { max-width:13rem; width:auto; min-height:44px; }
+.life-portions small { flex-basis:100%; color:var(--color-text-muted); }
+.report-change { padding:16px; }
+.report-change .life-head { flex-wrap:wrap; }
+.report-change a { font-size:.875rem; }
+.report-change h3 { font-size:.9375rem; }
+.report-change .report-pair { font-variant-numeric:tabular-nums; }

@@ -300,6 +300,11 @@
     let timer = 0;
     const apply = (event: Event) => {
         const input = event.target;
+        if (input instanceof HTMLSelectElement && input.hasAttribute('data-portions') &&
+            input.form?.method === 'get' && event.type === 'change') {
+            input.form.requestSubmit();
+            return;
+        }
         if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-date-apply') ||
             !input.form || input.form.method !== 'get') return;
         window.clearTimeout(timer);

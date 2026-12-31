@@ -189,3 +189,29 @@ test("E2E-LIFE-008 端末保存は本人に限り再ログイン後に復元で�
   await expect(next.getByText(title, {exact:true})).toHaveCount(1);
   await next.close();
 });
+
+test("E2E-LIFE-009 スマホ下部からの登録とPCの検索結果移動", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-009
+  await login(page, getCredentialsOrSkip());
+  await page.setViewportSize({width:320,height:640});
+  const launch = page.locator("[data-bottom-quick]");
+  expect((await launch.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await launch.click();
+  const sheet = page.locator("#lifeQuick");
+  await sheet.locator("[data-kind=shopping]").click();
+  const title = "find-row-" + Date.now();
+  await sheet.locator('[name="life-title"]').fill(title);
+  await Promise.all([page.waitForEvent("load"), sheet.locator("[data-save]").click()]);
+  await page.setViewportSize({width:1280,height:850});
+  await page.keyboard.press("Control+k");
+  const box = sheet.getByRole("searchbox");
+  await box.fill(title);
+  await box.press("Enter");
+  const result = sheet.locator("[data-find-results] a").first();
+  await expect(result).toBeVisible();
+  await box.press("ArrowDown");
+  await expect(result).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".life-hit")).toContainText(title);
+  await expect(page.locator(".life-hit")).toBeInViewport();
+});

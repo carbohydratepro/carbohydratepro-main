@@ -70,6 +70,18 @@
         else sheet.querySelector<HTMLButtonElement>('[data-kind][aria-pressed=true]')!.focus();
     }
     document.querySelector('[data-quick-open]')?.addEventListener('click', () => openQuick(false));
+    document.querySelector('[data-bottom-quick]')?.addEventListener('click', () => openQuick(false));
+    sheet.addEventListener('keydown', e => {
+        if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        if (!(e.target instanceof Element) || (!results.contains(e.target) && !searchForm.contains(e.target))) return;
+        const links = Array.from(results.querySelectorAll<HTMLAnchorElement>('a'));
+        if (!links.length) return;
+        e.preventDefault();
+        const index = links.findIndex(a => a === document.activeElement);
+        if (index === 0 && e.key === 'ArrowUp') searchForm.querySelector('input')!.focus();
+        else links[index < 0 ? (e.key === 'ArrowDown' ? 0 : links.length - 1)
+            : (index + (e.key === 'ArrowDown' ? 1 : -1)) % links.length].focus();
+    });
     document.addEventListener('keydown', e => {
         if (!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
@@ -86,11 +98,9 @@
     let queryNumber = 0;
     searchForm.addEventListener('input', () => {
         ++queryNumber;
-        if (!searchForm.querySelector('input')!.value) {
-            results.replaceChildren();
-            message.textContent = '';
-            entry.hidden = false;
-        }
+        entry.hidden = false;
+        results.replaceChildren();
+        message.textContent = '';
     });
     searchForm.addEventListener('submit', async e => {
         e.preventDefault();
@@ -101,7 +111,7 @@
             const reply = await call('search', {q: searchForm.querySelector('input')!.value});
             if (queryNumber !== last) return;
             entry.hidden = true;
-            message.textContent = reply.results.length ? '' : '一致する項目がありません。';
+            message.textContent = reply.results.length ? reply.results.length + '件を表示' : '一致する項目がありません。';
             for (const item of reply.results) {
                 const link = document.createElement('a');
                 const group = document.createElement('small');
@@ -117,6 +127,10 @@
             back.className = 'btn btn-link';
             back.onclick = () => { searchForm.reset(); results.replaceChildren(); entry.hidden = false; message.textContent = ''; };
             results.append(back);
+            if (reply.results.length && matchMedia('(min-width: 768px)').matches) {
+                searchForm.querySelector('input')!.focus();
+                message.textContent += '　↑↓で選択、Enterで開く';
+            }
         } catch (err) { if (last === queryNumber) message.textContent = explain(err); }
     });
     entry.addEventListener('submit', async e => {
@@ -215,4 +229,24 @@
             planner.querySelector<HTMLSelectElement>('[name=dish]')!.focus({ preventScroll: true });
         };
     });
+})();
+
+/** Only fixed attribute names and numeric IDs from the app's own search links. */
+(() => {
+    const match = /^#hit-(task|bill|shop|habit|meal|note)-(\d{1,19})$/.exec(location.hash);
+    if (!match) return;
+    const [, type, id] = match;
+    const targets: Record<string, string> = {
+        task: '[data-task-id="' + id + '"]', bill: '[data-item-id="' + id + '"]',
+        shop: '[data-item-id="' + id + '"]', habit: '[data-habit-id="' + id + '"]',
+        meal: '[data-meal-id="' + id + '"]', note: '.life-diary textarea'
+    };
+    window.addEventListener('load', () => requestAnimationFrame(() => {
+        const hit = document.querySelector<HTMLElement>(targets[type]);
+        if (!hit) return;
+        hit.classList.add('life-hit');
+        if (!hit.matches('textarea, a')) hit.tabIndex = -1;
+        if (type !== 'note') hit.focus({ preventScroll:true });
+        hit.scrollIntoView({block:'center', inline:'center'});
+    }), {once:true});
 })();

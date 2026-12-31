@@ -193,3 +193,24 @@ class LifeTest(TestCase):
         for obj in [expense, item]:
             restore_deleted_item(archive_and_delete(obj, self.user), self.user)
             self.assertEqual(PurchaseLink.objects.filter(item__user=self.user, receipt__user=self.user).count(), 1)
+
+    def test_search_targets_page_and_day_for_owner(self):
+        from app.models import CookingDish, MealPlan, JournalEntry
+        day = timezone.localdate()
+        JournalEntry.objects.create(user=self.other, day=day, note='固有の振り返り')
+        self.assertFalse(self.post('search', q='固有の振り返り').json()['results'])
+        JournalEntry.objects.create(user=self.user, day=day, note='固有の振り返り')
+        dish = CookingDish.objects.create(user=self.user, title='固有の料理')
+        MealPlan.objects.create(user=self.user, dish=dish, day=day, slot='evening')
+        self.assertEqual(len(self.post('search', q='固有の').json()['results']), 3)
+        stamp = timezone.now()
+        cat = Category.objects.create(user=self.user, name='食事')
+        pay = PaymentMethod.objects.create(user=self.user, name='財布')
+        for i in range(22):
+            Transaction.objects.create(user=self.user, date=stamp, purpose=f'記録{i}', amount=100,
+                category=cat, payment_method=pay, major_category='variable', transaction_type='expense')
+        link = self.post('search', q='記録0').json()['results'][0]['url']
+        self.assertIn('#hit-bill-', link)
+        result = self.client.get(link.split('#')[0])
+        self.assertContains(result, '記録0')
+        self.assertEqual(result.context['transactions_page'].number, 2)

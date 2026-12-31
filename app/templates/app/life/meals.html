@@ -26,7 +26,7 @@
       <h2>{{ date|date:"n/j（D）" }}{% if date == today %} 今日{% endif %}</h2>
       {% for meal in slots %}
       <div><small>{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}</small>
-        {% if meal %}<a href="{% url 'cooking_detail' meal.dish_id %}">{{ meal.dish.title }}</a>
+        {% if meal %}<a data-meal-id="{{ meal.pk|unlocalize }}" href="{% url 'cooking_detail' meal.dish_id %}">{{ meal.dish.title }}</a>
         <button class="btn btn-link" name="remove" value="{{ meal.pk|unlocalize }}" aria-label="{{ date|date:'n月j日' }}{{ meal.get_slot_display }}の{{ meal.dish.title }}を献立から外す">×</button>
         {% else %}<button class="btn btn-link" type="button" data-meal-day="{{ date|date:'Y-m-d' }}" data-slot="{{ forloop.counter0 }}" aria-label="{{ date|date:'n月j日' }}{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}に料理を追加">＋ 追加</button>{% endif %}
       </div>

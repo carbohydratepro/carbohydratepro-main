@@ -666,6 +666,7 @@ async function runClearAllTasks() {
 // 初期ロード（サーバーからデータ取得）
 // =========================================================
 async function loadFromServer() {
+    var _a;
     const requestId = ++boardLoadVersion;
     boardLoading = true;
     document.getElementById('boardRetry').hidden = true;
@@ -704,8 +705,21 @@ async function loadFromServer() {
         }));
         renderAll();
         boardFeedback('');
+        const match = /^#hit-todo-([0-9]{1,18})$/.exec(location.hash);
+        const selected = match && tasks.find(t => t.serverId === Number(match[1]));
+        if (selected) {
+            (_a = document.querySelector('[data-board-status="' + selected.status + '"]')) === null || _a === void 0 ? void 0 : _a.click();
+            const card = document.querySelector('[data-local-id="' + CSS.escape(selected.localId) + '"]');
+            if (card) {
+                card.classList.add('life-hit');
+                card.tabIndex = -1;
+                card.focus({ preventScroll: true });
+                card.scrollIntoView({ block: 'center' });
+            }
+            history.replaceState(history.state, '', location.pathname + location.search);
+        }
     }
-    catch (_a) {
+    catch (_b) {
         if (requestId !== boardLoadVersion)
             return;
         document.getElementById('boardProgressText').textContent = '読み込みに失敗しました';

@@ -691,6 +691,19 @@ async function loadFromServer(): Promise<void> {
         }));
         renderAll();
         boardFeedback('');
+        const match = /^#hit-todo-([0-9]{1,18})$/.exec(location.hash);
+        const selected = match && tasks.find(t => t.serverId === Number(match[1]));
+        if (selected) {
+            document.querySelector<HTMLButtonElement>('[data-board-status="' + selected.status + '"]')?.click();
+            const card = document.querySelector<HTMLElement>('[data-local-id="' + CSS.escape(selected.localId) + '"]');
+            if (card) {
+                card.classList.add('life-hit');
+                card.tabIndex = -1;
+                card.focus({preventScroll:true});
+                card.scrollIntoView({block:'center'});
+            }
+            history.replaceState(history.state, '', location.pathname + location.search);
+        }
     } catch {
         if (requestId !== boardLoadVersion) return;
         document.getElementById('boardProgressText')!.textContent = '読み込みに失敗しました';

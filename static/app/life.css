@@ -114,3 +114,12 @@ body:has(.life-sheet[open]) { overflow: hidden; }
 .trash-row form { flex:none; }
 .trash-row button { min-height:44px; }
 @media (max-width:575px) { .trash-row button { width:100%; } }
+
+@media (max-width:767.98px) {
+    .app-bottomnav.has-quick { grid-template-columns:repeat(6,minmax(0,1fr)); }
+    .app-bottomnav .bottom-quick { color:var(--color-primary); font-weight:700; }
+    .app-bottomnav .bottom-quick svg { color:var(--color-surface); background:var(--color-primary); width:34px; height:23px; border-radius:14px; }
+}
+.life-sheet [data-find-results] a:focus-visible { background:var(--color-surface-alt); outline-offset:-3px; }
+.life-hit { outline:3px solid var(--color-primary) !important; outline-offset:-3px; scroll-margin:84px; border-radius:8px; }
+a.life-hit { padding:6px; display:inline-block; }

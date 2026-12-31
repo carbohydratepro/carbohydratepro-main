@@ -16,6 +16,7 @@ from app.diagrams.models import Diagram
 from app.expenses.models import Category, PaymentMethod, Transaction
 from app.habit.models import Habit, HabitRecord
 from app.memo.models import Memo, MemoType
+from app.models import JournalEntry, MealPlan
 from app.memo.services import ensure_default_memo_types
 from app.panels import private_data
 from .delivery import deliver
@@ -46,18 +47,25 @@ def search(request: HttpRequest) -> JsonResponse:
     add('メモ', Memo.objects.filter(title | Q(content__icontains=term), user=user).only('title'),
         lambda m: reverse('memo_detail', args=[m.pk]))
     add('予定', Task.objects.filter(title, user=user).exclude(start_date=None).order_by('-start_date').only('title', 'start_date'),
-        lambda t: reverse('task_list') + '?view_mode=day&target_date=' + timezone.localdate(t.start_date).isoformat(),
+        lambda t: reverse('task_list') + '?view_mode=day&target_date=' + timezone.localdate(t.start_date).isoformat() + f'#hit-task-{t.pk}',
         lambda t: f'{timezone.localdate(t.start_date):%Y/%m/%d}  {t.title}')
     add('ToDo', TempTaskItem.objects.filter(title, user=user).select_related('task_set'),
-        lambda t: reverse('temp_task_board') + '?' + urlencode({'set': t.task_set_id or ''}))
+        lambda t: reverse('temp_task_board') + '?' + urlencode({'set': t.task_set_id or ''}) + f'#hit-todo-{t.pk}')
     add('家計簿', Transaction.objects.filter(user=user, purpose__icontains=term).order_by('-date').only('purpose', 'amount', 'date'),
-        lambda t: reverse('expense_list') + '?' + urlencode({'view_mode': 'month', 'target_date': timezone.localdate(t.date).strftime('%Y-%m')}),
+        lambda t: reverse('expense_list') + '?' + urlencode({'view_mode': 'month', 'target_date': timezone.localdate(t.date).strftime('%Y-%m'),
+                                                           'focus': t.pk}) + f'#hit-bill-{t.pk}',
         lambda t: f'{timezone.localdate(t.date):%Y/%m/%d}  {t.purpose}  {t.amount:,.0f}円')
-    add('買い物', ShoppingItem.objects.filter(title, user=user), lambda s: reverse('shopping_list'))
-    add('習慣', Habit.objects.filter(title, user=user, is_active=True), lambda h: reverse('habit_dashboard'))
+    add('買い物', ShoppingItem.objects.filter(title, user=user), lambda s: reverse('shopping_list') + f'#hit-shop-{s.pk}')
+    add('習慣', Habit.objects.filter(title, user=user, is_active=True), lambda h: reverse('habit_list') + f'#hit-habit-{h.pk}')
     add('料理', CookingDish.objects.filter(title, user=user).only('title'), lambda d: reverse('cooking_detail', args=[d.pk]))
     add('Workspace', Diagram.objects.filter(title, user=user).only('title', 'public_id'),
         lambda d: reverse('workspace_edit', args=[d.public_id]))
+    add('振り返り', JournalEntry.objects.filter(user=user, note__icontains=term).order_by('-day').only('day'),
+        lambda j: reverse('life_journal') + f'?day={j.day}#hit-note-{j.pk}', lambda j: f'{j.day:%Y/%m/%d} の記録')
+    add('献立', MealPlan.objects.filter(user=user, dish__user=user, dish__title__icontains=term)
+        .select_related('dish').only('day', 'slot', 'dish__title').order_by('-day'),
+        lambda m: reverse('life_meals') + f'?day={m.day}#hit-meal-{m.pk}',
+        lambda m: f'{m.day:%Y/%m/%d} {m.get_slot_display()}  {m.dish.title}')
     return JsonResponse({'results': results})
 
 

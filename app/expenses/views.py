@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -159,6 +160,7 @@ def expenses_list(request: HttpRequest) -> HttpResponse:
     )
     pagination_params = request.GET.copy()
     pagination_params.pop('page', None)
+    pagination_params.pop('focus', None)
     pagination_query = pagination_params.urlencode()
 
     filter_context = {
@@ -221,7 +223,15 @@ def expenses_list(request: HttpRequest) -> HttpResponse:
     start_date, end_date, date_range = selectors.get_date_range(target_date_str)
     transactions_qs = selectors.get_transactions(request.user, start_date, end_date, **common_filter_kwargs)
     paginator = Paginator(transactions_qs, per_page)
-    transactions_page = paginator.get_page(request.GET.get('page'))
+    page = request.GET.get('page')
+    focus = request.GET.get('focus', '')
+    if not page and sort_by == 'date_desc' and focus.isascii() and focus.isdecimal() and len(focus) <= 18:
+        # Same ordering as date_desc, including ties. Only count the owner's filtered rows.
+        when = transactions_qs.filter(pk=int(focus)).values_list('date', flat=True).first()
+        if when:
+            ahead = transactions_qs.filter(Q(date__gt=when) | Q(date=when, pk__gt=int(focus))).count()
+            page = str(1 + ahead // per_page)
+    transactions_page = paginator.get_page(page)
     transactions_count = paginator.count
     if request.method == 'GET' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return _render_expenses_list(request, {

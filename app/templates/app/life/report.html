@@ -1,0 +1,82 @@
+{% extends 'app/base.html' %}
+{% load humanize l10n %}
+{% block title %}生活レポート | Life management{% endblock %}
+{% block content %}
+<div class="container workspace-list life-report py-3">
+  <header class="life-head">
+    <h1 class="h3 mb-0">生活レポート</h1>
+    <nav aria-label="集計期間" class="report-toggle">
+      <a href="{{ month_url }}" {% if not annual %}aria-current="page"{% endif %}>月間</a>
+      <a href="{{ year_url }}" {% if annual %}aria-current="page"{% endif %}>年間</a>
+    </nav>
+  </header>
+  <nav class="report-period" aria-label="期間を移動">
+    {% if previous %}<a class="btn btn-outline-secondary" href="{{ previous }}">‹ {% if annual %}前年{% else %}前月{% endif %}</a>{% else %}<span></span>{% endif %}
+    <h2 class="h4 mb-0">{{ first|date:"Y年" }}{% if not annual %}{{ first|date:"n月" }}{% endif %}</h2>
+    {% if next %}<a class="btn btn-outline-secondary" href="{{ next }}">{% if annual %}翌年{% else %}翌月{% endif %} ›</a>{% else %}<span></span>{% endif %}
+  </nav>
+  <div class="life-head report-context">
+    <span class="text-muted">登録済みの記録を集計</span>
+    <a href="{{ current }}">{% if annual %}今年{% else %}今月{% endif %}に戻る</a>
+  </div>
+  {% if not has_activity %}<p class="card card-body">この期間にはまだ記録がありません。下の一覧から記録したい日や月を開けます。</p>{% endif %}
+  <section class="card report-finance" aria-label="家計の集計">
+    <div><span>収支</span><strong {% if summary.balance < 0 %}class="text-danger"{% endif %}>{{ summary.balance|floatformat:0|intcomma }}円</strong></div>
+    <div><span>収入</span><b>{{ summary.income|floatformat:0|intcomma }}円</b></div>
+    <div><span>支出</span><b>{{ summary.expense|floatformat:0|intcomma }}円</b></div>
+    <a href="{{ expenses }}">家計簿で確認 ›</a>
+  </section>
+  <dl class="report-metrics">
+    <div><dt>予定の完了</dt><dd>{{ summary.done }} / {{ summary.tasks }}件</dd></div>
+    <div><dt>習慣の記録</dt><dd>{{ summary.habits }}回</dd></div>
+    <div><dt>料理の記録</dt><dd>{{ summary.cooked }}回</dd></div>
+    <div><dt>日記</dt><dd>{{ summary.notes }}日</dd></div>
+    <div><dt>新規メモ</dt><dd>{{ summary.memos }}件</dd></div>
+  </dl>
+  {% if categories or top_habits %}
+  <div class="report-ranks">
+    {% if categories %}
+    <section class="card">
+      <h2>支出の多いカテゴリ</h2>
+      {% for cat in categories %}
+        <div class="report-pair"><span>{{ cat.category__name }}</span><b>{{ cat.total|floatformat:0|intcomma }}円</b></div>
+        <progress value="{{ cat.total|unlocalize }}" max="{{ summary.expense|unlocalize }}" aria-label="{{ cat.category__name }}の支出割合"></progress>
+      {% endfor %}
+    </section>
+    {% endif %}
+    {% if top_habits %}
+    <section class="card">
+      <h2>記録の多い習慣</h2>
+      {% for habit in top_habits %}
+        <div class="report-pair"><span>{{ habit.habit__title }}{% if not habit.habit__is_positive %}（控えたい習慣）{% endif %}</span><b>{{ habit.total }}回</b></div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+  <section aria-labelledby="report-detail">
+    <h2 id="report-detail" class="mt-4">{% if annual %}月ごとの記録{% else %}日ごとの記録{% endif %}</h2>
+    <p class="text-muted small">{% if annual %}月を選ぶと月間レポートに移動します。{% else %}日付を選ぶとライフログに移動します。{% endif %}予定は開始日で集計します。</p>
+    <div class="report-rows card">
+      <div class="report-line report-labels" aria-hidden="true">
+        <span>期間</span><span>収入</span><span>支出</span><span>収支</span><span>完了 / 予定</span><span>習慣</span><span>料理</span><span>日記</span><span>メモ</span>
+      </div>
+      {% for row in rows %}
+      <a class="report-line{% if not row.active %} report-empty{% endif %}" href="{{ row.link }}">
+        <strong>{% if annual %}{{ row.day|date:"n月" }}{% else %}{{ row.day|date:"j日（D）" }}{% endif %}</strong>
+        {% if row.active %}
+          <span><small>収入</small>{{ row.income|floatformat:0|intcomma }}円</span>
+          <span><small>支出</small>{{ row.expense|floatformat:0|intcomma }}円</span>
+          <b><small>収支</small>{{ row.balance|floatformat:0|intcomma }}円</b>
+          <span><small>完了</small>{{ row.done }}/{{ row.tasks }}</span>
+          <span><small>習慣</small>{{ row.habits }}</span>
+          <span><small>料理</small>{{ row.cooked }}</span>
+          <span><small>日記</small>{{ row.notes }}</span>
+          <span><small>メモ</small>{{ row.memos }}</span>
+        {% else %}<span>記録なし</span>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

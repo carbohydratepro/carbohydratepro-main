@@ -13,6 +13,7 @@
     <input type="date" name="day" aria-label="振り返る日" class="form-control" required value="{{ day|date:'Y-m-d' }}">
     <button class="btn btn-outline-primary">表示</button><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
   </form>
+  <a class="btn btn-link pl-0 mb-2" href="{% url 'life_report' %}?day={{ day|date:'Y-m-d' }}">この月の生活レポート ›</a>
   <div class="life-log-grid">
     <section class="card card-body">
       <h2 class="h5">この日の記録</h2>

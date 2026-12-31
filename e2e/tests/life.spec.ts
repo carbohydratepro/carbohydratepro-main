@@ -238,10 +238,32 @@ test("E2E-LIFE-010 週間献立の同一材料をまとめて買い物に追加�
   await expect(page.getByText("にんじん 1本")).toBeVisible();
   await page.setViewportSize({width:320,height:660});
   await expectNoHorizontalOverflow(page);
+  await expect(page.locator(".life-basket-submit button")).toBeInViewport({ratio:0.99});
   await page.locator("[data-all]").uncheck();
   const submit = page.getByRole("button", {name:"選んだ材料を追加"});
   await expect(submit).toBeDisabled();
   await page.getByText("しめじ 2袋").click();
   await submit.click();
   await expect(page.locator(".shopping-one-time-row").filter({hasText:"しめじ 2袋"})).toHaveCount(1);
+});
+
+test("E2E-LIFE-011 年間から月間・日記に移動し、縦画面で再確認する", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-011
+  await login(page, getCredentialsOrSkip());
+  await page.getByRole("link", { name: "生活レポート", exact:true }).click();
+  await page.getByRole("link", { name: "年間", exact:true }).click();
+  await expect(page.locator("a.report-line")).toHaveCount(12);
+  await page.locator("a.report-line").nth(1).click();
+  await expect(page.locator("a.report-line").first()).toBeVisible();
+  await page.locator("a.report-line").first().click();
+  await expect(page.getByRole("heading",{name:"ライフログ",exact:true})).toBeVisible();
+  await page.getByLabel("ひとこと日記").fill("振り返り");
+  await page.getByRole("button",{name:"日記を保存"}).click();
+  await page.getByRole("link",{name:/この月の生活レポート/}).click();
+  await expect(page.locator(".report-metrics")).toContainText("日記");
+  await expect(page.locator("a.report-line").first()).not.toHaveClass(/report-empty/);
+  for (const width of [320,390,768,840,1024,1440]) {
+    await page.setViewportSize({width,height:740});
+    await expectNoHorizontalOverflow(page);
+  }
 });

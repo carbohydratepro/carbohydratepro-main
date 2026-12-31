@@ -244,3 +244,41 @@ class LifeTest(TestCase):
         self.assertFalse(ShoppingItem.objects.filter(user=self.other).exists())
         ShoppingItem.objects.create(user=self.user, title='パン', frequency='one_time', is_checked=True, price=120)
         self.assertContains(self.client.get(reverse('life_link', args=['receipt'])), 'data-yen="120.00"')
+
+    def test_report_scope_period_boundaries_and_login(self):
+        from datetime import date, datetime
+        from app.models import JournalEntry
+        url = reverse('life_report')
+        from app.models import CookingDish, CookingHistory
+        d = date(2028, 2, 29)
+        CookingHistory.objects.create(dish=CookingDish.objects.create(user=self.user, title='ごはん'),
+                                      cooked_on=d, count=2)
+        moment = timezone.make_aware(datetime(2028, 2, 29, 23, 59))
+        cat = Category.objects.create(user=self.user, name='書籍')
+        payment = PaymentMethod.objects.create(user=self.user, name='手元')
+        for month, kind, amount in ((2, 'income', 1000), (2, 'expense', 250), (3, 'expense', 200)):
+            Transaction.objects.create(user=self.user, amount=amount, transaction_type=kind, category=cat,
+                purpose='書店', payment_method=payment, date=moment.replace(month=month), major_category='variable')
+        Task.objects.create(user=self.user, start_date=moment, title='読書', status='completed')
+        for user, title in ((self.user, 'ストレッチ'), (self.other, '非表示の習慣')):
+            JournalEntry.objects.create(user=user, day=d, note='日記本文の秘密')
+            HabitRecord.objects.create(habit=Habit.objects.create(user=user, title=title), date=d)
+        month = self.client.get(url, {'day': d})
+        self.assertEqual(month.status_code, 200)
+        self.assertIn('no-store', month['Cache-Control'])
+        self.assertNotContains(month, '非表示の習慣')
+        self.assertNotContains(month, '日記本文の秘密')
+        self.assertContains(month, 'ストレッチ')
+        self.assertEqual(len(month.context['rows']), 29)
+        self.assertEqual(month.context['summary']['cooked'], 2)
+        latest = month.context['rows'][-1]
+        self.assertEqual((latest['balance'],latest['done'],latest['habits'],latest['notes']), (750,1,1,1))
+        year = self.client.get(url, {'mode': 'year', 'day': d})
+        self.assertEqual(year.context['summary']['balance'], 550)
+        self.assertEqual(len(year.context['rows']), 12)
+        self.assertEqual(self.client.get(url, {'day': 'invalid'}).status_code, 404)
+        self.assertEqual(self.client.get(url, {'mode': 'all'}).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(self.client.get(reverse('life_weekly_list')).status_code, 302)

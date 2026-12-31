@@ -26,6 +26,7 @@ function lifeOutbox(sheet, submit) {
     const encode = (v) => btoa(Array.from(v, c => String.fromCharCode(c)).join(''));
     const decode = (v) => Uint8Array.from(atob(v), s => s.charCodeAt(0));
     const supported = !!(binding && secret && ((_a = window.crypto) === null || _a === void 0 ? void 0 : _a.subtle));
+    let editing = false;
     let syncing = false;
     let locked = false;
     let version = 0;
@@ -61,6 +62,8 @@ function lifeOutbox(sheet, submit) {
     }
     function pending() { return keys(scope).concat(saved()); }
     function draw(message = '') {
+        if (editing && !locked)
+            return;
         const count = pending().length;
         recover.hidden = !saved().length;
         recover.disabled = syncing || !navigator.onLine;
@@ -77,12 +80,14 @@ function lifeOutbox(sheet, submit) {
         const key = id.startsWith(account) ? recovery : secret;
         return crypto.subtle.importKey('raw', Uint8Array.from(key.match(/../g), h => parseInt(h, 16)), 'AES-GCM', false, ['encrypt', 'decrypt']);
     }
-    async function keep(id, data) {
+    async function keep(id, data, before) {
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const plain = new TextEncoder().encode(JSON.stringify(data));
         const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(id) }, await getKey(id), plain);
         if (locked)
             throw Error('ログインし直してください。');
+        if (before !== undefined && (!before || store(id).getItem(id) !== before || !pending().includes(id)))
+            throw Error('変更済み');
         store(id).setItem(id, encode(iv) + ':' + encode(new Uint8Array(cipher)));
     }
     async function read(id) {
@@ -90,8 +95,88 @@ function lifeOutbox(sheet, submit) {
         const value = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(iv), additionalData: new TextEncoder().encode(id) }, await getKey(id), decode(cipher));
         return JSON.parse(new TextDecoder().decode(value));
     }
+    function editDraft(row, id, data, before) {
+        if (locked || syncing || editing || writing.has(id))
+            return;
+        const editor = document.createElement('form');
+        const status = document.createElement('small');
+        const finance = ['expense', 'income'].includes(data.kind);
+        const add = (name, text, type) => {
+            const label = document.createElement('label');
+            const input = type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+            if (input instanceof HTMLInputElement) {
+                input.type = type;
+                if (type === 'number') {
+                    input.min = '1';
+                    input.max = '99999999';
+                }
+                if (type === 'date') {
+                    input.min = '1900-01-01';
+                    input.max = '9998-12-31';
+                }
+            }
+            input.name = name;
+            input.required = !['start', 'content'].includes(name);
+            input.maxLength = name === 'content' ? 10000 : finance ? 100 : 200;
+            input.value = data[name] || '';
+            input.className = 'form-control';
+            label.append(text, input);
+            editor.append(label);
+        };
+        add('title', 'タイトル・用途', 'text');
+        if (data.kind === 'memo')
+            add('content', '本文', 'textarea');
+        if (data.kind === 'task' || finance)
+            add('day', '日付', 'date');
+        if (data.kind === 'task')
+            add('start', '開始時刻', 'time');
+        if (finance)
+            add('amount', '金額（円）', 'number');
+        const save = document.createElement('button');
+        const cancel = document.createElement('button');
+        save.className = 'btn btn-primary';
+        save.textContent = '変更を保存';
+        cancel.type = 'button';
+        cancel.className = 'btn btn-link';
+        cancel.textContent = 'キャンセル';
+        const finish = () => {
+            editing = false;
+            draw();
+            if (navigator.onLine)
+                void replay();
+        };
+        cancel.onclick = finish;
+        editor.onsubmit = async (e) => {
+            e.preventDefault();
+            if (locked || !editing || save.disabled)
+                return;
+            const changed = Object.assign({}, data);
+            new FormData(editor).forEach((value, key) => { changed[key] = String(value); });
+            if (!changed.title.trim()) {
+                status.textContent = 'タイトルを入力してください。';
+                return;
+            }
+            save.disabled = cancel.disabled = true;
+            try {
+                await keep(id, changed, before);
+                finish();
+                showToast('送信待ちの内容を変更しました。', 'success');
+            }
+            catch (_a) {
+                status.textContent = '保存状態が変わりました。キャンセルしてから確認してください。';
+            }
+            finally {
+                save.disabled = cancel.disabled = false;
+            }
+        };
+        editor.append(save, cancel, status);
+        row.replaceChildren(editor);
+        editing = true;
+        retry.disabled = recover.disabled = true;
+        editor.querySelector('input').focus();
+    }
     async function replay(resume = false) {
-        if (locked || syncing || !supported || !navigator.onLine)
+        if (editing || locked || syncing || !supported || !navigator.onLine)
             return;
         syncing = true;
         draw('同期中…');
@@ -102,8 +187,9 @@ function lifeOutbox(sheet, submit) {
                 if (writing.has(id) || locked)
                     continue;
                 try {
+                    const previous = store(id).getItem(id);
                     const data = await read(id);
-                    if (locked || !store(id).getItem(id))
+                    if (locked || !previous || store(id).getItem(id) !== previous)
                         continue;
                     if (id.startsWith(account)) {
                         if (data.binding !== binding && !resume)
@@ -112,8 +198,12 @@ function lifeOutbox(sheet, submit) {
                             throw Error('保存内容を確認してください。');
                         data.binding = binding;
                     }
-                    await submit(data);
+                    const result = await submit(data);
+                    if (previous !== store(id).getItem(id))
+                        continue;
                     store(id).removeItem(id);
+                    if (result === null || result === void 0 ? void 0 : result.replayed)
+                        showToast('登録済みのため再登録しませんでした。内容をご確認ください。', 'info');
                     sent++;
                 }
                 catch (err) {
@@ -131,6 +221,8 @@ function lifeOutbox(sheet, submit) {
         }
     }
     async function create(values) {
+        if (editing)
+            throw Error('送信待ちの編集を完了してください。');
         if (locked)
             throw Error('ログイン状態を確認してください。');
         if (!supported) {
@@ -212,14 +304,22 @@ function lifeOutbox(sheet, submit) {
                 sessionStorage.removeItem(key);
         retry.onclick = () => { void replay(); };
         panel.querySelector('[data-sync-review]').addEventListener('click', async () => {
-            if (syncing || locked)
+            if (syncing || locked || editing)
                 return;
             const now = ++version;
             list.replaceChildren();
             for (const id of pending()) {
                 const row = document.createElement('div');
                 try {
-                    row.textContent = (await read(id)).title;
+                    const before = store(id).getItem(id);
+                    const current = await read(id);
+                    row.textContent = current.title;
+                    const edit = document.createElement('button');
+                    edit.type = 'button';
+                    edit.className = 'btn btn-link';
+                    edit.textContent = '編集';
+                    edit.onclick = () => editDraft(row, id, current, before);
+                    row.append(edit);
                 }
                 catch (_a) {
                     row.textContent = '読み取り不可';
@@ -240,6 +340,12 @@ function lifeOutbox(sheet, submit) {
                 list.append(row);
             }
         });
+        sheet.addEventListener('close', () => {
+            if (editing) {
+                editing = false;
+                draw();
+            }
+        });
         window.addEventListener('online', () => { void replay(); });
         window.addEventListener('offline', () => draw());
         window.addEventListener('pageshow', () => { if (pending().length)
@@ -250,6 +356,7 @@ function lifeOutbox(sheet, submit) {
         });
         const clear = () => {
             locked = true;
+            editing = false;
             for (const key of keys(scope))
                 sessionStorage.removeItem(key);
             list.replaceChildren();

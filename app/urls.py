@@ -16,6 +16,7 @@ urlpatterns = [
     path('life/journal/', overview.journal, name='life_journal'),
     path('life/weekly-list/', weekly.weekly_list, name='life_weekly_list'),
     path('life/meals/', overview.meals, name='life_meals'),
+    path('life/reconnect/', actions.reconnect, name='life_reconnect'),
     path('life/action/', actions.action, name='life_action'),
     path('home/', views.dashboard, name='dashboard'),
     path('trash/', views.trash, name='trash'),

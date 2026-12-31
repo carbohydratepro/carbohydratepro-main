@@ -282,3 +282,17 @@ class LifeTest(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(url).status_code, 302)
         self.assertEqual(self.client.get(reverse('life_weekly_list')).status_code, 302)
+
+    def test_resume_never_caches_or_exposes_another_account(self):
+        url = reverse('life_reconnect')
+        self.assertEqual(self.client.get(url).status_code, 403)
+        headers = dict(HTTP_X_LIFE_RESUME='1')
+        self.assertEqual(self.client.get(url, HTTP_SEC_FETCH_SITE='cross-site', **headers).status_code, 403)
+        Category.objects.create(user=self.other, name='他人の分類')
+        result = self.client.get(url, **headers)
+        self.assertIn('no-store', result['Cache-Control'])
+        self.assertEqual(result.json()['owner'], str(self.user.pk))
+        self.assertNotIn('他人の分類', str(result.json()))
+        self.assertNotContains(self.client.get('/offline/'), self.user.username)
+        self.client.logout()
+        self.assertEqual(self.client.get(url, **headers).status_code, 302)

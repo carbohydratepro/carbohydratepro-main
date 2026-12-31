@@ -17,7 +17,7 @@ test("E2E-UI-010 静的ファイルは圧縮しハッシュ付きURLだけ長期
   expect(missing.headers()["cache-control"] ?? "").not.toContain("immutable");
 });
 
-test("E2E-UI-011 オフライン案内だけを保持し古いアプリキャッシュを片付ける", async ({ page, context }) => {
+test("E2E-UI-011 公開の入力画面と専用スクリプトだけを保持し古いアプリキャッシュを片付ける", async ({ page, context }) => {
   // Spec: docs/e2e/release-test-spec.md#e2e-ui-011
   // 登録前に旧キャッシュを準備するためPWA登録スクリプトだけ無効にする。
   await page.route("**/app/pwa*.js", route => route.fulfill({ contentType: "application/javascript", body: "" }));
@@ -31,9 +31,11 @@ test("E2E-UI-011 オフライン案内だけを保持し古いアプリキャッ
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBeTruthy();
   const cached = await page.evaluate(async () => ({
     keys: (await caches.keys()).sort(),
-    urls: (await (await caches.open("lm-offline-v2")).keys()).map(request => new URL(request.url).pathname),
+    urls: (await (await caches.open((await caches.keys()).find(k => k.startsWith("lm-offline-v3-"))!)).keys())
+      .map(request => new URL(request.url).pathname).sort(),
   }));
-  expect(cached).toEqual({ keys: ["lm-offline-v2", "unrelated-test-cache"], urls: ["/offline/"] });
+  expect(cached.keys).toEqual([expect.stringMatching(/^lm-offline-v3-/), "unrelated-test-cache"]);
+  expect(cached.urls).toEqual(["/offline/", expect.stringMatching(/^\/static\/app\/offline\.[a-f0-9]{12}\.js$/)]);
   await context.setOffline(true);
   try {
     await page.goto("/demo/expenses/");

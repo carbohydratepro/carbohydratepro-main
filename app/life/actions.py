@@ -9,7 +9,8 @@ from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.middleware.csrf import get_token
+from django.views.decorators.http import require_GET, require_POST
 
 from app.cooking.models import CookingDish
 from app.diagrams.models import Diagram
@@ -19,7 +20,7 @@ from app.memo.models import Memo, MemoType
 from app.models import JournalEntry, MealPlan
 from app.memo.services import ensure_default_memo_types
 from app.panels import private_data
-from .delivery import deliver
+from .delivery import deliver, session_scope
 from app.shopping.models import ShoppingItem
 from app.task.models import Task, TaskLabel, TempTaskItem
 from app.task.selectors import get_day_view_tasks
@@ -173,3 +174,17 @@ def action(request: HttpRequest) -> JsonResponse:
     if op == 'create':
         return deliver(request, save_entry) if 'submission' in request.POST else save_entry(request)
     return error(INVALID)
+
+@login_required
+@private_data
+@require_GET
+def reconnect(request: HttpRequest) -> JsonResponse:
+    """Only disclose the destination of offline drafts to the same-origin shell."""
+    if request.headers.get('X-Life-Resume') != '1' or request.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
+        return JsonResponse({'error': '再接続してください。'}, status=403)
+    return JsonResponse({
+        'owner': str(request.user.pk), 'name': request.user.username,
+        'binding': session_scope(request, 'binding'), 'csrf': get_token(request),
+        'categories': list(Category.objects.filter(user=request.user).values_list('pk', 'name')),
+        'payments': list(PaymentMethod.objects.filter(user=request.user).values_list('pk', 'name')),
+    })

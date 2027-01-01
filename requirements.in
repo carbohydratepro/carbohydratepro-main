@@ -8,3 +8,5 @@ requests
 urllib3==2.8.1
 icalendar
 recurring-ical-events
+
+fido2>=2.2,<3

@@ -1,0 +1,67 @@
+{% load static l10n %}
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ログインと端末 | Life management</title>
+<link href="{% static 'app/device.css' %}" rel="stylesheet">
+<script defer src="{% static 'app/device.js' %}"></script></head>
+<body><main>
+{% if not challenge %}<a href="{% url 'dashboard' %}">‹ ホーム</a>{% endif %}
+<h1>{% if challenge %}管理者の本人確認{% else %}ログインと端末{% endif %}</h1>
+{% if note %}<p role="alert">{{ note }}</p>{% endif %}
+{% if codes %}<section><h2>復旧コード</h2>{% for code in codes %}<p><code>{{ code }}</code></p>{% endfor %}</section>{% endif %}
+{% if locked %}
+<section data-webauthn="{% url 'passkey_action' %}" data-owner="{{ user.pk|unlocalize }}">
+<h2>パスキーで続ける</h2>
+<p>登録した端末の画面ロックやセキュリティキーで本人確認します。</p>
+<button type="button" data-passkey-op="verify">パスキーで本人確認</button><div role="status"></div>
+</section>
+<details><summary>端末を紛失した場合</summary>
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<label>復旧コード<input name="code" required autocomplete="off"></label>
+<button name="action" value="recover">復旧する</button></form></details>
+{% elif can_add %}
+<section data-webauthn="{% url 'passkey_action' %}" data-owner="{{ user.pk|unlocalize }}">
+<h2>パスキーを追加</h2>
+<p>{% if privileged %}管理者はパスワードと端末での確認が必要です。予備の端末を追加し、復旧コードを保管してください。{% else %}次回から端末の画面ロックでログインできます。共有端末では登録しないでください。{% endif %}</p>
+<label>現在のパスワード<input name="key-password" type="password" required autocomplete="current-password"></label>
+<button type="button" data-passkey-op="register">この端末で登録</button><div role="status"></div>
+</section>
+{% else %}
+<section><h2>パスキーの初回設定</h2>
+<p>登録済みのメールで確認してから、本人の端末にパスキーを登録します。</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<button name="action" value="send">確認コードを送信</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<label>確認コード（10分間有効）<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+<button name="action" value="enroll">本人確認を続ける</button></form></section>
+{% endif %}
+{% if not challenge %}
+{% if has_keys %}
+<section><h2>登録したパスキー</h2>
+{% for key in keys %}<details><summary>{{ key.created|date:"Y/n/j H:i" }} 登録 ・ 鍵 {{ key.pk|unlocalize }}</summary>
+{% if privileged and keys|length == 1 %}<p>管理者の最後の鍵は削除できません。先に別の鍵を登録してください。</p>{% else %}
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}"><input type="hidden" name="id" value="{{ key.pk|unlocalize }}">
+<label>現在のパスワード<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="danger" name="action" value="remove">鍵を削除して他の端末をログアウト</button></form>{% endif %}</details>
+{% endfor %}
+{% if privileged %}<h2>復旧コード（残り{{ code_count }}件）</h2>
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<label>現在のパスワード<input type="password" name="password" autocomplete="current-password" required></label>
+<p>再発行すると古いコードは無効になります。</p>
+<button name="action" value="codes">復旧コードを発行</button></form>{% endif %}</section>
+{% endif %}
+<section><h2>最近利用した端末</h2><p>このアカウントの利用履歴です。表示日時は最終アクセスの目安です。</p>
+{% for visit in visits %}
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<input type="hidden" name="id" value="{{ visit.pk|unlocalize }}">
+<strong>{{ visit.label }}</strong>　{{ visit.seen|date:"Y/n/j H:i" }}
+{% if visit.browser == current %}<b>この端末</b>{% else %}<button class="danger" name="action" value="revoke">この接続を終了</button>{% endif %}
+</form>
+{% endfor %}
+{% if visits|length > 1 %}
+<form method="post">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+<button class="danger" name="action" value="others">他の端末をすべてログアウト</button></form>
+{% endif %}</section>{% endif %}
+<form method="post" action="{% url 'logout_all' %}">{% csrf_token %}<button class="danger">このブラウザーからログアウト</button></form>
+</main></body></html>

@@ -1,8 +1,10 @@
 from django.urls import path
-from . import views, demo_views
+from . import views, demo_views, device_security
 from app.diagrams.views import demo as demo_workspace
 
 urlpatterns = [
+    path('accounts/security/', device_security.security, name='device_security'),
+    path('accounts/security/key/', device_security.passkey_action, name='passkey_action'),
     path('', views.Login.as_view(), name='login'),
     path('login/', views.Login.as_view(), name='login'),
     path('logout/', views.account_logout_current, name='logout'),

@@ -284,3 +284,35 @@ class SecurityReportDelivery(models.Model):
 
 # 別ファイルの監視モデルもDjangoのモデル登録対象にする。
 from .security_models import SecurityAlertState, SecurityEvent, SecurityMonitorState  # noqa: E402,F401
+
+
+class TrustedCredential(models.Model):
+    """WebAuthn public credential. The private key stays on the authenticator."""
+    user = models.ForeignKey('CustomUser', on_delete=models.CASCADE, related_name='passkeys')
+    credential = models.BinaryField()
+    identifier = models.CharField(max_length=64, unique=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+
+class DeviceVisit(models.Model):
+    user = models.ForeignKey('CustomUser', on_delete=models.CASCADE, related_name='device_visits')
+    browser = models.UUIDField()
+    label = models.CharField(max_length=64)
+    seen = models.DateTimeField()
+    expires = models.DateTimeField()
+    revoked = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user','browser'], name='one_device_per_user')]
+
+
+class BackupCode(models.Model):
+    user = models.ForeignKey('CustomUser', on_delete=models.CASCADE, related_name='backup_codes')
+    digest = models.CharField(max_length=64)
+
+
+class Enrollment(models.Model):
+    user = models.OneToOneField('CustomUser', on_delete=models.CASCADE)
+    sent = models.DateTimeField()
+    code = models.CharField(max_length=64)
+    remaining = models.PositiveSmallIntegerField(default=5)

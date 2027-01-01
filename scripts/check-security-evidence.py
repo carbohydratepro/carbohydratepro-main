@@ -51,8 +51,6 @@ for image in ("source", "web", "cron", "nginx", "postgres"):
         require(any(r.get("Class") == "os-pkgs" and r.get("Packages") for r in results), f"{image}: no OS inventory")
     high = [v for v in issues if v["Severity"] in {"HIGH", "CRITICAL"}]
     print(image, "findings", len(issues), "high/critical", len(high))
-    if high:
-        print(f"::warning::{image} has {len(high)} high/critical findings. See review.json and vendor advisories.")
     for issue in high:
         rows.append({"image": image, **{k: issue.get(k, "") for k in (
             "VulnerabilityID", "PkgName", "InstalledVersion", "FixedVersion", "Severity")}})

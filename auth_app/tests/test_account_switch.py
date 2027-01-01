@@ -343,7 +343,7 @@ class AccountSwitchViewTest(TestCase):
         self.assertEqual(logged_out_switch_response.status_code, 302)
         self.assertTrue(logged_out_switch_response.url.startswith(reverse('login')))
         query = parse_qs(urlparse(logged_out_switch_response.url).query)
-        self.assertEqual(query['email'], [self.user.email])
+        self.assertNotIn('email', query)
         self.assertEqual(query['account_switch'], ['1'])
         self.assertEqual(int(self.client.session['_auth_user_id']), self.third_user.pk)
 
@@ -370,7 +370,7 @@ class AccountSwitchViewTest(TestCase):
 
         edit_response = self.client.get(reverse('account_edit'))
         self.assertContains(edit_response, 'アカウント編集')
-        self.assertContains(edit_response, "confirm('このアカウントの連携を解除しますか？');")
+        self.assertContains(edit_response, "data-confirm-unlink")
 
         response = self.client.post(reverse('account_remove', kwargs={'pk': self.other_user.pk}))
         self.assertEqual(response.status_code, 302)

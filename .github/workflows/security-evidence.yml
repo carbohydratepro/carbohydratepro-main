@@ -38,6 +38,9 @@ jobs:
           python3 scripts/tests/test-origin-firewall.py
       - name: Scan final images and dependency locks
         run: bash scripts/security-evidence.sh workspace/evidence
+      - name: Track review dates and flag only overdue reviews
+        if: always()
+        run: python3 scripts/track-review.py workspace/evidence
       - name: Rehearse PostgreSQL update and restore
         run: REHEARSAL_WEB_IMAGE="carbohydratepro-web:$APP_RELEASE" bash scripts/tests/rehearse-postgres-minor.sh
       - name: Store evidence with the exact source revision

@@ -17,6 +17,8 @@ CREATE TABLE django_migrations (id bigserial primary key, name text);
 INSERT INTO django_migrations (name) VALUES ('日本語'),(NULL),('COPY f'),('日本語');
 CREATE TABLE fixture (id serial primary key, content text);
 INSERT INTO fixture (content) VALUES (E'a\nb\tc'), ('\.'), ('SELECT pg_catalog.setval(');
+CREATE TABLE recipe (owner_id bigint, photo text);
+INSERT INTO recipe VALUES (21, 'cooking/21/fixture.jpg');
 CREATE TABLE empty_table (id serial primary key);
 SELECT setval('fixture_id_seq', 57, false);
 SQL

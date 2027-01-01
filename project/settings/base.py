@@ -53,6 +53,7 @@ MIDDLEWARE = [
     'project.middleware.MaintenanceModeMiddleware',    # メンテナンスモード
     'project.middleware.AdminSecurityMiddleware',      # 管理サイトセキュリティ
     'auth_app.middleware.EmailVerificationMiddleware',  # メール認証チェック
+    'auth_app.device_security.DeviceMiddleware',
     'app.middleware.ActivityTrackingMiddleware',        # アクティビティトラッキング
 ]
 

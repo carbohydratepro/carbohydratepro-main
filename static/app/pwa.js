@@ -10,3 +10,12 @@
         });
     });
 })();
+document.addEventListener('submit', (event) => {
+    if (event.target instanceof HTMLFormElement && event.target.matches('[data-confirm-unlink]')
+        && !window.confirm('このアカウントの連携を解除しますか？'))
+        event.preventDefault();
+});
+document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('[data-go-back]'))
+        history.back();
+});

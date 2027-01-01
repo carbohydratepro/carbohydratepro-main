@@ -3,7 +3,7 @@
 ## 保護範囲と権限
 
 - 本番の Compose プロジェクト `carbohydratepro` の db サービスをラベルで一意に特定する。稼働中の PostgreSQL 16 から `pg_dump -Fc` とパスワードなしのロール定義を取得する。対象はアプリの DB 1 個。アプリ停止や DB ボリュームのコピーは行わない。
-- 毎日 03:00（日本時間）。停止中に逃した分は systemd の Persistent で起動後に一度実行する。日次のため正常時でも直近最大約24時間の変更は失う可能性がある。任意時点への復元、メディア、環境変数、証明書、OS 設定は対象外。
+- 毎日 03:00（日本時間）。停止中に逃した分は systemd の Persistent で起動後に一度実行する。日次のため正常時でも直近最大約24時間の変更は失う可能性がある。任意時点への復元、環境変数、証明書、OS 設定は対象外。
 - 東京の専用 S3 Standard に日付と乱数を含むキーで保存する。公開アクセスを全遮断し、BucketOwnerEnforced、TLS 必須、SSE-S3 必須、条件付き新規保存のみ。バージョニングなし。`production/pg16/` 配下に90日の有効期限を設定する。AWS の削除は非同期。ログ用バケットの保持設定は変えない。
 - 本番の専用 IAM ユーザーは本番固定 IPv4 から対象アカウントの専用キーへの条件付き PutObject だけを許可する。読取、一覧、削除、上書きは不要。管理者による削除や AWS アカウント自体の喪失は防げない。送信元 IP 変更時はポリシーも更新する。
 - 毎回ランダムな AES-256-GCM 鍵と nonce を生成し、RSA-3072 OAEP SHA-256 で鍵を包む。バケット名とオブジェクトキーを認証対象に含める。送信元の Ed25519 署名と S3 の SHA-256 を検証する。送信元は復号用秘密鍵を保持しない。
@@ -52,3 +52,9 @@ key=$(aws s3api list-objects-v2 --region ap-northeast-1 --bucket "$bucket" --pre
 5. 停止は `sudo systemctl disable --now carbohydratepro-db-backup.timer`。保存済みデータや鍵は削除しない。停止中も既存オブジェクトは設定した期間で期限を迎える。
 
 参考資料は [S3 条件付き書き込み](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html)、[有効期限](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html)、[PostgreSQL の復元時の注意](https://www.postgresql.org/docs/16/app-pgrestore.html) を参照。
+
+## 写真とアカウント画像
+
+日次の暗号化ファイルに cooking と account_avatars を同梱する。DB取得直後に画像を収集するため、同時に編集した画像の差異は復元時に確認する。画像は無圧縮で管理情報を含め16 MiB・4,000件まで。上限の半分で分割保存を計画する。リンクや上限超過、読取エラーの場合はDBだけを保存して失敗を通知する。毎月の検証はDBに加え、隔離した一時ディレクトリで画像の全件と書き戻したバイト列を照合する。旧世代では画像復元の記録は出ない。運用ホストには読み出し・削除権限を追加しない。
+
+復旧は上記 recover の --extract-to で未作成の非公開ディレクトリを指定する。media/ 以下を隔離環境で復元し、レシピ所有者・画像名とDBの対応、所有者以外の閲覧拒否を確認してから復旧する。画像の直接公開は行わない。DBと画像の世代を混在させない。

@@ -30,7 +30,7 @@ class ContactMailTimezoneTest(TestCase):
                         "subject": "日時表示の確認",
                         "message": "複数行の本文\n特殊文字 <> &",
                     })
-                self.assertRedirects(response, reverse("contact"))
+                    self.assertRedirects(response, reverse("contact"))
                 self.assertIn(f"送信日時: {expected}（日本時間）", mail.outbox[-1].body)
                 self.assertIn("複数行の本文\n特殊文字 <> &", mail.outbox[-1].body)
                 saved = ContactMessage.objects.filter(user=self.user).order_by("-pk").first()

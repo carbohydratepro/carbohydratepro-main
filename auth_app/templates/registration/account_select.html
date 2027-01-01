@@ -58,7 +58,7 @@
               </form>
             {% endif %}
             {% if user.is_authenticated and membership.user_id != user.pk %}
-              <form method="post" action="{% url 'account_remove' membership.user.pk %}" onsubmit="return confirm('このアカウントの連携を解除しますか？');">
+              <form method="post" action="{% url 'account_remove' membership.user.pk %}" data-confirm-unlink>
                 {% csrf_token %}
                 <button type="submit" class="btn btn-outline-danger btn-sm">解除</button>
               </form>

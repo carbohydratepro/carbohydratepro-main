@@ -1,4 +1,5 @@
 import logging
+import time
 from urllib.parse import urlencode
 
 from django.contrib.auth.views import (
@@ -6,6 +7,7 @@ from django.contrib.auth.views import (
     PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 )
 from django.db import IntegrityError, transaction
+from . import device_security as devices
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render, redirect, resolve_url
 from django.views import generic
@@ -66,9 +68,14 @@ class Login(LoginView):
 
     def get_initial(self):
         initial = super().get_initial()
-        email = self.request.GET.get('email')
-        if email:
-            initial['username'] = email
+        hint = self.request.session.get('switch_hint')
+        if hint and self.request.GET.get('account_switch') == '1' and hint[1] > time.time():
+            for membership in services.get_account_memberships(self.request):
+                if membership.user_id == hint[0]:
+                    initial['username'] = membership.user.email
+                    break
+        elif hint:
+            self.request.session.pop('switch_hint', None)
         return initial
 
     def form_valid(self, form):
@@ -76,6 +83,11 @@ class Login(LoginView):
         restore_active_user_ids = None
         restore_active_user_hashes = None
         if self.request.GET.get('account_switch') == '1':
+            hint = self.request.session.get('switch_hint')
+            if hint and (hint[1] <= time.time() or form.get_user().pk != hint[0]):
+                form.add_error(None, '切り替え先をもう一度選んでください。')
+                self.request.session.pop('switch_hint', None)
+                return self.form_invalid(form)
             restore_group = services.get_session_account_group(self.request)
             if restore_group is not None:
                 restore_active_user_ids = services.get_active_account_user_ids(self.request, restore_group)
@@ -84,7 +96,15 @@ class Login(LoginView):
                     {},
                 ).copy()
 
+        self.request.session.pop('switch_hint', None)
+        browser = self.request.session.get(devices.DEVICE)
         response = super().form_valid(form)
+        if restore_group and browser:
+            self.request.session[devices.DEVICE] = browser
+            self.request.session.pop(devices.FACTOR, None)
+            devices.DeviceVisit.objects.filter(browser=browser, user=form.get_user(), revoked=True).delete()
+        else:
+            devices.fresh_login(self.request)
         if restore_group is not None and restore_active_user_ids is not None:
             services.restore_account_session(
                 self.request,
@@ -349,7 +369,11 @@ def _login_with_account_session(request, user, group, active_user_ids: list[int]
         services.ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY,
         {},
     ).copy()
+    browser = request.session.get(devices.DEVICE)
     login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    if browser:
+        request.session[devices.DEVICE] = browser
+    request.session.pop(devices.FACTOR, None)
     services.restore_account_session(
         request,
         group,
@@ -402,6 +426,9 @@ def account_add(request):
             )
             if existing_form.is_valid() and existing_form.user is not None:
                 target_user = existing_form.user
+                if devices.privileged(target_user) and getattr(settings, 'PRIVILEGED_MFA', False):
+                    existing_form.add_error(None, '管理者は通常のログイン画面から本人確認を行ってください。')
+                    return render(request, 'registration/account_add.html', {'existing_form': existing_form})
                 request.session.pop('account_signup', None)
                 group = services.link_accounts(request.user, target_user, created_by=request.user)
                 services.remember_account_group(request, group)
@@ -437,10 +464,10 @@ def account_switch(request, pk: int):
     active_user_ids = services.get_active_account_user_ids(request, group)
     if target_user.pk not in active_user_ids or not request.user.is_authenticated:
         messages.info(request, '切り替え先のアカウントでログインしてください。')
+        request.session['switch_hint'] = [target_user.pk, int(time.time()) + 300]
         login_url = reverse('login')
         query = urlencode({
             'account_switch': '1',
-            'email': target_user.email,
             'next': settings.LOGIN_REDIRECT_URL,
         })
         return redirect(f'{login_url}?{query}')
@@ -470,6 +497,8 @@ def account_remove(request, pk: int):
 @require_POST
 def account_logout_all(request: HttpRequest) -> HttpResponse:
     """連携を維持したまま、このブラウザーの全アカウントの認証状態を破棄する。"""
+    if request.session.get(devices.DEVICE):
+        devices.DeviceVisit.objects.filter(browser=request.session[devices.DEVICE]).update(revoked=True)
     logout(request)
     return redirect('login')
 
@@ -480,6 +509,7 @@ def account_logout_current(request):
     if not request.user.is_authenticated:
         return redirect('login')
 
+    request.user.device_visits.filter(browser=request.session.get(devices.DEVICE)).update(revoked=True)
     remaining_memberships = services.deactivate_current_account(request, request.user)
     if not remaining_memberships:
         logout(request)

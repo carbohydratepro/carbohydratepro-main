@@ -1,6 +1,7 @@
 """Isolated backup tests. Credentials and real storage are never needed."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -84,6 +85,7 @@ class BackupTests(unittest.TestCase):
             patch.object(backup, "read_config", return_value=(self.bucket, self.owner)),
             patch.object(backup, "production_container", return_value="fake"),
             patch.object(backup, "capture", return_value=b"fixture"),
+            patch.object(backup, "bundle", return_value=b"fixture"),
             patch.object(backup, "command", return_value=b"fake"),
             patch.object(backup, "upload") as upload,
             patch.object(backup, "check_restore") as drill,
@@ -122,11 +124,24 @@ class BackupTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("FIXTURE_CONTAINER"), "run test-db-backup.sh for Docker")
     def test_synthetic_recovery(self) -> None:
         data = backup.capture(os.environ["FIXTURE_CONTAINER"])
+        with tempfile.TemporaryDirectory() as source:
+            name = "cooking/21/fixture.jpg"
+            photo = Path(source) / name
+            photo.parent.mkdir(parents=True)
+            photo.write_bytes(b"synthetic recipe fixture")
+            cmd = [sys.executable, "-I", "-c", backup.COLLECT, source, str(backup.LIMIT)]
+            raw = subprocess.check_output(cmd)
+            data = backup.bundle(data, raw)
+            photo.with_suffix(".link").symlink_to(photo)
+            self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
         aad = backup.context(self.bucket, self.key)
         blob, _ = backup.seal(data, aad, self.folder)
         recovered = backup.decrypt(blob, aad, self.folder)
         self.assertEqual(data, recovered)
         backup.check_restore(recovered, os.environ["FIXTURE_IMAGE"])
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(backup.media_files(backup.split(recovered)[0], Path(out)), 1)
+            self.assertEqual((Path(out)/"media"/name).read_bytes(), b"synthetic recipe fixture")
 
 
 if __name__ == "__main__":

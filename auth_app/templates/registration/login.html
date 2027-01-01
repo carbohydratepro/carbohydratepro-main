@@ -7,6 +7,7 @@
 {% block meta_robots %}noindex, nofollow{% endblock %}
 
 <!-- コンテンツ -->
+{% load static %}
 {% block content %}
 <div class="container auth-page">
   <div class="row justify-content-center">
@@ -57,6 +58,13 @@
               <input type="hidden" name="next" value="{{ next }}" />
             {% csrf_token %}
           </form>
+          {% if not user.is_authenticated %}
+          <div data-webauthn="{% url 'passkey_action' %}">
+            <button type="button" class="btn btn-block btn-outline-primary mt-2" data-passkey-op="signin">パスキーで続ける</button>
+            <div role="status"></div>
+          </div>
+          <script defer src="{% static 'app/device.js' %}"></script>
+          {% endif %}
           
           <!-- パスワードリセットリンク -->
           <div class="text-center mt-3">

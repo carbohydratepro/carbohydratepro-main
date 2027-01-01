@@ -132,7 +132,7 @@ def is_login_locked(email: str | None, request: HttpRequest | None = None) -> bo
         failures = failures.filter(login_time__gt=last_success_time)
 
     if failures.count() >= threshold:
-        security_logger.warning(f'ロック中アカウントへのログイン試行: {email}')
+        security_logger.warning('ロック中アカウントへのログイン試行')
         return True
     return False
 
@@ -323,8 +323,15 @@ def get_active_account_user_ids(request: HttpRequest, group: AccountGroup) -> li
     memberships = {item.user_id: item for item in get_related_memberships(group)}
     active_user_ids: list[int] = []
     active_hashes: dict[str, str] = {}
+    from .models import DeviceVisit
+    denied = set()
+    if len(raw_user_ids) > 1 and request.session.get('browser_visit'):
+        denied = set(DeviceVisit.objects.filter(browser=request.session['browser_visit'], revoked=True)
+                     .values_list('user_id', flat=True))
     for raw_user_id in raw_user_ids:
         user_id = int(raw_user_id)
+        if user_id in denied:
+            continue
         membership = memberships.get(user_id)
         saved_hash = hashes.get(str(user_id))
         if membership is None or not saved_hash:
@@ -506,7 +513,7 @@ def record_login_failure(email: str | None, request: HttpRequest) -> None:
         user.save(update_fields=['login_attempt_count'])
 
     except User.DoesNotExist:
-        security_logger.warning(f'存在しないユーザーへのログイン試行: {email}')
+        security_logger.warning('存在しないユーザーへのログイン試行')
 
 
 def notify_admin_login(user: AbstractBaseUser, request: HttpRequest) -> None:
@@ -515,7 +522,7 @@ def notify_admin_login(user: AbstractBaseUser, request: HttpRequest) -> None:
         return
 
     username = user.username
-    email = user.email
+    email = "***@" + user.email.partition("@")[2]
     ip_address = get_client_ip(request)
     user_agent = request.META.get('HTTP_USER_AGENT', 'Unknown')
     login_time = timezone.localtime().strftime('%Y-%m-%d %H:%M:%S')
@@ -529,7 +536,7 @@ def notify_admin_login(user: AbstractBaseUser, request: HttpRequest) -> None:
 
     security_logger.warning(
         f'特権ユーザーログイン検知 | '
-        f'ユーザー: {username} ({email}) | '
+        f'ユーザーID: {user.pk} | '
         f'権限: {user_type_str} | '
         f'IPアドレス: {ip_address} | '
         f'User-Agent: {user_agent} | '
@@ -538,12 +545,12 @@ def notify_admin_login(user: AbstractBaseUser, request: HttpRequest) -> None:
 
     if getattr(settings, 'SEND_INSTANT_SECURITY_EMAIL', False):
         try:
-            subject = f'【セキュリティ警告】特権ユーザーログイン検知 - {username}'
+            subject = f'【セキュリティ警告】特権ユーザーログイン検知 - ID {user.pk}'
             message = f'''
 セキュリティ警告: 特権ユーザーのログインが検知されました。
 
 【ログイン情報】
-ユーザー名: {username}
+ユーザーID: {user.pk}
 メールアドレス: {email}
 権限: {user_type_str}
 IPアドレス: {ip_address}
@@ -563,6 +570,6 @@ User-Agent: {user_agent}
                 recipient_list=[recipient_email],
                 fail_silently=False,
             )
-            security_logger.info(f'即座のセキュリティ警告メールを送信しました: {username} -> {recipient_email}')
+            security_logger.info(f'即座のセキュリティ警告メールを送信しました: ID {user.pk}')
         except Exception as e:
-            security_logger.error(f'メール送信エラー: {str(e)}')
+            security_logger.error(f'メール送信エラー: {type(e).__name__}')

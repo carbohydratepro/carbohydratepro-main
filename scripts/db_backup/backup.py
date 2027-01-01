@@ -5,7 +5,10 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import io
 import json
+import time
+import zipfile
 import os
 import re
 import secrets
@@ -90,7 +93,7 @@ def decrypt(blob: bytes, aad: bytes, folder: Path, data_key: bytes | None = None
     return AESGCM(data_key).decrypt(nonce, ciphertext, aad + wrapped)
 
 
-def production_container() -> str:
+def production_container(service: str = "db") -> str:
     ids = (
         command(
             [
@@ -101,7 +104,7 @@ def production_container() -> str:
                 "--filter",
                 "label=com.docker.compose.project=carbohydratepro",
                 "--filter",
-                "label=com.docker.compose.service=db",
+                f"label=com.docker.compose.service={service}",
             ]
         )
         .decode()
@@ -128,7 +131,83 @@ def capture(container: str) -> bytes:
     return base64.b64encode(roles) + b"\n" + dump
 
 
+MEDIA = b"MEDIA1\n"
+LIMIT = 16 * 1024 * 1024
+# Read only the two application-owned image trees. Never follow links.
+COLLECT = """
+import io, os, stat, sys, zipfile
+from pathlib import Path
+root = Path(sys.argv[1])
+limit = int(sys.argv[2])
+out = io.BytesIO()
+def check(condition):
+    if not condition:
+        raise ValueError('invalid media')
+check(root.is_dir() and not root.is_symlink())
+with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_STORED) as archive:
+    for name in ('cooking','account_avatars'):
+        folder = root / name
+        check(not folder.is_symlink())
+        if not folder.exists():
+            continue
+        check(folder.is_dir())
+        def fail(error):
+            raise error
+        for parent, dirs, files, fd in os.fwalk(folder, onerror=fail, follow_symlinks=False):
+            for sub in dirs:
+                check(not (Path(parent)/sub).is_symlink())
+            for item in files:
+                info = os.stat(item, dir_fd=fd, follow_symlinks=False)
+                check(stat.S_ISREG(info.st_mode) and info.st_nlink == 1)
+                check(info.st_size + out.tell() <= limit and len(archive.filelist) < 4000)
+                with os.fdopen(os.open(item, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd), 'rb') as f:
+                    data = f.read(info.st_size + 1)
+                    check(len(data) == info.st_size)
+                archive.writestr(str((Path(parent) / item).relative_to(root)), data)
+check(out.tell() <= limit)
+sys.stdout.buffer.write(out.getvalue())
+"""
+
+
+def media_files(raw: bytes, destination: Path | None = None) -> int:
+    require(0 < len(raw) <= LIMIT)
+    seen = set()
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        for info in archive.infolist():
+            name = info.filename
+            parts = name.split("/")
+            require(parts[0] in {"cooking", "account_avatars"} and len(parts) > 1)
+            require(not any(p in {"", ".", ".."} for p in parts) and "\\" not in name)
+            require(name not in seen and len(seen) < 4000 and info.compress_type == zipfile.ZIP_STORED)
+            require(info.file_size == info.compress_size <= LIMIT)
+            seen.add(name)
+            data = archive.read(info)
+            if destination is not None:
+                target = destination / "media" / name
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                with target.open("xb") as f:
+                    f.write(data)
+                require(checksum(target.read_bytes()) == checksum(data))
+    return len(seen)
+
+
+def bundle(database: bytes, raw: bytes) -> bytes:
+    count = media_files(raw)
+    print(f"media verified files={count} bytes={len(raw)}", flush=True)
+    return MEDIA + len(raw).to_bytes(4, "big") + raw + database
+
+
+def split(payload: bytes) -> tuple[bytes | None, bytes]:
+    if not payload.startswith(MEDIA):
+        return None, payload
+    pos = len(MEDIA) + 4
+    size = int.from_bytes(payload[pos-4:pos], "big")
+    require(0 < size <= LIMIT and len(payload) > pos + size)
+    return payload[pos:pos+size], payload[pos+size:]
+
+
 def unpack(payload: bytes) -> tuple[bytes, bytes]:
+    _, payload = split(payload)
     encoded, dump = payload.split(b"\n", 1)
     roles = base64.b64decode(encoded, validate=True)
     require(b"ALTER ROLE" in roles and dump.startswith(b"PGDMP"))
@@ -136,10 +215,15 @@ def unpack(payload: bytes) -> tuple[bytes, bytes]:
 
 
 def check_restore(payload: bytes, image: str) -> None:
+    started = time.monotonic()
+    raw, _ = split(payload)
+    if raw is not None:
+        with tempfile.TemporaryDirectory() as tmp:
+            print(f"restored media files={media_files(raw, Path(tmp))} verified")
     _, dump = unpack(payload)
     result = command(["/bin/bash", str(HERE / "verify.sh"), image], dump).decode().strip()
     require(bool(re.fullmatch(r"tables=\d+ sequences=\d+ verified", result)))
-    print(result)
+    print(result, f"restore_seconds={time.monotonic()-started:.2f}")
 
 
 def s3(action: str, storage: tuple[str, str], key: str, extra: list[str]) -> dict[str, str]:
@@ -213,6 +297,9 @@ def recover(folder: Path, key: str, image: str, destination: Path | None) -> Non
         destination.mkdir(mode=0o700, exist_ok=False)
         (destination / "database.dump").write_bytes(dump)
         (destination / "roles.sql").write_bytes(roles)
+        raw, _ = split(payload)
+        if raw is not None:
+            media_files(raw, destination)
 
 
 def backup() -> None:
@@ -221,9 +308,21 @@ def backup() -> None:
     container = production_container()
     key = PREFIX + now.strftime("%Y%m%dT%H%M%SJST-") + secrets.token_hex(8) + ".aesgcm"
     aad = context(storage[0], key)
-    blob, ephemeral = seal(capture(container), aad, CONFIG)
+    data = capture(container)
+    failed = False
+    try:
+        web = production_container("gunicorn")
+        data = bundle(data, command(["docker", "exec", web, "python", "-I", "-c", COLLECT,
+                                     "/code/media", str(LIMIT)]))
+    except Exception:
+        failed = True
+    blob, ephemeral = seal(data, aad, CONFIG)
+    del data
     upload(storage, key, blob)
     print(f"S3 upload verified {key} bytes={len(blob)}", flush=True)
+    if failed:
+        print("Media collection failed, database-only backup saved", file=sys.stderr)
+        raise ValueError("Media failed")
     # Verify the exact uploaded bytes on the first successful run of each month.
     # No decryption key or S3 read permission is kept on the host.
     marker = STATE / "last-drill"

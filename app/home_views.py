@@ -102,6 +102,9 @@ def build_dashboard_context(user: Any) -> dict[str, Any]:
 
     return {
         'today': today,
+        'next_habit':next((h for h in habit_status if not h['completed']),None),
+        'next_task':next((t for t in today_items if t.status != 'completed' and
+                          (t.all_day or (t.end_date or t.start_date) >= timezone.now())),None),
         'today_tasks': today_tasks,
         'today_tasks_count': today_tasks_count,
         'habit_status': habit_status,
@@ -128,4 +131,9 @@ def build_dashboard_context(user: Any) -> dict[str, Any]:
 def dashboard(request: HttpRequest) -> HttpResponse:
     """統合ダッシュボードを表示する。"""
     context = build_dashboard_context(request.user)
+    from app.life.preferences import settings_for
+    from app.task.models import TempTaskItem
+    if 'todos' in settings_for(request)['summary']:
+        context['next_todo'] = (TempTaskItem.objects.filter(user=request.user)
+                                .exclude(status='done').only('title','status').first())
     return render(request, 'app/dashboard.html', context)

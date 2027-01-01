@@ -25,6 +25,7 @@
         <div class="ws-row">
           <button data-op="rename">名前変更</button>
           <button data-op="duplicate">複製</button>
+          <a class="btn btn-link" href="{% url 'drawing_history' diagram.public_id %}">履歴</a>
           <button data-op="delete">削除</button>
         </div>
       </article>

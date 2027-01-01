@@ -2,7 +2,7 @@
 {% load l10n %}
 {% block title %}週間献立 | Life management{% endblock %}
 {% block content %}
-<div class="container workspace-list life-diary py-3">
+<div class="container workspace-list life-diary meal-planner py-3">
   <div class="life-head"><h1 class="h3">週間献立</h1><a href="{{ journal }}" class="btn btn-link">ライフログへ</a></div>
   <form method="get" class="life-head mb-2">
     <span class="text-muted">{{ rows.0.0|date:"Y年n月j日" }} 〜 {{ rows.6.0|date:"n月j日" }}</span>
@@ -15,6 +15,11 @@
     <a href="{{ next }}" class="btn btn-outline-secondary">翌週</a>
   </nav>
   <a href="{% url 'life_weekly_list' %}?day={{ day|date:'Y-m-d' }}" class="btn btn-outline-primary life-to-basket mb-3">この週の材料をまとめる</a>
+  <form method="post" class="copy-week fast-row">
+    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+    <button class="btn btn-outline-primary" name="copy_previous" value="1">前週から空き枠にコピー</button>
+    <small>入力済みの献立はそのままです。</small>
+  </form>
   <form method="post" class="card card-body mb-3" id="life-meal">
     {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
     {{ form.non_field_errors }}
@@ -24,20 +29,26 @@
     </div>
     <small class="text-muted mt-2">同じ日・食事に保存すると料理を置き換えます。<a href="{% url 'cooking_create' %}">料理を登録</a></small>
   </form>
-  <form method="post" class="life-week">
-    {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
+  <form method="post" id="meal-remove">{% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}"></form>
+  <nav aria-label="献立の日を選択" class="meal-days">
+    {% if prior_day %}<a class="btn btn-link" href="{{ prior_day }}">‹ 前日</a>{% endif %}
+    <strong>{{ day|date:"n月j日" }}</strong>
+    {% if following_day %}<a class="btn btn-link" href="{{ following_day }}">翌日 ›</a>{% endif %}
+  </nav>
+  <div class="life-week">
     {% for date, slots in rows %}
-    <section class="card life-meal-day" {% if date == today %}aria-current="date" id="meal-today"{% endif %}>
+    <section class="card life-meal-day{% if date == day %} meal-focus{% endif %}" {% if date == today %}aria-current="date" id="meal-today"{% endif %}>
       <h2>{{ date|date:"n/j（D）" }}{% if date == today %} 今日{% endif %}</h2>
       {% for meal in slots %}
       <div><small>{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}</small>
         {% if meal %}<a data-meal-id="{{ meal.pk|unlocalize }}" href="{% url 'cooking_detail' meal.dish_id %}">{{ meal.dish.title }}</a>
-        <button class="btn btn-link" name="remove" value="{{ meal.pk|unlocalize }}" aria-label="{{ date|date:'n月j日' }}{{ meal.get_slot_display }}の{{ meal.dish.title }}を献立から外す">×</button>
+        <button type="button" class="btn btn-link meal-change" data-meal-day="{{ date|date:'Y-m-d' }}" data-slot="{{ forloop.counter0 }}" data-dish="{{ meal.dish_id|unlocalize }}" aria-label="{{ date|date:'n月j日' }}{{ meal.get_slot_display }}の料理を変更">変更</button>
+        <button form="meal-remove" class="btn btn-link" name="remove" value="{{ meal.pk|unlocalize }}" aria-label="{{ date|date:'n月j日' }}{{ meal.get_slot_display }}の{{ meal.dish.title }}を献立から外す">×</button>
         {% else %}<button class="btn btn-link" type="button" data-meal-day="{{ date|date:'Y-m-d' }}" data-slot="{{ forloop.counter0 }}" aria-label="{{ date|date:'n月j日' }}{% if forloop.first %}朝{% elif forloop.last %}夜{% else %}昼{% endif %}に料理を追加">＋ 追加</button>{% endif %}
       </div>
       {% endfor %}
     </section>
     {% endfor %}
-  </form>
+  </div>
 </div>
 {% endblock %}

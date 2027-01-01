@@ -13,6 +13,18 @@
       {% for key, name in themes %}<option value="{{ key }}" {% if key == theme %}selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
     {% if error %}<p class="text-danger" role="alert">{{ error }}</p>{% endif %}
+    <input type="hidden" name="customize" value="1">
+    <fieldset class="mb-3"><legend class="h5">今日の確認</legend>
+      <div class="home-choices">{% for key, label in summary_choices %}
+        <label><input type="checkbox" name="summary" value="{{ key }}" {% if key in home.summary %}checked{% endif %}>{{ label }}</label>
+      {% endfor %}</div>
+      <small>予定・習慣・買い物は、下のカード設定で表示している項目を使います。</small>
+    </fieldset>
+    <fieldset class="mb-3"><legend class="h5">PCのサイドバーに固定（3件まで）</legend>
+      <div class="home-choices">{% for key, item in choices %}
+        <label><input type="checkbox" name="sidebar" value="{{ key }}" {% if key in home.sidebar_keys %}checked{% endif %}>{{ item.1 }}</label>
+      {% endfor %}</div>
+    </fieldset>
     <fieldset class="life-tab-options mb-4">
       <legend class="h5">スマホの下部メニュー</legend>
       <p class="small text-muted">ホーム・登録・その他は固定です。選択中の画面を選ぶと位置が入れ替わります。残りは「その他」から開けます。</p>

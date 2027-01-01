@@ -271,7 +271,16 @@ def mark(request: HttpRequest) -> JsonResponse:
     if data.get('done') not in ('0', '1'):
         return error(INVALID)
     done, kind = data['done'] == '1', data.get('kind')
-    if kind == 'task':
+    if kind == 'todo':
+        row = TempTaskItem.objects.select_for_update().filter(user=user,pk=pk).first()
+        if not row:
+            return error(INVALID,404)
+        restore = data.get('restore')
+        if restore not in {v for v,_ in TempTaskItem._meta.get_field('status').choices} - {'done'}:
+            return error(INVALID)
+        row.status = 'done' if done else restore
+        row.save(update_fields=['status','updated_at'])
+    elif kind == 'task':
         start = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
         task = get_day_view_tasks(user, start, start.replace(hour=23, minute=59, second=59, microsecond=999999)).select_related(None).select_for_update().filter(pk=pk).first()
         if not task:
@@ -307,6 +316,13 @@ def action(request: HttpRequest) -> JsonResponse:
         return deliver(request, batch)
     if op in ('templates', 'template_save', 'template_delete', 'template_pin', 'template_up'):
         return templates(request, op)
+    if op == 'preview':
+        try:
+            pk = forms.IntegerField(min_value=1,max_value=2**63-1).clean(request.POST.get('id'))
+        except forms.ValidationError:
+            return error(INVALID)
+        row = Memo.objects.filter(user=request.user,pk=pk).values('title','content').first()
+        return JsonResponse(row) if row else error(INVALID,404)
     if op == 'search':
         return search(request)
     if op == 'options':

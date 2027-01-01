@@ -103,9 +103,12 @@ def edit_memo(request: HttpRequest, memo_id: int) -> HttpResponse:
     services.ensure_default_memo_types()
 
     if request.method == 'POST':
+        from app.life.history import payload, remember
+        before = payload(memo)
         form = MemoForm(request.POST, instance=memo, user=request.user)
         if form.is_valid():
             form.save()
+            remember(memo, before)
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'success': True})
             return redirect('memo_list')

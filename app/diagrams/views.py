@@ -126,8 +126,6 @@ def change(request: HttpRequest, uid, action: str) -> JsonResponse:
     with transaction.atomic():
         lock_owner(request.user)
         records = Diagram.objects.select_for_update()
-        if action == "save":
-            records = records.defer("document")
         diagram = get_object_or_404(records, user=request.user, public_id=uid)
         if request.headers.get("If-Match") != f'"{diagram.revision}"':
             return error("別の画面で更新されています。", 409)
@@ -142,7 +140,10 @@ def change(request: HttpRequest, uid, action: str) -> JsonResponse:
         if action == "rename":
             doc = dict(diagram.document, title=doc["title"])
             validate(doc)
+        from app.life.history import remember
+        before = diagram.document
         diagram.document, diagram.title = doc, doc["title"]
+        remember(diagram, before)
         diagram.revision += 1
         diagram.save(update_fields=["document", "title", "revision", "updated_at"])
         return result(diagram)

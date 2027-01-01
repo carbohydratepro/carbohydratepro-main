@@ -13,3 +13,5 @@ PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin
 */30 * * * * app python /code/scripts/run-cron-command.py calendar-sync >> /var/log/cron.log 2>&1
 
 # 空行が必要（cron仕様）
+
+15 4 * * * app python /code/scripts/run-cron-command.py history-cleanup >> /var/log/cron.log 2>&1

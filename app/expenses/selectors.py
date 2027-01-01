@@ -257,19 +257,17 @@ def get_year_date_range(year_str: str | None) -> tuple[datetime, datetime, int]:
 def build_monthly_chart_data(transactions_qs: QuerySet, year: int) -> str:
     """月別収入・支出グラフデータ（JSON文字列）を返す。"""
     month_labels = [f'{m}月' for m in range(1, 13)]
-    income_data: list[float] = []
-    expense_data: list[float] = []
-    for m in range(1, 13):
-        monthly_income = float(
-            transactions_qs.filter(date__month=m, transaction_type='income')
-            .aggregate(Sum('amount'))['amount__sum'] or 0
-        )
-        monthly_expense = float(
-            transactions_qs.filter(date__month=m, transaction_type='expense')
-            .aggregate(Sum('amount'))['amount__sum'] or 0
-        )
-        income_data.append(monthly_income)
-        expense_data.append(monthly_expense)
+    income_data = [0.0] * 12
+    expense_data = [0.0] * 12
+    rows = (transactions_qs.filter(date__year=year)
+            .order_by().annotate(bucket=TruncMonth('date', tzinfo=timezone.get_current_timezone()))
+            .values('bucket').annotate(
+                incoming=Sum('amount', filter=Q(transaction_type='income')),
+                outgoing=Sum('amount', filter=Q(transaction_type='expense'))))
+    for row in rows:
+        index = row['bucket'].month - 1
+        income_data[index] = float(row['incoming'] or 0)
+        expense_data[index] = float(row['outgoing'] or 0)
 
     return json.dumps({
         'labels': month_labels,

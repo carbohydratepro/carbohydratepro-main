@@ -253,3 +253,76 @@ a.report-line:hover,a.report-line:focus-visible { background:var(--color-surface
 .life-sheet .manage-pin button:first-child{width:100%;text-align:left}
 #lifeBatch textarea{min-height:120px;height:min(38dvh,260px);font-size:1rem}
 #lifeBatch .life-foot button{white-space:nowrap}
+
+/* Keep the most frequent actions within thumb reach. */
+.day-brief{border:1px solid var(--color-border);border-radius:14px;margin-bottom:16px;padding:4px 16px;background:var(--color-surface)}
+.day-head,.day-items>div,.home-choices label,.meal-days{display:flex;align-items:center;gap:8px}
+.day-head h2{font-weight:700;font-size:1.125rem;margin:0 auto 0 0}
+.day-head a,.day-head button,.day-items a,.home-choices label,.meal-days a,.revision-page summary{min-height:44px;display:inline-flex;align-items:center}
+.day-head a,.day-head button{font-size:.875rem;padding:2px 4px}
+.day-items,.home-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.day-items>div{border-top:1px solid var(--color-border);min-width:0}
+.day-items a{min-width:3.6rem;font-weight:600;font-size:.875rem}
+.day-items span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1;min-width:0}
+.day-items>div:has([aria-pressed=true]) span{text-decoration:line-through;color:var(--color-text-muted)}
+.day-items button.life-mark{margin:0}
+.home-choices label{margin:0!important;font-weight:400;overflow-wrap:anywhere}
+.home-choices input{width:18px;height:18px;flex:none}
+.home-preview[hidden],.fast-pins[hidden]{display:none!important}
+.home-preview{display:none}
+.home-preview pre,.revision-page pre{font:inherit;white-space:pre-wrap;color:inherit;overflow-wrap:anywhere;overflow-y:auto}
+@media(min-width:1200px){
+ .dashboard-page:has(.home-preview:not([hidden])){margin-left:0!important;max-width:calc(100% - 30vw)!important}
+ .home-preview{position:fixed;right:16px;top:calc(var(--topbar-height) + 16px);bottom:20px;width:28vw;display:flex;z-index:2;overflow:auto;overflow-wrap:anywhere;box-shadow:0 6px 22px #16283b14}
+ .home-preview button{align-self:flex-end}
+ .home-preview pre{flex:1}
+}
+.app-sidebar .side-pin{font-weight:600}
+.meal-days{display:none}
+.life-meal-day .meal-inline{grid-column:1/-1;width:100%;min-width:0}
+.life-meal-day>div>a{min-width:0;overflow-wrap:anywhere}
+.life-meal-day>div:has(.meal-change){flex-wrap:wrap;gap:4px}
+.life-meal-day>div .meal-change{padding:4px;font-size:.875rem}
+.life-meal-day>div .meal-change+button{margin-left:0}
+.life-meal-day:has(.meal-inline){border-color:var(--color-primary)}
+.revision-page .form-control{width:auto;max-width:100%;min-width:0}
+.revision-compare{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.revision-compare .card{min-width:0;overflow-wrap:anywhere;display:block}
+.revision-compare canvas{background:#fff;border-radius:6px;display:block;width:100%;height:auto;margin-top:12px}
+.revision-compare pre{max-height:55vh;margin:12px 0 0;padding:8px 0}
+.revision-compare summary{display:list-item;font-size:1.125rem;cursor:pointer}
+@media(min-width:992px){.revision-compare{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767.98px){
+ .day-brief{padding:4px 10px;margin-bottom:12px}
+ .day-head{flex-wrap:wrap;gap:4px}
+ .day-items{grid-template-columns:minmax(0,1fr)}
+ .day-items span{font-size:.9375rem}
+ .app-bottomnav .dropup .quick-more.show{
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;width:min(96vw,28rem);min-width:0;
+   max-height:calc(100dvh - var(--topbar-height) - var(--bottomnav-height) - env(safe-area-inset-bottom) - 16px);
+   overflow-y:auto;overscroll-behavior:contain;border-radius:16px 16px 8px 8px;
+   position:fixed!important;left:auto!important;right:2vw!important;top:auto!important;
+   bottom:calc(var(--bottomnav-height) + env(safe-area-inset-bottom) + 4px)!important;transform:none!important
+ }
+ .app-bottomnav .quick-more .dropdown-item{white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;min-height:48px;padding:8px}
+ .quick-more .dropdown-divider{grid-column:1/-1;margin:4px}
+ .meal-planner{display:flex;flex-direction:column}
+ .meal-days{display:flex;justify-content:space-between;order:1}
+ .meal-planner .life-week{order:2}
+ .meal-planner #life-meal{order:3}
+ .meal-planner .copy-week,.meal-planner .life-to-basket{order:4}
+ .meal-focus{order:-1}
+ .meal-planner>.life-head{margin-bottom:4px!important}
+ .meal-planner .life-meal-day{gap:4px}
+ .meal-planner .life-meal-day>div:has(.meal-change)>a{flex:1}
+}
+
+@media(max-width:430px){
+ .meal-planner>form[method=get].life-head{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+ .meal-planner>form[method=get].life-head .form-control{width:100%!important;max-width:100%;min-width:0}
+ .meal-planner .meal-days{margin-top:4px}
+ .meal-planner .life-head h1{margin-bottom:0}
+ .meal-planner #life-meal{padding:12px}
+ .meal-planner .life-meal-fields input[type=date]{min-width:0}
+ .day-items>div{font-size:1rem}
+}

@@ -259,7 +259,7 @@ test("E2E-LIFE-010 週間献立の同一材料をまとめて買い物に追加�
 test("E2E-LIFE-011 年間から月間・日記に移動し、縦画面で再確認する", async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#e2e-life-011
   await login(page, getCredentialsOrSkip());
-  await page.getByRole("link", { name: "生活レポート", exact:true }).click();
+  await page.getByLabel("暮らしの記録").getByRole("link", { name: "生活レポート", exact:true }).click();
   await page.getByRole("link", { name: "年間", exact:true }).click();
   await expect(page.locator("a.report-line")).toHaveCount(12);
   await page.locator("a.report-line").nth(1).click();

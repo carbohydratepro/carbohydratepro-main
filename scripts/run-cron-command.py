@@ -6,6 +6,7 @@ import sys
 
 
 COMMANDS = {
+    "history-cleanup": ["prune_edit_history"],
     "recurring": ["execute_recurring_payments"],
     "security-urgent": ["check_security_log", "--urgent"],
     "security-daily": ["check_security_log", "--hours", "24"],

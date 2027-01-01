@@ -54,6 +54,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
     function draw(message = ''): void {
         if (editing && !locked) return;
         const count = pending().length;
+        document.querySelectorAll('[data-pending-count]').forEach(node=>node.textContent=String(count));
         recover.hidden = !saved().length;
         recover.disabled = syncing || !navigator.onLine;
         panel.hidden = !count && navigator.onLine;

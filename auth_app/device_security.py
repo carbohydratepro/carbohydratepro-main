@@ -77,6 +77,9 @@ class DeviceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        # Local Django static handler mirrors the public Nginx asset location.
+        if settings.DEBUG and request.path_info.startswith(settings.STATIC_URL):
+            return self.get_response(request)
         if request.user.is_authenticated:
             if not remember(request, request.user):
                 logout(request)

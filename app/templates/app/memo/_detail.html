@@ -15,6 +15,6 @@
     <div class="memo-full-content" data-raw-id="memo-document-source">{% if not fragment %}{{ memo.content|linebreaksbr }}{% endif %}</div>
     <textarea id="memo-document-source" class="d-none memo-raw-src">{{ memo.content }}</textarea>
   </article>
-  {% if not is_demo %}<a href="{% url 'life_from' 'noteplan' memo.pk %}" class="btn btn-outline-secondary mt-2">予定にする</a> <a href="{% url 'life_from' 'note' memo.pk %}" class="btn btn-outline-secondary mt-3">ToDoにする</a>{% endif %}
+  {% if not is_demo %}<a href="{% url 'memo_history' memo.pk %}" class="btn btn-outline-secondary mt-2">変更履歴</a> <a href="{% url 'life_from' 'noteplan' memo.pk %}" class="btn btn-outline-secondary mt-2">予定にする</a> <a href="{% url 'life_from' 'note' memo.pk %}" class="btn btn-outline-secondary mt-3">ToDoにする</a>{% endif %}
 {% if not fragment %}  <a class="btn btn-link mt-3 px-0" href="{{ back_url }}">フォルダーへ戻る</a>{% endif %}
 </div>

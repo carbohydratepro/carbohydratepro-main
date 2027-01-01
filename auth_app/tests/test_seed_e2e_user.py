@@ -17,7 +17,7 @@ class SeedE2EUserTest(TestCase):
             for _ in range(2):
                 call_command(
                     "seed_e2e_user", email=email, username=username,
-                    password=token_urlsafe(), stdout=StringIO(),
+                    password="X" + token_urlsafe(), stdout=StringIO(),
                 )
             user = get_user_model().objects.get(email=email)
             self.assertEqual(PaymentMethod.objects.filter(user=user, name="E2E現金").count(), 1)

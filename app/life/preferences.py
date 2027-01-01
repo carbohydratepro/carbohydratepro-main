@@ -34,11 +34,20 @@ def valid_tabs(keys):
             all(isinstance(k, str) and k in TABS for k in keys) and len(set(keys)) == 3)
 
 
+DEFAULT_SIDE = ['life_meals', 'life_journal', 'life_report']
+SUMMARY = {'todos':'未完了のToDo', 'next':'この後の予定', 'checks':'習慣と買い物', 'pending':'未送信件数'}
+
+
 def navigation(pref):
     keys = pref.navigation if pref and valid_tabs(pref.navigation) else DEFAULT_TABS
+    side = pref.sidebar if pref and isinstance(pref.sidebar,list) else DEFAULT_SIDE
+    side = [key for key in side if isinstance(key,str) and key in TABS][:3]
     return {
+        'side': [(key,TABS[key][1],TABS[key][2]) for key in side],
+        'sidebar_keys': side,
+        'summary': pref.summary if pref and isinstance(pref.summary,list) else list(SUMMARY),
         'tabs': [(key, *TABS[key]) for key in keys],
-        'more': [(key, label) for key, (_, label, _) in TABS.items() if key not in keys],
+        'more': [(key, TABS[key][1]) for key in dict.fromkeys([*side,*TABS]) if key not in keys],
     }
 
 
@@ -64,18 +73,24 @@ def appearance(request: HttpRequest) -> HttpResponse:
     if request.method == 'POST':
         if request.POST.get('owner') != str(request.user.pk):
             return HttpResponse('アカウントを確認してください。', status=409)
+        side = list(dict.fromkeys(request.POST.getlist('sidebar')))
+        summary = request.POST.getlist('summary')
         keys = request.POST.getlist('order')
         visible = set(request.POST.getlist('show'))
         theme = request.POST.get('theme')
         tabs = request.POST.getlist('navigation')
         if request.POST.get('reset') == '1':
             HomePreference.objects.filter(user=request.user).delete()
+        elif len(side)>3 or set(side)-TABS.keys() or set(summary)-SUMMARY.keys():
+            error = '固定する画面は3件まで選択できます。'
         elif 'navigation' in request.POST and not valid_tabs(tabs):
             error = '下部メニューには異なる画面を3つ選んでください。'
         elif sorted(keys) != sorted(CARDS) or not visible or visible - CARDS.keys() or theme not in THEMES:
             error = '表示するカードを1つ以上選んでください。'
         else:
             changes = {'theme': theme, 'cards': [key for key in keys if key in visible]}
+            if 'customize' in request.POST:
+                changes.update(sidebar=side,summary=summary)
             if tabs:
                 changes['navigation'] = tabs
             HomePreference.objects.update_or_create(user=request.user, defaults=changes)
@@ -84,6 +99,7 @@ def appearance(request: HttpRequest) -> HttpResponse:
             return redirect('dashboard')
     keys = current['cards'] + [k for k in CARDS if k not in current['cards']]
     return render(request, 'app/life/appearance.html', {
+        'summary_choices':SUMMARY.items(), 'home':current,
         'choices': TABS.items(), 'selected_tabs': current['tabs'],
         'rows': [(key, CARDS[key], key in current['cards']) for key in keys],
         'theme': current['theme'], 'themes': THEMES.items(), 'error': error,

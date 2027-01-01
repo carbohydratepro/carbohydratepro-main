@@ -130,6 +130,17 @@ def meals(request: HttpRequest) -> HttpResponse:
         field.widget.attrs['class'] = 'form-control'
     if request.method == 'POST':
         lock_owner(request)
+        if request.POST.get('copy_previous') == '1':
+            used = set(MealPlan.objects.filter(user=user,day__in=dates).values_list('day','slot'))
+            prior = MealPlan.objects.filter(user=user,dish__user=user,day__gte=first-timedelta(days=7),day__lt=first)
+            copies = []
+            for old in prior:
+                new_day = old.day + timedelta(days=7)
+                if (new_day,old.slot) not in used and 1900 <= new_day.year <= 9998:
+                    copies.append(MealPlan(user=user, day=new_day, slot=old.slot, dish_id=old.dish_id))
+            MealPlan.objects.bulk_create(copies)
+            messages.success(request, f'前週から空き枠に{len(copies)}件をコピーしました。')
+            return redirect(target('life_meals',day))
         if 'remove' in request.POST:
             try:
                 pk = forms.IntegerField(min_value=1, max_value=2**63-1).clean(request.POST['remove'])
@@ -157,6 +168,8 @@ def meals(request: HttpRequest) -> HttpResponse:
         week[meal.day][meal.slot] = meal
     rows = [(day, [week[day].get(key) for key in ('morning', 'noon', 'evening')]) for day in dates]
     return render(request, 'app/life/meals.html', {
+        'prior_day':target('life_meals',day-timedelta(days=1)) if day.year>1900 else '',
+        'following_day':target('life_meals',day+timedelta(days=1)) if day.year<9998 else '',
         'rows': rows, 'form': form, 'today': timezone.localdate(), 'day': day, 'journal': target('life_journal', day),
         'previous': target('life_meals', first - timedelta(days=7)), 'next': target('life_meals', first + timedelta(days=7)),
     })

@@ -12,6 +12,8 @@
     </div>
 
     {% if not is_demo %}
+    {% life_settings as home %}
+    {% include 'app/life/today.html' %}
     {% quick_pins as pins %}
     <nav class="fast-pins" aria-label="ホームに固定した定型" data-home-pins {% if not pins %}hidden{% endif %}>
     {% for pin in pins %}<button type="button" class="btn btn-outline-primary" data-pin="{{ pin.pk|unlocalize }}">★ {{ pin.title }}</button>{% endfor %}
@@ -25,6 +27,10 @@
     {% endif %}
     {% life_settings as home %}
     <div class="row">
+    <aside class="home-preview card card-body" hidden aria-label="メモのプレビュー">
+        <button type="button" class="btn btn-link" data-preview-close>閉じる</button>
+        <h2 class="h5"></h2><pre></pre><a class="btn btn-outline-primary">メモを開く</a>
+    </aside>
     {% for card in home.cards %}
     {% if card == 'context' %}
     <div class="col-12">
@@ -201,7 +207,8 @@
                     {% for memo in recent_memos %}
                     <li class="list-group-item py-2 d-flex align-items-center">
                         <span class="badge mr-2" style="background-color: {{ memo.memo_type.color }}; color: #fff;">{{ memo.memo_type.name }}</span>
-                        <span class="text-truncate">{{ memo.title }}</span>
+                        {% if is_demo %}<span class="text-truncate">{{ memo.title }}</span>
+                        {% else %}<a class="text-truncate" data-preview-memo="{{ memo.pk|unlocalize }}" href="{% url 'memo_detail' memo.pk %}">{{ memo.title }}</a>{% endif %}
                         {% if memo.is_favorite %}
                         <i class="fas fa-star text-warning ml-auto"></i>
                         {% endif %}

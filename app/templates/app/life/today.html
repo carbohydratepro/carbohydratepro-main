@@ -1,0 +1,36 @@
+{% load l10n %}
+{% if home.summary %}
+<section class="day-brief" aria-label="今日の確認">
+  <div class="day-head">
+    <h2>今日</h2>
+    {% if 'pending' in home.summary %}<button type="button" class="btn btn-link" data-show-pending>未送信 <span data-pending-count>0</span>件</button>{% endif %}
+    <a href="{% url 'life_journal' %}">振り返る ›</a>
+  </div>
+  <div class="day-items">
+    {% if 'next' in home.summary and 'tasks' in home.cards %}
+    <div><a href="{% url 'task_list' %}?view_mode=day&target_date={{ today|date:'Y-m-d' }}">予定</a>
+      {% if next_task %}<span>{% if next_task.all_day %}終日{% else %}{{ next_task.start_date|date:"H:i" }}{% endif %}　{{ next_task.title }}</span>
+      {% if not next_task.is_external %}<button type="button" class="life-mark" data-mark="task" data-id="{{ next_task.pk|unlocalize }}" data-restore="{{ next_task.status }}" aria-pressed="false" aria-label="予定を完了"></button>{% endif %}
+      {% else %}<span>この後の予定なし</span>{% endif %}
+    </div>{% endif %}
+    {% if 'todos' in home.summary %}
+    <div><a href="{% url 'temp_task_board' %}">ToDo</a>
+      {% if next_todo %}<span>{{ next_todo.title }}</span>
+      <button type="button" class="life-mark" data-mark="todo" data-id="{{ next_todo.pk|unlocalize }}" data-restore="{{ next_todo.status }}" aria-pressed="false" aria-label="ToDoを完了"></button>
+      {% else %}<span>未完了なし</span>{% endif %}
+    </div>{% endif %}
+    {% if 'checks' in home.summary and 'habits' in home.cards %}
+    <div><a href="{% url 'habit_dashboard' %}">習慣</a>
+      {% if next_habit %}<span>{{ next_habit.title }}</span>
+      <button type="button" class="life-mark" data-mark="habit" data-id="{{ next_habit.id|unlocalize }}" aria-pressed="false" aria-label="習慣を記録"></button>
+      {% else %}<span>未完了なし</span>{% endif %}
+    </div>{% endif %}
+    {% if 'checks' in home.summary and 'shopping' in home.cards %}
+    <div><a href="{% url 'shopping_list' %}">買い物</a>
+      {% if shopping_items %}<span>{{ shopping_items.0.title }}</span>
+      <button type="button" class="life-mark" data-mark="shopping" data-id="{{ shopping_items.0.pk|unlocalize }}" data-low="{{ shopping_items.0.status }}" aria-pressed="false" aria-label="購入済みにする"></button>
+      {% else %}<span>未購入なし</span>{% endif %}
+    </div>{% endif %}
+  </div>
+</section>
+{% endif %}

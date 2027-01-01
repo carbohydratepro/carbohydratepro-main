@@ -407,6 +407,10 @@
         results.replaceChildren();
         message.textContent = '';
     });
+    document.addEventListener('click', event => {
+        if (event.target.closest('[data-show-pending]'))
+            openQuick(false);
+    });
     const filters = Array.from(sheet.querySelectorAll('[data-filter]'));
     sheet.querySelector('[data-reset-filter]').addEventListener('click', () => {
         filters.forEach(x => x.value = '');
@@ -631,7 +635,15 @@
         try {
             await call('mark', { kind: b.dataset.mark, id: b.dataset.id, day: home.dataset.lifeDay,
                 done: done ? '1' : '0', restore: b.dataset.restore || '' });
-            b.setAttribute('aria-pressed', String(done));
+            home.querySelectorAll('button[data-mark]').forEach(peer => {
+                var _a;
+                if (peer.dataset.id !== b.dataset.id || peer.dataset.mark !== b.dataset.mark)
+                    return;
+                peer.setAttribute('aria-pressed', String(done));
+                const badge = (_a = peer.parentElement) === null || _a === void 0 ? void 0 : _a.querySelector('[data-done-label]');
+                if (badge)
+                    badge.hidden = !done;
+            });
             const badge = (_a = b.parentElement) === null || _a === void 0 ? void 0 : _a.querySelector('[data-done-label]');
             if (badge)
                 badge.hidden = !done;
@@ -706,18 +718,26 @@
         window.addEventListener('beforeunload', protect);
         (_a = diary.form) === null || _a === void 0 ? void 0 : _a.addEventListener('submit', () => window.removeEventListener('beforeunload', protect));
     }
+    const version = document.querySelector('[data-current-version]');
+    if (version && matchMedia('(min-width: 992px)').matches)
+        version.open = true;
     const planner = document.querySelector('#life-meal');
     if (!planner)
         return;
-    (_b = document.querySelector('.life-week')) === null || _b === void 0 ? void 0 : _b.addEventListener('submit', e => {
+    (_b = document.querySelector('#meal-remove')) === null || _b === void 0 ? void 0 : _b.addEventListener('submit', e => {
         if (e instanceof SubmitEvent && e.submitter instanceof HTMLButtonElement &&
             !window.confirm(e.submitter.getAttribute('aria-label') + '。よろしいですか？'))
             e.preventDefault();
     });
     document.querySelectorAll('[data-meal-day]').forEach(button => {
         button.onclick = () => {
+            var _a;
             planner.querySelector('[name=day]').value = button.dataset.mealDay;
             planner.querySelector('[name=slot]').selectedIndex = Number(button.dataset.slot);
+            const field = planner.querySelector('[name=dish]');
+            field.value = button.dataset.dish || '';
+            (_a = button.closest('section')) === null || _a === void 0 ? void 0 : _a.append(planner);
+            planner.classList.add('meal-inline');
             planner.scrollIntoView({ block: 'center' });
             planner.querySelector('[name=dish]').focus({ preventScroll: true });
         };
@@ -846,3 +866,59 @@ document.addEventListener('click', event => {
         purchase.href = path.href;
     }
 });
+(() => {
+    let origin = null;
+    let requestId = 0;
+    function close() {
+        const aside = document.querySelector('.home-preview');
+        if (aside)
+            aside.hidden = true;
+        ++requestId;
+        origin === null || origin === void 0 ? void 0 : origin.focus({ preventScroll: true });
+        origin = null;
+    }
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && origin && !document.querySelector('dialog[open],.modal.show'))
+            close();
+    });
+    document.addEventListener('click', async (e) => {
+        if (!(e.target instanceof Element))
+            return;
+        if (e.target.closest('[data-preview-close]')) {
+            close();
+            return;
+        }
+        const link = e.target.closest('a[data-preview-memo]');
+        if (!link || e.ctrlKey || e.metaKey || e.shiftKey || !matchMedia('(min-width:1200px)').matches)
+            return;
+        const sheet = document.querySelector('#lifeQuick');
+        const aside = document.querySelector('.home-preview');
+        const token = sheet === null || sheet === void 0 ? void 0 : sheet.querySelector('[name=csrfmiddlewaretoken]');
+        if (!sheet || !aside || !token)
+            return;
+        e.preventDefault();
+        origin = link;
+        const id = ++requestId;
+        aside.hidden = false;
+        aside.querySelector('h2').textContent = link.textContent;
+        const pre = aside.querySelector('pre');
+        pre.textContent = '読み込み中…';
+        aside.querySelector('a').href = link.href;
+        aside.querySelector('button').focus({ preventScroll: true });
+        try {
+            const r = await fetch(sheet.dataset.url, { method: 'POST', redirect: 'error', cache: 'no-store', mode: 'same-origin',
+                body: new URLSearchParams({ csrfmiddlewaretoken: token.value, owner: sheet.dataset.account, op: 'preview', id: link.dataset.previewMemo }) });
+            if (!r.ok)
+                throw Error();
+            const data = await r.json();
+            if (requestId !== id)
+                return;
+            aside.querySelector('h2').textContent = data.title;
+            pre.textContent = data.content;
+        }
+        catch (_a) {
+            if (requestId === id)
+                pre.textContent = '表示できませんでした。再読み込みしてください。';
+        }
+    });
+})();

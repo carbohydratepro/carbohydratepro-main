@@ -217,7 +217,7 @@ test("E2E-WS-006 一覧で複製と名前変更、再ログイン、複数タブ
   await card.getByRole("button", { name: "名前変更" }).click();
   await page.getByLabel("図の名前", { exact: true }).fill(name + "-改");
   await button(page, "変更").click();
-  await expect(card.getByRole("link")).toHaveText(name + "-改");
+  await expect(card.getByRole("link",{name:name+"-改",exact:true})).toHaveText(name + "-改");
   await card.getByRole("button", { name: "複製" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "複製" }).click();
   await saved(page);
@@ -291,4 +291,26 @@ test("E2E-WS-008 新規図の応答消失後は復帰しても自動で重複作
   await page.getByRole("dialog").getByRole("button", { name: /破棄/ }).click();
   await expect(page.getByRole("article").filter({ hasText: name })).toHaveCount(1);
   await remove(page, name);
+});
+
+test("E2E-WS-009 更新前の図を比較して新しい図に復元する",async({page})=>{
+  const name = uniqueName("history");
+  await start(page,name);
+  await button(page,"追加").click();
+  await button(page,"四角").click();
+  await canvas(page).click({position:{x:220,y:190}});
+  await saved(page);
+  await page.getByLabel("図の名前").fill(name+"-v2");
+  await page.getByLabel("図の名前").press("Enter");
+  await saved(page);
+  await page.goto(base);
+  await page.getByRole("article").filter({hasText:name+"-v2"}).getByRole("link",{name:"履歴"}).click();
+  const earlier = page.locator("[data-source=old-drawing]");
+  await expect(earlier).toBeVisible();
+  await expect.poll(()=>earlier.evaluate((c:HTMLCanvasElement)=>c.getContext("2d")!.getImageData(0,0,c.width,c.height).data.some(n=>n>0))).toBeTruthy();
+  await page.setViewportSize({width:320,height:650});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await button(page,"別の図として復元").click();
+  await expect(page.getByLabel("図の名前")).toHaveValue(name+"（復元）");
+  await remove(page,name);
 });

@@ -3,9 +3,11 @@ from django.views.generic import RedirectView
 from . import views
 from .life import actions, links, preferences, overview, weekly, reports
 from .memo import directory_views as memo_directory_views
-
+from .life.history import history
 
 urlpatterns = [
+    path('life/history/memo/<int:source>/', history, {'kind':'memo'}, name='memo_history'),
+    path('life/history/diagram/<uuid:source>/', history, {'kind':'diagram'}, name='drawing_history'),
     path('workspace/', include('app.diagrams.urls')),
     path('', RedirectView.as_view(url='home/', permanent=False), name='app_root'),
     # ホーム（統合ダッシュボード）

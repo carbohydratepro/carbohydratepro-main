@@ -139,6 +139,8 @@ class HomePreference(models.Model):
     theme = models.CharField(max_length=8, default='light')
     cards = models.JSONField(default=list)
     navigation = models.JSONField(null=True, blank=True)
+    sidebar = models.JSONField(null=True, blank=True)
+    summary = models.JSONField(null=True, blank=True)
 
 
 class QuickTemplate(models.Model):
@@ -183,3 +185,17 @@ class MealPlan(models.Model):
     class Meta:
         ordering = ['day', 'pk']
         constraints = [models.UniqueConstraint(fields=['user', 'day', 'slot'], name='unique_meal_slot')]
+
+class EditHistory(models.Model):
+    memo = models.ForeignKey(Memo, on_delete=models.CASCADE, null=True)
+    diagram = models.ForeignKey(Diagram, on_delete=models.CASCADE, null=True)
+    saved = models.DateTimeField(auto_now_add=True, db_index=True)
+    size = models.PositiveIntegerField()
+    data = models.JSONField()
+
+    class Meta:
+        ordering = ['-pk']
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(memo__isnull=True, diagram__isnull=False) |
+                       models.Q(memo__isnull=False, diagram__isnull=True)),
+            name='history_single_source')]

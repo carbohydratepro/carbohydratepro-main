@@ -51,7 +51,7 @@ test.describe("主要CRUDとAPI", () => {
     const title = uniqueName("e2e-shopping");
 
     await page.goto("/carbohydratepro/shopping/");
-    await page.getByRole("button", { name: /追加/ }).click();
+    await page.getByRole("button", { name: "商品を追加", exact: true }).click();
     const modal = page.locator("#createShoppingModal");
     await expect(modal.getByRole("heading", { name: "商品新規追加" })).toBeVisible();
     await modal.locator('[name="title"]').fill(title);

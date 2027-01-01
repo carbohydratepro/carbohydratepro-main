@@ -27,7 +27,7 @@
                     <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
                 </button>
                 <div class="dropdown-menu dropdown-menu-right">
-                {% if is_demo %}<button type="button" class="dropdown-item page-secondary-action" onclick="requireDemoLogin()">家計簿に記録</button>{% else %}<a class="dropdown-item page-secondary-action" href="{% url 'life_link' 'receipt' %}">家計簿に記録</a>{% endif %}
+                {% if is_demo %}<button type="button" class="dropdown-item page-secondary-action" onclick="requireDemoLogin()">家計簿に記録</button>{% else %}<a class="dropdown-item page-secondary-action" data-purchase href="{% url 'life_link' 'receipt' %}">家計簿に記録</a>{% endif %}
                     <button type="button" class="dropdown-item page-secondary-action bulk-toggle-btn" data-bulk-toggle aria-pressed="false">
                         <i class="fas fa-check-square"></i> 選択
                     </button>
@@ -35,6 +35,10 @@
             </div>
         </div>
     </div>
+    {% if not is_demo %}<div class="fast-row">
+      <button type="button" data-batch="shopping" class="btn btn-outline-primary">まとめて追加</button>
+      <a class="btn btn-link" data-purchase href="{% url 'life_link' 'receipt' %}">購入分を記録</a>
+    </div>{% endif %}
     <div class="collapse mb-2" id="shoppingDescription">
         <div class="alert alert-info py-1 mb-1 small">買い物リストを作成・管理します。長押し（0.5秒）で削除、ダブルタップで編集できます。</div>
     </div>

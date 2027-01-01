@@ -81,6 +81,8 @@ function boardCanLeave(): boolean {
 
 function boardRefreshControls(): void {
     document.getElementById('boardSaveRetry')!.hidden = !tasks.some(t => t.savedState === 'error');
+    const batch = document.querySelector<HTMLButtonElement>('[data-batch="todo"]');
+    if (batch) { batch.dataset.set = currentSetId == null ? '' : String(currentSetId); batch.disabled = boardLoading || boardMutation; }
     const unavailable = boardLoading || boardMutation || currentSetId === null || !document.getElementById('boardRetry')!.hidden;
     document.getElementById('kanbanBoard')!.setAttribute('aria-busy', String(boardLoading));
     document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('.kanban-input, .kanban-add-btn').forEach(el => {
@@ -832,6 +834,18 @@ function createTaskCard(task: TempTask): HTMLElement {
             <i class="fas fa-trash-alt" aria-hidden="true"></i> 削除
         </button>
     `;
+    const plan = document.querySelector<HTMLAnchorElement>('[data-plan-link]');
+    if (plan && task.serverId && task.status !== 'done') {
+        const link = document.createElement('a');
+        link.className = 'plan-row';
+        link.setAttribute('aria-label', task.title+'を予定にする');
+        link.title = '予定にする';
+        link.href = plan.href+'?todo='+task.serverId;
+        const icon = document.createElement('i');
+        icon.className = 'far fa-calendar-plus';
+        link.append(icon);
+        card.append(link);
+    }
     card.querySelector('.kanban-task-text')!.addEventListener('click', () => openBoardTaskEditor(task.localId));
     card.querySelector('.board-complete')!.addEventListener('click', () => {
         void moveTask(task.localId, task.status === 'done' ? 'todo' : 'done').then(() => boardFeedback(task.savedState === 'saved' ? '状態を更新しました。' : '保存できませんでした。再試行してください。'));

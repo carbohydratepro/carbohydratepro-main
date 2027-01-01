@@ -16,9 +16,15 @@
       <p role="status">未完了のToDoがありません。</p>
     {% else %}
       {{ form.non_field_errors }}
-      {% for field in form %}
+      {% for hidden in form.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+      {% for field in form.visible_fields %}
+        {% if field.name == 'additional' %}<details class="mb-2" {% if field.errors %}open{% endif %}><summary>複数のToDoを選択</summary>{% endif %}
         <div class="form-group">
-          {{ field.label_tag }}{{ field.errors }}{{ field }}
+          {% if field.name == 'keep' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field.errors }}{{ field }}{% endif %}
+          {% if field.name == 'day' %}<div class="fast-row">
+            <button type="button" class="btn btn-outline-primary" data-plan-day="{{ today|date:'Y-m-d' }}">今日</button>
+            <button type="button" class="btn btn-outline-primary" data-plan-day="{{ nearby|date:'Y-m-d' }}">{% if kind == 'receipt' %}昨日{% else %}明日{% endif %}</button>
+          </div>{% endif %}
           {% if kind == 'receipt' and field.name == 'items' %}
             <div data-subtotal class="mt-2" hidden>
               <output aria-live="polite" class="d-block"></output>
@@ -26,6 +32,7 @@
             </div>
           {% endif %}
         </div>
+        {% if field.name == 'additional' %}</details>{% endif %}
       {% endfor %}
       {% if kind == 'receipt' %}<a class="mb-3" href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>{% endif %}
       <button class="btn btn-primary">{{ submit }}</button>

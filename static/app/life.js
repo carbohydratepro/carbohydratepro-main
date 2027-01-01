@@ -202,6 +202,39 @@
             save.focus();
         else
             save.scrollIntoView({ block: 'nearest' });
+        return true;
+    }
+    let editingId = '', direct = '';
+    const cancelEdit = entry.querySelector('[data-edit-cancel]');
+    function editPreset(id) {
+        editingId = id;
+        remember.textContent = id ? '定型を更新' : '定型に保存';
+        cancelEdit.hidden = !id;
+    }
+    cancelEdit.onclick = () => editPreset('');
+    document.addEventListener('click', e => {
+        const button = e.target.closest('[data-pin]');
+        if (!button || sheet.open)
+            return;
+        direct = button.dataset.pin;
+        results.replaceChildren();
+        entry.hidden = false;
+        openQuick(false);
+    });
+    function paintPins() {
+        const nav = document.querySelector('[data-home-pins]');
+        if (!nav)
+            return;
+        nav.replaceChildren();
+        for (const item of templates.filter(t => t.pinned)) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-outline-primary';
+            b.dataset.pin = item.id;
+            b.textContent = '★ ' + item.values.title;
+            nav.append(b);
+        }
+        nav.hidden = !nav.childElementCount;
     }
     function showPresets(editing) {
         presets.hidden = !templates.length;
@@ -217,15 +250,43 @@
             const title = kind + ' · ' + item.values.title;
             button.title = title;
             button.textContent = (editing ? '削除　' : '') + title;
+            if (item.pinned)
+                button.textContent = '★ ' + button.textContent;
             if (!editing)
                 button.setAttribute('aria-keyshortcuts', 'Alt+' + (i + 1));
             button.onclick = () => {
-                if (!editing)
+                if (!editing) {
+                    editPreset('');
                     void applyPreset(item);
+                }
                 else if (confirm('「' + title + '」を定型から削除しますか？'))
                     void updatePresets('template_delete', { id: item.id });
             };
-            list.append(button);
+            if (!editing)
+                list.append(button);
+            else {
+                const row = document.createElement('div');
+                row.className = 'manage-pin';
+                const action = (label, fn) => {
+                    const control = document.createElement('button');
+                    control.type = 'button';
+                    control.textContent = label;
+                    control.onclick = fn;
+                    row.append(control);
+                };
+                action('編集 · ' + title, async () => {
+                    showPresets(false);
+                    if (await applyPreset(item))
+                        editPreset(item.id);
+                });
+                action(item.pinned ? '固定解除' : '固定', () => void updatePresets('template_pin', { id: item.id }));
+                if (i > 0 && templates[i - 1].pinned === item.pinned)
+                    action('↑ 上へ', () => void updatePresets('template_up', { id: item.id }));
+                button.setAttribute('aria-label', '削除　' + title);
+                button.textContent = '削除';
+                row.append(button);
+                list.append(row);
+            }
         });
     }
     async function updatePresets(op, values) {
@@ -243,10 +304,21 @@
             if (version !== presetVersion)
                 return;
             templates = reply.templates;
-            showPresets(op === 'template_delete');
+            showPresets(!loading && op !== 'template_save');
+            paintPins();
+            if (!loading)
+                editPreset('');
+            if (loading && direct) {
+                const pin = templates.find(t => t.id === direct && t.pinned);
+                direct = '';
+                if (pin && sheet.open) {
+                    editPreset('');
+                    await applyPreset(pin);
+                }
+            }
             if (!loading) {
                 const notice = entry.querySelector('[data-preset-notice]');
-                notice.textContent = op === 'template_save' ? '定型に保存しました。' : '定型から削除しました。';
+                notice.textContent = op === 'template_save' ? '定型に保存しました。' : op === 'template_delete' ? '定型から削除しました。' : '定型の並びを更新しました。';
                 window.setTimeout(() => { notice.textContent = ''; }, 3000);
             }
         }
@@ -264,7 +336,7 @@
     manage.onclick = () => showPresets(manage.getAttribute('aria-pressed') !== 'true');
     remember.onclick = () => {
         if (entry.reportValidity())
-            void updatePresets('template_save', entryValues());
+            void updatePresets('template_save', Object.assign(Object.assign({}, entryValues()), { id: editingId }));
     };
     sheet.addEventListener('keydown', e => {
         if (e.defaultPrevented || e.isComposing || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat ||
@@ -301,7 +373,7 @@
             return;
         if (!(e.target instanceof Element) || (!results.contains(e.target) && !searchForm.contains(e.target)))
             return;
-        const links = Array.from(results.querySelectorAll('a'));
+        const links = Array.from(results.querySelectorAll('a, [data-more]'));
         if (!links.length)
             return;
         e.preventDefault();
@@ -319,6 +391,7 @@
         }
     });
     (_c = sheet.querySelector('[data-close]')) === null || _c === void 0 ? void 0 : _c.addEventListener('click', () => sheet.close());
+    sheet.addEventListener('close', () => { direct = ''; editPreset(''); });
     sheet.addEventListener('cancel', e => { if (save.disabled)
         e.preventDefault(); });
     entry.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
@@ -334,34 +407,91 @@
         results.replaceChildren();
         message.textContent = '';
     });
-    searchForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
+    const filters = Array.from(sheet.querySelectorAll('[data-filter]'));
+    sheet.querySelector('[data-reset-filter]').addEventListener('click', () => {
+        filters.forEach(x => x.value = '');
+        searchForm.dispatchEvent(new Event('input'));
+    });
+    filters.forEach(x => x.addEventListener('change', () => {
+        if (x.dataset.filter === 'folder' && x.value)
+            filters[0].value = 'メモ';
+        if (x.dataset.filter === 'group' && x.value !== 'メモ')
+            filters[2].value = '';
+        searchForm.dispatchEvent(new Event('input'));
+    }));
+    const q = searchForm.querySelector('input');
+    let searchKey = '';
+    let pages = [];
+    async function find(more = '', restore = '') {
         const last = ++queryNumber;
-        results.replaceChildren();
+        const offset = Array.from(results.querySelectorAll('a small')).filter(x => x.textContent === more).length;
+        if (!more) {
+            results.replaceChildren();
+            pages = [];
+        }
+        const options = { q: q.value, more, offset: String(offset), restore };
+        for (const x of filters)
+            options[x.dataset.filter] = x.value;
         message.textContent = '検索中…';
         try {
-            const reply = await call('search', { q: searchForm.querySelector('input').value });
+            const reply = await call('search', options);
             if (queryNumber !== last)
                 return;
+            if (reply.expired) {
+                sheet.close();
+                return;
+            }
+            searchKey = reply.token;
+            q.value = reply.params.q;
+            for (const x of filters)
+                x.value = reply.params[x.dataset.filter] || '';
             entry.hidden = true;
-            message.textContent = reply.results.length ? reply.results.length + '件を表示' : '一致する項目がありません。';
+            if (more)
+                pages.push(more);
+            const old = Array.from(results.querySelectorAll('[data-more]')).find(x => x.dataset.more === more);
+            const first = results.querySelector('[data-back-register]');
+            const nodes = document.createDocumentFragment();
+            let target;
             for (const item of reply.results) {
                 const link = document.createElement('a');
                 const group = document.createElement('small');
                 group.textContent = item.group;
                 link.href = item.url;
                 link.append(group, item.title);
-                link.addEventListener('click', () => sheet.close());
-                results.append(link);
+                link.addEventListener('click', () => {
+                    history.replaceState(Object.assign(Object.assign({}, history.state), { lifeBack: { token: searchKey, pages, scroll: sheet.scrollTop,
+                            index: Array.from(results.querySelectorAll('a')).indexOf(link) } }), '');
+                    sheet.close();
+                });
+                nodes.append(link);
+                if (!target)
+                    target = link;
             }
-            const back = document.createElement('button');
-            back.type = 'button';
-            back.textContent = '登録に戻る';
-            back.className = 'btn btn-link';
-            back.onclick = () => { searchForm.reset(); results.replaceChildren(); entry.hidden = false; message.textContent = ''; };
-            results.append(back);
-            if (reply.results.length && matchMedia('(min-width: 768px)').matches) {
-                searchForm.querySelector('input').focus();
+            for (const name of reply.more) {
+                const button = document.createElement('button');
+                button.className = 'btn btn-outline-primary m-1';
+                button.dataset.more = name;
+                button.textContent = name + 'をさらに表示';
+                button.onclick = () => { void find(name, searchKey); };
+                nodes.append(button);
+            }
+            results.insertBefore(nodes, old || first);
+            old === null || old === void 0 ? void 0 : old.remove();
+            if (!first) {
+                const back = document.createElement('button');
+                back.type = 'button';
+                back.dataset.backRegister = '';
+                back.textContent = '登録に戻る';
+                back.className = 'btn btn-link';
+                back.onclick = () => { searchForm.reset(); results.replaceChildren(); entry.hidden = false; message.textContent = ''; };
+                results.append(back);
+            }
+            const count = results.querySelectorAll('a').length;
+            message.textContent = count ? count + '件を表示' : '一致する項目がありません。';
+            if (more)
+                target === null || target === void 0 ? void 0 : target.focus();
+            else if (count && matchMedia('(min-width: 768px)').matches) {
+                q.focus();
                 message.textContent += '　↑↓で選択、Enterで開く';
             }
         }
@@ -369,7 +499,89 @@
             if (last === queryNumber)
                 message.textContent = explain(err);
         }
+    }
+    searchForm.addEventListener('submit', e => { e.preventDefault(); void find(); });
+    window.addEventListener('pageshow', async (event) => {
+        var _a, _b, _c;
+        const state = (_a = history.state) === null || _a === void 0 ? void 0 : _a.lifeBack;
+        if (!state || (!event.persisted && ((_b = performance.getEntriesByType('navigation')[0]) === null || _b === void 0 ? void 0 : _b.type) !== 'back_forward'))
+            return;
+        history.replaceState(Object.assign(Object.assign({}, history.state), { lifeBack: null }), '');
+        results.replaceChildren();
+        entry.hidden = false;
+        openQuick(true);
+        await find('', state.token);
+        for (const name of state.pages.slice(0, 50)) {
+            if (!sheet.open || entry.hidden === false)
+                break;
+            await find(name, state.token);
+        }
+        (_c = results.querySelectorAll('a')[state.index]) === null || _c === void 0 ? void 0 : _c.focus({ preventScroll: true });
+        sheet.scrollTop = state.scroll;
     });
+    const batchBox = document.querySelector('#lifeBatch');
+    if (batchBox) {
+        const batch = batchBox.querySelector('form');
+        const area = batch.querySelector('textarea');
+        const feedback = batch.querySelector('output');
+        const submit = batch.querySelector('[type=submit]');
+        let kind = '', set = '', submission = '';
+        function updateLines() {
+            const rows = area.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+            const unique = new Set(rows).size;
+            feedback.textContent = unique + '件' + (unique < rows.length ? '（同じ名前をまとめます）' : '');
+            submit.disabled = !unique || rows.length > 30 || rows.some(x => x.length > 200);
+            if (submit.disabled && unique)
+                feedback.textContent = '30行、各200文字以内にしてください。';
+        }
+        document.addEventListener('click', event => {
+            const trigger = event.target.closest('[data-batch]');
+            if (!trigger || batchBox.open)
+                return;
+            const next = trigger.dataset.batch;
+            const board = trigger.dataset.set || '';
+            if (kind !== next || set !== board) {
+                if (area.value && !confirm('入力中の内容を破棄しますか？'))
+                    return;
+                area.value = '';
+                submission = '';
+            }
+            kind = next;
+            set = board;
+            batchBox.querySelector('h2').textContent = (kind === 'shopping' ? '買い物' : 'ToDo') + 'をまとめて追加';
+            updateLines();
+            batchBox.showModal();
+            area.focus();
+        });
+        batchBox.querySelector('[data-close]').addEventListener('click', () => batchBox.close());
+        area.oninput = () => { submission = ''; updateLines(); };
+        area.onkeydown = e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.isComposing && !submit.disabled) {
+                e.preventDefault();
+                batch.requestSubmit();
+            }
+        };
+        batch.onsubmit = async (e) => {
+            e.preventDefault();
+            if (submit.disabled)
+                return;
+            submit.disabled = true;
+            area.readOnly = true;
+            try {
+                if (!submission)
+                    submission = crypto.randomUUID();
+                const reply = await call('batch', { kind, lines: area.value, submission, set, binding: sheet.dataset.binding });
+                feedback.textContent = reply.replayed ? '登録済みです。' : reply.added + '件を追加しました。' + (reply.skipped ? '重複 ' + reply.skipped + '件を除外しました。' : '');
+                area.value = '';
+                window.setTimeout(() => location.reload(), reply.skipped ? 1500 : 400);
+            }
+            catch (err) {
+                feedback.textContent = explain(err);
+                submit.disabled = false;
+                area.readOnly = false;
+            }
+        };
+    }
     entry.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (save.disabled)
@@ -560,6 +772,8 @@
         return;
     const button = panel.querySelector('button');
     const total = form.querySelector('[name=total]');
+    let manual = !!total.value;
+    total.addEventListener('input', () => { manual = !!total.value; });
     let sum = 0;
     const refresh = () => {
         const selected = Array.from(form.querySelectorAll('input[name=items]:checked'));
@@ -569,10 +783,13 @@
         panel.querySelector('output').textContent = selected.length + '件・価格の合計 ' + sum.toLocaleString('ja-JP')
             + '円' + (missing ? '（価格未登録 ' + missing + '件）' : '') + '。レシートと照合してください。';
         button.hidden = !!missing || !Number.isInteger(sum) || sum <= 0 || sum > 99999999;
+        if (!manual)
+            total.value = button.hidden ? '' : String(sum);
     };
     button.onclick = () => {
-        if (total.value && !window.confirm('入力済みの金額を商品価格の合計に変更しますか？'))
+        if (manual && total.value && !window.confirm('入力済みの金額を商品価格の合計に変更しますか？'))
             return;
+        manual = false;
         total.value = String(sum);
         total.focus();
     };
@@ -608,3 +825,24 @@
     document.addEventListener('input', apply);
     document.addEventListener('change', apply);
 })();
+document.addEventListener('click', event => {
+    var _a;
+    if (!(event.target instanceof Element))
+        return;
+    const day = event.target.closest('[data-plan-day]');
+    const input = (_a = day === null || day === void 0 ? void 0 : day.closest('form')) === null || _a === void 0 ? void 0 : _a.querySelector('[name=day]');
+    if (day && input) {
+        input.value = day.dataset.planDay;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const purchase = event.target.closest('[data-purchase]');
+    if (purchase) {
+        const path = new URL(purchase.href);
+        path.search = '';
+        document.querySelectorAll('.shopping-one-time-row.bulk-selected').forEach(row => {
+            if (row.dataset.bulkId)
+                path.searchParams.append('items', row.dataset.bulkId);
+        });
+        purchase.href = path.href;
+    }
+});

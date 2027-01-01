@@ -170,7 +170,7 @@ test("E2E-LIFE-008 端末保存は本人に限り再ログイン後に復元で�
   const title = "recover-" + Date.now();
   const sheet = page.locator("#lifeQuick");
   await page.keyboard.press("Control+k");
-  await sheet.locator("summary").click();
+  await sheet.locator(".life-recovery summary").click();
   await sheet.locator("[data-persist]").check();
   await sheet.locator('[data-kind=memo]').click();
   await sheet.getByLabel("メモのタイトル").fill(title);

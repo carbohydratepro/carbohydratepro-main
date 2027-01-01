@@ -142,6 +142,8 @@ class HomePreference(models.Model):
 
 
 class QuickTemplate(models.Model):
+    pinned = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     kind = models.CharField(max_length=10)
     title = models.CharField(max_length=200)

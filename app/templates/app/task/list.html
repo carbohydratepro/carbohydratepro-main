@@ -13,6 +13,13 @@
 {% endblock %}
 {% block content %}
 <div class="container mt-5 workspace-wide">
+    {% if not is_demo and request.session.schedule_undo %}
+    {% now "U" as now_seconds %}
+    {% if request.session.schedule_undo.expires > now_seconds|add:0 %}
+    <form class="fast-row" method="post" action="{% url 'life_link' 'undo-schedule' %}">
+        {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|stringformat:'d' }}">
+        <button class="btn btn-link">直前の予定への転記を取り消す（10分以内）</button>
+    </form>{% endif %}{% endif %}
     <div class="page-heading-row">
         <h2 class="mb-0">スケジュール <button type="button" class="btn btn-link btn-sm p-0" aria-label="説明を表示" data-toggle="collapse" data-target="#scheduleDescription" aria-expanded="false"><i class="fas fa-info-circle text-info"></i></button></h2>
         <div class="page-actions">

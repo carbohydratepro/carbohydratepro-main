@@ -166,7 +166,7 @@ test("E2E-DAILY-006 定型はPCのキーとスマホのタップから使え、�
   await expect(name).toHaveValue("作業中");
   await sheet.locator('[data-preset-manage]').click();
   page.once('dialog', d => d.accept());
-  await preset.click();
+  await sheet.locator('.manage-pin').filter({hasText:title}).getByText('削除',{exact:true}).click();
   await expect(preset).toHaveCount(0);
   await expect(name).toHaveValue("作業中");
   await sheet.locator('[data-save]').click();

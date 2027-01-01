@@ -12,6 +12,10 @@
     </div>
 
     {% if not is_demo %}
+    {% quick_pins as pins %}
+    <nav class="fast-pins" aria-label="ホームに固定した定型" data-home-pins {% if not pins %}hidden{% endif %}>
+    {% for pin in pins %}<button type="button" class="btn btn-outline-primary" data-pin="{{ pin.pk|unlocalize }}">★ {{ pin.title }}</button>{% endfor %}
+    </nav>
     <nav aria-label="暮らしの記録" class="life-jump mb-3">
       <a href="{% url 'life_journal' %}"><i class="fas fa-book-open" aria-hidden="true"></i>ライフログ</a>
       <a href="{% url 'life_meals' %}"><i class="fas fa-utensils" aria-hidden="true"></i>週間献立</a>

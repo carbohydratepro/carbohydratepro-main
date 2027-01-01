@@ -20,6 +20,17 @@
     <input type="search" name="life-q" class="form-control" aria-label="全機能を検索" maxlength="80" required placeholder="メモ・予定・家計簿などを検索">
     <button class="btn btn-outline-primary">検索</button>
   </form>
+  <details class="quick-filters"><summary>検索を絞り込む</summary>
+    <div class="life-pair">
+    <label>種類<select class="form-control" data-filter="group"><option value="">すべて</option>
+    {% search_groups as groups %}{% for group in groups %}<option>{{ group }}</option>{% endfor %}</select></label>
+    <label>日付<input class="form-control" type="date" data-filter="day"></label>
+    </div>
+    <small>予定日・取引日・記録日、その他は更新日（習慣は登録日）</small>
+    <label>メモのフォルダー<select class="form-control" data-filter="folder"><option value="">指定なし</option>
+    {% search_folders as folders %}{% for folder in folders %}<option value="{{ folder.pk|unlocalize }}">{{ folder.name }}</option>{% endfor %}</select></label>
+    <button type="button" class="btn btn-link" data-reset-filter>条件をクリア</button>
+  </details>
   <div data-find-results aria-live="polite"></div>
   <form data-entry>
     {% csrf_token %}
@@ -53,6 +64,7 @@
     <a data-finance-settings hidden href="{% url 'expenses_settings' %}">家計簿の設定でカテゴリ・支払方法を追加</a>
     <div class="d-flex flex-wrap align-items-center">
       <button type="button" class="btn btn-link" data-preset-save>定型に保存</button>
+      <button type="button" class="btn btn-link" data-edit-cancel hidden>編集を終了</button>
       <small role="status" data-preset-notice></small>
     </div>
     <details class="life-recovery my-2">
@@ -66,4 +78,12 @@
     </div>
   </form>
   <p role="status" data-feedback></p>
+</dialog>
+<dialog id="lifeBatch" class="life-sheet" aria-labelledby="batchTitle">
+  <div class="life-head"><h2 id="batchTitle">まとめて追加</h2><button data-close type="button" aria-label="閉じる">×</button></div>
+  <form>
+    <label>1行に1件、最大30件<textarea class="form-control" rows="6" required maxlength="6100" placeholder="1行ずつ入力、または貼り付け"></textarea></label>
+    <p class="small mt-2">空行と未完了の同名項目を除きます。PCでは Ctrl／⌘＋Enter で追加できます。</p>
+    <div class="life-foot"><output aria-live="polite"></output><button type="submit" class="btn btn-primary">まとめて登録</button></div>
+  </form>
 </dialog>

@@ -1,6 +1,7 @@
 """Authenticated commands from the app bar and the home cards."""
 from datetime import datetime, time, timedelta
 from urllib.parse import urlencode
+import secrets
 
 from django import forms
 from django.contrib.auth import get_user_model
@@ -35,14 +36,54 @@ def error(message: str, status: int = 400) -> JsonResponse:
 
 
 def search(request: HttpRequest) -> JsonResponse:
-    term = request.POST.get('q', '').strip()
+    restored = request.POST.get('restore')
+    saved = request.session.get('life_search', {})
+    if restored:
+        if (saved.get('token') != restored or saved.get('user') != request.user.pk or
+                saved.get('until', 0) < timezone.now().timestamp()):
+            return JsonResponse({'expired': True})
+        params = saved['params']
+    else:
+        params = {key:request.POST.get(key, '').strip() for key in ('q','group','day','folder')}
+    term = params['q']
+    focus = request.POST.get('more') or params['group']
+    folder = params['folder']
+    day = params['day']
+    try:
+        offset = int(request.POST.get('offset') or 0)
+        if not 0 <= offset <= 1000000 or len(focus) > 20:
+            raise ValueError
+        if folder and not 0 < int(folder) < 2**63:
+            raise ValueError
+        if day:
+            day = datetime.strptime(day,'%Y-%m-%d').date()
+            if not 1900 <= day.year <= 9998:
+                raise ValueError
+    except (ValueError, OverflowError):
+        return error('絞り込み条件を確認してください。')
+    more = []
     if not 1 <= len(term) <= 80 or '\x00' in term:
         return error('検索語は1〜80文字で入力してください。')
     user = request.user
     results = []
 
     def add(group, rows, link, text=lambda obj: obj.title):
-        for obj in rows[:5]:
+        if focus and focus != group:
+            return
+        if folder and group != 'メモ':
+            return
+        if folder:
+            rows = rows.filter(folder_id=folder, folder__user=user)
+        if day:
+            key = {'予定':'start_date__date', '家計簿':'date__date', '献立':'day', '振り返り':'day',
+                   'メモ':'updated_date__date', '買い物':'updated_date__date', '習慣':'created_at__date'
+                   }.get(group, 'updated_at__date')
+            rows = rows.filter(**{key: day})
+        ordering = rows.query.order_by or rows.model._meta.ordering or ()
+        items = list(rows.order_by(*ordering, '-pk')[offset:offset+6])
+        if len(items) > 5:
+            more.append(group)
+        for obj in items[:5]:
             results.append({'group': group, 'title': text(obj), 'url': link(obj)})
 
     title = Q(title__icontains=term)
@@ -68,7 +109,11 @@ def search(request: HttpRequest) -> JsonResponse:
         .select_related('dish').only('day', 'slot', 'dish__title').order_by('-day'),
         lambda m: reverse('life_meals') + f'?day={m.day}#hit-meal-{m.pk}',
         lambda m: f'{m.day:%Y/%m/%d} {m.get_slot_display()}  {m.dish.title}')
-    return JsonResponse({'results': results})
+    token = restored or secrets.token_urlsafe(18)
+    if not restored:
+        request.session['life_search'] = {'user':user.pk, 'token':token, 'params':params,
+                                          'until':int(timezone.now().timestamp())+600}
+    return JsonResponse({'results': results, 'more':more, 'token':token, 'params':params})
 
 
 class EntryForm(forms.Form):
@@ -84,10 +129,32 @@ class EntryForm(forms.Form):
 
 def templates(request: HttpRequest, op: str) -> JsonResponse:
     user = request.user
-    rows = QuickTemplate.objects.filter(user=user).order_by('-pk')
+    rows = QuickTemplate.objects.filter(user=user).order_by('-pinned', 'position', '-pk')
     if op != 'templates':
         get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
-    if op == 'template_delete':
+    key = request.POST.get('id', '')
+    selected = None
+    if key or op in ('template_pin', 'template_up'):
+        if not key.isascii() or not key.isdigit() or len(key) > 18:
+            return error(INVALID, 404)
+        selected = rows.filter(pk=int(key)).first()
+        if not selected:
+            return error(INVALID, 404)
+    if op == 'template_pin':
+        if not selected.pinned and rows.filter(pinned=True).count() >= 3:
+            return error('ホームに固定できる定型は3件までです。')
+        selected.pinned = not selected.pinned
+        selected.position = 1 + min(65000, max(rows.filter(pinned=selected.pinned).values_list('position',flat=True),default=0))
+        selected.save(update_fields=['pinned', 'position'])
+    elif op == 'template_up':
+        group = list(rows.filter(pinned=selected.pinned))
+        pos = group.index(selected)
+        if pos:
+            group[pos], group[pos-1] = group[pos-1], group[pos]
+        for index, item in enumerate(group, 1):
+            item.position = index
+        QuickTemplate.objects.bulk_update(group, ['position'])
+    elif op == 'template_delete':
         key = request.POST.get('id', '')
         if not key.isascii() or not key.isdigit() or len(key) > 18 or not rows.filter(pk=int(key)).delete()[0]:
             return error(INVALID, 404)
@@ -110,13 +177,50 @@ def templates(request: HttpRequest, op: str) -> JsonResponse:
         elif kind == 'task' and data['start']:
             values['start'] = data['start'].strftime('%H:%M')
         # Never persist a fixed date, request metadata or fields from other kinds.
-        if rows.filter(kind=kind, title=title).exists():
+        if rows.filter(kind=kind, title=title).exclude(pk=selected.pk if selected else None).exists():
             return error('同じ種類・名前の定型があります。別の名前で保存してください。', 409)
-        if rows.count() >= 8:
+        if selected:
+            selected.kind, selected.title, selected.values = kind, title, values
+            selected.save(update_fields=['kind','title','values'])
+        elif rows.count() >= 8:
             return error('定型は8件までです。使わない定型を削除してください。')
-        QuickTemplate.objects.create(user=user, kind=kind, title=title, values=values)
-    return JsonResponse({'templates': [{'id': str(row.pk), 'values': dict(row.values, kind=row.kind, title=row.title)} for row in rows[:8]]})
+        else:
+            QuickTemplate.objects.create(user=user, kind=kind, title=title, values=values)
+    return JsonResponse({'templates': [{'id': str(row.pk), 'pinned':row.pinned, 'values': dict(row.values, kind=row.kind, title=row.title)} for row in rows[:8]]})
 
+
+
+def batch(request):
+    user = request.user
+    kind = request.POST.get('kind')
+    raw = request.POST.get('lines', '')
+    if kind not in ('todo', 'shopping') or len(raw) > 6100 or '\x00' in raw:
+        return error('入力内容を確認してください。')
+    lines = [s.strip() for s in raw.splitlines() if s.strip()]
+    if not 1 <= len(lines) <= 30 or any(len(s) > 200 for s in lines):
+        return error('1行200文字以内で、1〜30件を入力してください。')
+    get_user_model().objects.select_for_update().only('pk').get(pk=user.pk)
+    if kind == 'todo':
+        from app.task.models import TempTaskSet
+        selected = request.POST.get('set', '')
+        if selected:
+            if not selected.isascii() or not selected.isdigit() or len(selected) > 18:
+                return error(INVALID)
+            target = TempTaskSet.objects.filter(user=user, pk=selected).first()
+            if not target:
+                return error(INVALID, 404)
+        else:
+            target = _get_or_create_default_set(user)
+        rows = TempTaskItem.objects.filter(user=user, task_set=target).exclude(status='done')
+    else:
+        rows = ShoppingItem.objects.filter(user=user, is_checked=False)
+    seen = set(rows.filter(title__in=lines).values_list('title', flat=True))
+    fresh = [s for s in dict.fromkeys(lines) if s not in seen]
+    if kind == 'todo':
+        TempTaskItem.objects.bulk_create([TempTaskItem(user=user, task_set=target, title=s) for s in fresh])
+    else:
+        ShoppingItem.objects.bulk_create([ShoppingItem(user=user, frequency='one_time', title=s) for s in fresh])
+    return JsonResponse({'saved':True, 'added':len(fresh), 'skipped':len(lines)-len(fresh)})
 
 def save_entry(request: HttpRequest) -> JsonResponse:
     form = EntryForm(request.POST)
@@ -199,7 +303,9 @@ def action(request: HttpRequest) -> JsonResponse:
     if request.POST.get('owner') != str(request.user.pk):
         return error('アカウントを確認して再読み込みしてください。', 409)
     op = request.POST.get('op')
-    if op in ('templates', 'template_save', 'template_delete'):
+    if op == 'batch':
+        return deliver(request, batch)
+    if op in ('templates', 'template_save', 'template_delete', 'template_pin', 'template_up'):
         return templates(request, op)
     if op == 'search':
         return search(request)

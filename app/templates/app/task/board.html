@@ -44,6 +44,10 @@
         </button>
     </div>
 
+    {% if not is_demo %}<div class="fast-row">
+        <button type="button" class="btn btn-outline-primary" data-batch="todo">まとめて追加</button>
+        <a class="btn btn-link" data-plan-link href="{% url 'life_link' 'schedule' %}">まとめて予定に</a>
+    </div>{% endif %}
     <div class="board-overview">
         <p id="boardProgressText" role="status">タスクを読み込んでいます…</p>
         <progress id="boardProgress" value="0" max="1" aria-label="タスクの完了率"></progress>

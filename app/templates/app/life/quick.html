@@ -12,6 +12,10 @@
     <button type="button" class="btn btn-link" data-recover hidden>復元して再送</button>
     <div data-sync-list></div>
   </div>
+  <div data-unsaved hidden class="small">このアカウントの未登録の下書きがあります。
+    <button type="button" class="btn btn-link" data-resume>下書きを復元</button>
+    <button type="button" class="btn btn-link" data-discard>破棄</button>
+  </div>
   <form data-find role="search">
     <input type="search" name="life-q" class="form-control" aria-label="全機能を検索" maxlength="80" required placeholder="メモ・予定・家計簿などを検索">
     <button class="btn btn-outline-primary">検索</button>
@@ -54,7 +58,7 @@
     <details class="life-recovery my-2">
       <summary>未送信データの保護</summary>
       <label class="d-flex align-items-center"><input type="checkbox" data-persist class="mr-2">この端末で7日間復旧できるようにする</label>
-      <small>次の登録から未送信の内容を暗号化して保存します。同じブラウザで本人がログインすると復旧できます。共有端末ではオフにしてください。</small>
+      <small>入力中の下書きと未送信の内容を暗号化して保存します。下書きの復元だけでは登録されません。同じブラウザで本人がログインすると復旧できます。共有端末ではオフにしてください。</small>
     </details>
     <div class="life-foot">
       <a href="{% url 'workspace_new' %}" data-new-diagram>図を作成</a>

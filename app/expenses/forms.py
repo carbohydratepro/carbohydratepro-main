@@ -1,6 +1,7 @@
 from decimal import Decimal
 from typing import Optional
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 from .models import Transaction, PaymentMethod, Category, RecurringPayment
 
@@ -38,10 +39,10 @@ class TransactionForm(forms.ModelForm):
         
         # ユーザーに基づいてクエリセットをフィルタリング
         if user is not None:
-            self.fields['payment_method'].queryset = PaymentMethod.objects.filter(user=user).order_by('sort_order', 'pk')
+            self.fields['payment_method'].queryset = PaymentMethod.objects.filter(user=user).filter(Q(hidden=False) | Q(pk=self.instance.payment_method_id)).order_by('sort_order', 'pk')
             self.fields['payment_method'].empty_label = None  # 空のラベルを非表示にする
             self.fields['payment_method'].required = True  # フィールドを必須にする
-            self.fields['category'].queryset = Category.objects.filter(user=user).order_by('sort_order', 'pk')
+            self.fields['category'].queryset = Category.objects.filter(user=user).filter(Q(hidden=False) | Q(pk=self.instance.category_id)).order_by('sort_order', 'pk')
             self.fields['category'].empty_label = None  # 空のラベルを非表示にする
             self.fields['category'].required = True  # フィールドを必須にする
 
@@ -196,10 +197,10 @@ class RecurringPaymentForm(forms.ModelForm):
         self.fields['major_category'].initial = 'fixed'
 
         if user is not None:
-            self.fields['payment_method'].queryset = PaymentMethod.objects.filter(user=user).order_by('sort_order', 'pk')
+            self.fields['payment_method'].queryset = PaymentMethod.objects.filter(user=user).filter(Q(hidden=False) | Q(pk=self.instance.payment_method_id)).order_by('sort_order', 'pk')
             self.fields['payment_method'].empty_label = None
             self.fields['payment_method'].required = True
-            self.fields['category'].queryset = Category.objects.filter(user=user).order_by('sort_order', 'pk')
+            self.fields['category'].queryset = Category.objects.filter(user=user).filter(Q(hidden=False) | Q(pk=self.instance.category_id)).order_by('sort_order', 'pk')
             self.fields['category'].empty_label = None
             self.fields['category'].required = True
 

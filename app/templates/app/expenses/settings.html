@@ -37,9 +37,10 @@
                         <button type="submit" name="direction" value="down" class="btn btn-outline-secondary" aria-label="{{ payment.name }}を下へ" {% if forloop.last %}disabled{% endif %}><i class="fas fa-arrow-down"></i></button>
                     </form>
                 </td>
-                <td>{{ payment.name }}</td>
+                <td>{{ payment.name }}{% if payment.hidden %}<small class="d-block">非表示</small>{% endif %}</td>
                 <td class="lp-actions-cell">
                     <div class="lp-delete-overlay"><i class="fas fa-trash-alt"></i> 削除</div>
+                    <button type="button" class="btn btn-link btn-sm px-1" aria-label="{{ payment.name }}の管理" data-toggle="modal" data-target="#deletePaymentModal{{ payment.id|unlocalize }}">管理</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary lp-edit-btn" aria-label="{{ payment.name }}を編集"
                             data-toggle="modal" data-target="#editPaymentModal{{ payment.id|unlocalize }}">
                         <i class="fas fa-pencil-alt"></i>
@@ -83,19 +84,19 @@
                         <form method="post">
                             {% csrf_token %}
                             <div class="modal-header">
-                                <h5 class="modal-title" id="deletePaymentModalLabel{{ payment.id|unlocalize }}">支払方法の削除</h5>
+                                <h5 class="modal-title" id="deletePaymentModalLabel{{ payment.id|unlocalize }}">支払方法の管理</h5>
                                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                                     <span aria-hidden="true">&times;</span>
                                 </button>
                             </div>
                             <div class="modal-body">
-                                本当に削除しますか？: {{ payment.name }}
+                                {% include 'app/expenses/retire.html' with item=payment options=payments %}
                                 <input type="hidden" name="payment_id" value="{{ payment.id|unlocalize }}">
                                 <input type="hidden" name="delete_payment" value="true">
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary" data-dismiss="modal">キャンセル</button>
-                                <button type="submit" class="btn btn-danger">削除</button>
+                                <span class="small text-muted">設定の管理</span>
                             </div>
                         </form>
                     </div>
@@ -164,13 +165,14 @@
                         <button type="submit" name="direction" value="down" class="btn btn-outline-secondary" aria-label="{{ purpose.name }}を下へ" {% if forloop.last %}disabled{% endif %}><i class="fas fa-arrow-down"></i></button>
                     </form>
                 </td>
-                <td>{{ purpose.name }}</td>
+                <td>{{ purpose.name }}{% if purpose.hidden %}<small class="d-block">非表示</small>{% endif %}</td>
                 <td>
                     <span style="display:inline-block; width:20px; height:20px; border-radius:3px; background:{{ purpose.effective_chart_color }}; border:1px solid #ccc; vertical-align:middle;"></span>
                     {% if not purpose.chart_color %}<span class="text-muted small ml-1">自動</span>{% endif %}
                 </td>
                 <td class="lp-actions-cell">
                     <div class="lp-delete-overlay"><i class="fas fa-trash-alt"></i> 削除</div>
+                    <button type="button" class="btn btn-link btn-sm px-1" aria-label="{{ purpose.name }}の管理" data-toggle="modal" data-target="#deletePurposeModal{{ purpose.id|unlocalize }}">管理</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary lp-edit-btn" aria-label="{{ purpose.name }}を編集"
                             data-toggle="modal" data-target="#editPurposeModal{{ purpose.id|unlocalize }}">
                         <i class="fas fa-pencil-alt"></i>
@@ -236,19 +238,19 @@
                         <form method="post">
                             {% csrf_token %}
                             <div class="modal-header">
-                                <h5 class="modal-title" id="deletePurposeModalLabel{{ purpose.id|unlocalize }}">使用用途の削除</h5>
+                                <h5 class="modal-title" id="deletePurposeModalLabel{{ purpose.id|unlocalize }}">使用用途の管理</h5>
                                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                                     <span aria-hidden="true">&times;</span>
                                 </button>
                             </div>
                             <div class="modal-body">
-                                本当に削除しますか？: {{ purpose.name }}
+                                {% include 'app/expenses/retire.html' with item=purpose options=purposes %}
                                 <input type="hidden" name="purpose_id" value="{{ purpose.id|unlocalize }}">
                                 <input type="hidden" name="delete_purpose" value="true">
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary" data-dismiss="modal">キャンセル</button>
-                                <button type="submit" class="btn btn-danger">削除</button>
+                                <span class="small text-muted">設定の管理</span>
                             </div>
                         </form>
                     </div>

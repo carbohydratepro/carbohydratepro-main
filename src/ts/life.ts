@@ -27,12 +27,64 @@
         if (!response.ok) throw new LifeServerError(data.error || '更新できませんでした。', response.status);
         return data;
     }
-    const create = lifeOutbox(sheet, data => call('create', data));
+    const create = lifeOutbox(sheet, data => call('create', data), () => call('options', {}));
     function explain(e: unknown): string {
         return e instanceof Error && !(e instanceof TypeError) ? e.message : '通信を確認してください。入力内容はそのままです。';
     }
     function dateToday(): string {
         return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+    }
+    const persisted = sheet.querySelector<HTMLInputElement>('[data-persist]')!;
+    const resume = sheet.querySelector<HTMLElement>('[data-unsaved]')!;
+    let dirty = false;
+    let explicitDay = false;
+    function markDraft(): void {
+        dirty = ['title','content','amount','start'].some(key=>!!field(key).value);
+        if (!dirty) { create.clearDraft(); return; }
+        if (persisted.checked) void create.writeDraft(entryValues()).catch(()=> {
+            message.textContent = '下書きを端末に保存できませんでした。このタブを開いてください。';
+        });
+    }
+    entry.addEventListener('input', e => {
+        if (e.target === field('day')) explicitDay = true;
+        if (e.target !== persisted) markDraft();
+    });
+    persisted.addEventListener('change', () => {
+        if (persisted.checked) markDraft();
+        else create.clearDraft();
+    });
+    window.addEventListener('beforeunload', event => {
+        if (!dirty || !['title','content','amount','start'].some(key=>!!field(key).value)) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+    function draftOffer(): void {
+        const ids = create.drafts();
+        const id = ids[ids.length-1];
+        resume.hidden = !id || dirty;
+        if (resume.hidden) return;
+        resume.querySelector<HTMLButtonElement>('[data-resume]')!.onclick = async () => {
+            if (dirty || save.disabled) return;
+            try {
+                const data = await create.restoreDraft(id);
+                if (dirty) return;
+                explicitDay = !!data.day;
+                field('day').value = data.day || dateToday();
+                await applyPreset({id:'',values:data});
+                markDraft();
+                resume.hidden = true;
+            } catch { message.textContent = '下書きの復元ができません。'; }
+        };
+        resume.querySelector<HTMLButtonElement>('[data-discard]')!.onclick = () => {
+            if (confirm('直近の未登録の下書きを破棄しますか？')) { create.discardDraft(id); draftOffer(); }
+        };
+    }
+    window.addEventListener('online', () => {
+        if (!field('amount').disabled && !optionsReady && !save.disabled) void choose(field('kind').value);
+    });
+    function initialDay(kind:string): string {
+        const day = document.querySelector<HTMLInputElement>('#target_date[type="date"]')?.value;
+        return kind === 'task' && location.pathname.endsWith('/tasks/') && day ? day : dateToday();
     }
     let optionsReady = false;
     let selection = 0;
@@ -52,10 +104,14 @@
             input.disabled = !show;
             input.closest('label')!.hidden = !show;
         }
-        if (!field('day').value) field('day').value = dateToday();
+        if (!explicitDay || !field('day').value) field('day').value = initialDay(kind);
         const setup = entry.querySelector<HTMLElement>('[data-finance-settings]')!;
         setup.hidden = true;
         if (money && !optionsReady) {
+            if (!navigator.onLine) {
+                message.textContent = '接続が戻るとカテゴリと支払方法を再取得します。入力内容はそのままです。';
+                return;
+            }
             try {
                 const choices = await call('options', {});
                 if (version !== selection) return;
@@ -64,7 +120,10 @@
                 }
                 optionsReady = !!choices.categories.length && !!choices.payments.length;
                 setup.hidden = optionsReady || field('amount').disabled;
-            } catch (e) { if (version === selection) message.textContent = explain(e); }
+            } catch (e) { if (version === selection) {
+                setup.hidden = false;
+                message.textContent = '接続が戻るとカテゴリと支払方法を再取得します。入力内容はそのままです。';
+            } }
         }
     }
     const presets = entry.querySelector<HTMLElement>('[data-presets]')!;
@@ -90,7 +149,7 @@
         try {
             await choose(data.kind);
             for (const key of ['title','content','amount','start']) field(key).value = data[key] || '';
-            field('day').value = dateToday();
+            if (!explicitDay) field('day').value = initialDay(data.kind);
             if (data.category) {
                 for (const key of ['category', 'payment']) {
                     field(key).value = data[key];
@@ -104,6 +163,7 @@
             save.disabled = false;
             entry.inert = false;
         }
+        markDraft();
         if (matchMedia('(min-width: 768px)').matches) save.focus();
         else save.scrollIntoView({block: 'nearest'});
     }
@@ -172,6 +232,8 @@
     function openQuick(keyboard: boolean): void {
         if (requireDemoLogin() || sheet.open || document.querySelector('.modal.show,dialog[open]')) return;
         sheet.showModal();
+        draftOffer();
+        if (!dirty && !explicitDay) field('day').value = initialDay(field('kind').value);
         if (!save.disabled) {
             templates = [];
             showPresets(false);
@@ -203,7 +265,7 @@
     sheet.addEventListener('cancel', e => { if (save.disabled) e.preventDefault(); });
     entry.querySelectorAll<HTMLElement>('[data-kind]').forEach(b => b.addEventListener('click', () => {
         if (save.disabled) return;
-        void choose(b.dataset.kind!);
+        void choose(b.dataset.kind!).then(markDraft);
         field('title').focus();
     }));
     let queryNumber = 0;
@@ -253,6 +315,8 @@
         message.textContent = '保存中…';
         try {
             const sent = await create(values);
+            dirty = explicitDay = false;
+            create.clearDraft();
             sheet.close();
             const persistence = sheet.querySelector<HTMLInputElement>('[data-persist]')!;
             persistence.defaultChecked = persistence.checked;
@@ -261,6 +325,7 @@
             if (sent) {
                 showToast('登録しました。', 'success');
                 if (document.querySelector('.dashboard-page')) location.reload();
+                else await AppPage.refreshList();
             } else {
                 showToast(sheet.querySelector<HTMLInputElement>('[data-persist]')!.checked
                     ? 'この端末に送信待ちとして保存しました。'

@@ -250,7 +250,7 @@ def get_year_date_range(year_str: str | None) -> tuple[datetime, datetime, int]:
     except (ValueError, TypeError):
         year = timezone.localdate().year
     start_date = make_aware(datetime(year, 1, 1, 0, 0, 0))
-    end_date = make_aware(datetime(year, 12, 31, 23, 59, 59))
+    end_date = make_aware(datetime(year, 12, 31, 23, 59, 59, 999999))
     return start_date, end_date, year
 
 

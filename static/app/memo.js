@@ -226,9 +226,19 @@ async function openMemoEditor(url, modalId) {
         notice.className = 'alert alert-danger d-none';
         notice.setAttribute('role', 'alert');
         ((_e = form.querySelector('.modal-body')) !== null && _e !== void 0 ? _e : form).prepend(notice);
+        // A user may already be typing while the opening transition is running.
+        let firstTarget = null;
+        const rememberFocus = (event) => {
+            if (event.target instanceof HTMLElement)
+                firstTarget = event.target;
+        };
+        form.addEventListener('focusin', rememberFocus);
         $(modalId).one('shown.bs.modal', () => {
             var _a;
-            (_a = form.querySelector('[name="title"], [name="name"]')) === null || _a === void 0 ? void 0 : _a.focus();
+            form.removeEventListener('focusin', rememberFocus);
+            if (form.contains(document.activeElement))
+                return;
+            (_a = (firstTarget !== null && firstTarget !== void 0 ? firstTarget : form.querySelector('[name="title"], [name="name"]'))) === null || _a === void 0 ? void 0 : _a.focus();
         });
         $(modalId).one('hidden.bs.modal', () => {
             var _a;

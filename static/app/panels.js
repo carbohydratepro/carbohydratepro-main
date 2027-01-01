@@ -155,6 +155,44 @@ var AppPage;
             panel.focus({ preventScroll: true });
         }
     }
+    // Refresh without changing browser history, focus or the current filters.
+    async function refreshList() {
+        const url = new URL(location.href);
+        if (!target(url) || !owner || invalid)
+            return;
+        if (blocked() || writing || main().hasAttribute('aria-busy')) {
+            showToast('一覧を開き直すと最新の内容を確認できます。', 'info');
+            return;
+        }
+        const before = main();
+        const controller = new AbortController();
+        loading === null || loading === void 0 ? void 0 : loading.abort();
+        loading = controller;
+        const cancel = () => controller.abort();
+        before.addEventListener('input', cancel, { once: true });
+        try {
+            const extra = headers();
+            if (target(url) === 'temp_task_board') {
+                const id = localStorage.getItem('tempTaskCurrentSetId');
+                if (id && /^\d{1,18}$/.test(id))
+                    extra['X-Task-Set'] = id;
+            }
+            const res = await fetch(url.href, { headers: extra, cache: 'no-store', signal: controller.signal, mode: 'same-origin', redirect: 'manual' });
+            if (controller.signal.aborted || main() !== before || location.href !== url.href || blocked() || writing)
+                return;
+            await show(res, url, false, controller.signal);
+        }
+        catch (_a) {
+            if (!controller.signal.aborted && !invalid)
+                showToast('保存済みです。一覧を再読み込みしてください。', 'info');
+        }
+        finally {
+            before.removeEventListener('input', cancel);
+            if (loading === controller)
+                loading = undefined;
+        }
+    }
+    AppPage.refreshList = refreshList;
     function go(url, restore = false) {
         if (writing)
             return;

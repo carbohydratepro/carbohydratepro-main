@@ -78,8 +78,8 @@ def link(request: HttpRequest, kind: str, source: int = 0) -> HttpResponse:
         form.fields['items'].widget = PriceChoices()
         form.fields['items'].queryset = rows
         form.fields['items'].label_from_instance = lambda row: row.title + (f'（{row.price:,.0f}円）' if row.price else '')
-        form.fields['payment'].queryset = PaymentMethod.objects.filter(user=user)
-        form.fields['category'].queryset = Category.objects.filter(user=user)
+        form.fields['payment'].queryset = PaymentMethod.objects.filter(user=user, hidden=False)
+        form.fields['category'].queryset = Category.objects.filter(user=user, hidden=False)
         if data is not None and form.is_valid():
             clean = form.cleaned_data
             ids = [s.pk for s in clean['items']]

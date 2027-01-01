@@ -9,6 +9,7 @@ class PaymentMethod(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='payment_methods')
     name = models.CharField(max_length=20)
     sort_order = models.PositiveIntegerField(default=0, verbose_name='表示順')
+    hidden = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['sort_order', 'pk']
@@ -22,6 +23,7 @@ class Category(models.Model):
     name = models.CharField(max_length=20)
     chart_color = models.CharField(max_length=7, blank=True, default='', help_text='グラフ表示色（例: #FF6B6B）')
     sort_order = models.PositiveIntegerField(default=0, verbose_name='表示順')
+    hidden = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['sort_order', 'pk']
@@ -45,10 +47,10 @@ class Transaction(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     date = models.DateTimeField()
     transaction_type = models.CharField(max_length=10, choices=TRANSACTION_TYPE_CHOICES)
-    payment_method = models.ForeignKey(PaymentMethod, on_delete=models.CASCADE)
+    payment_method = models.ForeignKey(PaymentMethod, on_delete=models.RESTRICT)
     purpose = models.CharField(max_length=100)
     major_category = models.CharField(max_length=10, choices=MAJOR_CATEGORY_TYPE_CHOICES)
-    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    category = models.ForeignKey(Category, on_delete=models.RESTRICT)
     purpose_description = models.TextField()
     
     def __str__(self) -> str:
@@ -80,8 +82,8 @@ class RecurringPayment(models.Model):
         choices=Transaction.MAJOR_CATEGORY_TYPE_CHOICES,
         default='fixed',
     )
-    category = models.ForeignKey(Category, on_delete=models.CASCADE)
-    payment_method = models.ForeignKey(PaymentMethod, on_delete=models.CASCADE)
+    category = models.ForeignKey(Category, on_delete=models.RESTRICT)
+    payment_method = models.ForeignKey(PaymentMethod, on_delete=models.RESTRICT)
     purpose_description = models.TextField(blank=True, default='')
     frequency = models.CharField(max_length=10, choices=FREQUENCY_CHOICES)
     days_of_week = ArrayField(
@@ -161,7 +163,7 @@ class Budget(models.Model):
     # None のときは全体予算（カテゴリ横断の月予算）
     category = models.ForeignKey(
         Category,
-        on_delete=models.CASCADE,
+        on_delete=models.RESTRICT,
         null=True,
         blank=True,
         related_name='budgets',

@@ -3,9 +3,11 @@ class LifeServerError extends Error {
     constructor(message: string, readonly status: number) { super(message); }
 }
 
-function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, string>) => Promise<unknown>) {
+function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, string>) => Promise<unknown>,
+    choices: () => Promise<{categories:[number,string][];payments:[number,string][]}>) {
     const binding = sheet.dataset.binding || '';
     const secret = sheet.dataset.lock || '';
+    const draftPrefix = 'life.draft.v1.' + sheet.dataset.vault + '.';
     const account = 'life.saved.v1.' + sheet.dataset.vault + '.';
     const recovery = sheet.dataset.recovery || '';
     const persist = sheet.querySelector<HTMLInputElement>('[data-persist]')!;
@@ -46,7 +48,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         } catch { return []; }
     }
     function store(id: string): Storage {
-        return id.startsWith(account) ? localStorage : sessionStorage;
+        return (id.startsWith(account) || id.startsWith(draftPrefix)) ? localStorage : sessionStorage;
     }
     function pending(): string[] { return keys(scope).concat(saved()); }
     function draw(message = ''): void {
@@ -64,16 +66,17 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         ++version;
     }
     async function getKey(id: string): Promise<CryptoKey> {
-        const key = id.startsWith(account) ? recovery : secret;
+        const key = (id.startsWith(account) || id.startsWith(draftPrefix)) ? recovery : secret;
         return crypto.subtle.importKey('raw', Uint8Array.from(key.match(/../g)!, h => parseInt(h, 16)),
             'AES-GCM', false, ['encrypt', 'decrypt']);
     }
-    async function keep(id: string, data: Record<string, string>, before?: string | null): Promise<void> {
+    async function keep(id: string, data: Record<string, string>, before?: string | null, epoch?: number): Promise<void> {
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const plain = new TextEncoder().encode(JSON.stringify(data));
         const cipher = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData:new TextEncoder().encode(id) }, await getKey(id), plain);
         if (locked) throw Error('ログインし直してください。');
         if (before !== undefined && (!before || store(id).getItem(id) !== before || !pending().includes(id))) throw Error('変更済み');
+        if (epoch !== undefined && (epoch !== draftEpoch || !persist.checked)) return;
         store(id).setItem(id, encode(iv) + ':' + encode(new Uint8Array(cipher)));
     }
     async function read(id: string): Promise<Record<string, string>> {
@@ -107,7 +110,23 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         if (data.kind === 'memo') add('content', '本文', 'textarea');
         if (data.kind === 'task' || finance) add('day', '日付', 'date');
         if (data.kind === 'task') add('start','開始時刻','time');
-        if (finance) add('amount','金額（円）','number');
+        if (finance) {
+            add('amount','金額（円）','number');
+            void choices().then(options => {
+                for (const [key, text, items] of [['category','カテゴリ',options.categories],['payment','支払方法',options.payments]] as const) {
+                    const label = document.createElement('label');
+                    const select = document.createElement('select');
+                    select.name = key;
+                    select.className = 'form-control';
+                    select.required = true;
+                    select.add(new Option('選択してください',''));
+                    for (const [value,name] of items) select.add(new Option(name,String(value)));
+                    select.value = data[key];
+                    label.append(text,select);
+                    editor.insertBefore(label,save);
+                }
+            }).catch(() => { status.textContent = '分類の変更は接続後に編集を開き直してください。'; });
+        }
         const save = document.createElement('button');
         const cancel = document.createElement('button');
         save.className = 'btn btn-primary';
@@ -173,7 +192,11 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         } finally {
             syncing = false;
             draw(issue);
-            if (sent && !locked) showToast(sent + '件を同期しました。一覧は再読み込みで更新されます。', 'success');
+            if (sent && !locked) {
+                showToast(sent + '件を同期しました。', 'success');
+                if (sheet.open) sheet.addEventListener('close',()=>void AppPage.refreshList(),{once:true});
+                else void AppPage.refreshList();
+            }
         }
     }
     async function create(values: Record<string, string>): Promise<boolean> {
@@ -275,6 +298,8 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         });
         const clear = () => {
             locked = true;
+            sheet.querySelector<HTMLFormElement>('[data-entry]')?.reset();
+            sheet.querySelector('[data-preset-list]')?.replaceChildren();
             editing = false;
             for (const key of keys(scope)) sessionStorage.removeItem(key);
             list.replaceChildren();
@@ -297,5 +322,46 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         }, true);
         draw();
     }
-    return create;
+    // Drafts are never part of the send queue. A separate, per-account key allows explicit recovery.
+    const drafts = () => {
+        if (!supported || !recovery || locked) return [];
+        try {
+            return Object.keys(localStorage).filter(id => {
+                if (!id.startsWith('life.draft.v1.')) return false;
+                const expiry = Number(id.split('.')[4]);
+                if (!Number.isFinite(expiry) || expiry <= Date.now()) { localStorage.removeItem(id); return false; }
+                return id.startsWith(draftPrefix);
+            }).sort();
+        } catch { return []; }
+    };
+    let draftId = '';
+    let draftEpoch = 0;
+    const clearDraft = () => {
+        ++draftEpoch;
+        if (draftId) {
+            try { localStorage.removeItem(draftId); } catch { /* Storage disabled */ }
+            draftId = '';
+        }
+    };
+    const writeDraft = async (values: Record<string,string>) => {
+        if (!persist.checked || locked || !recovery || !supported) return;
+        if (!draftId) {
+            if (drafts().length >= 8) throw Error('未登録の下書きが8件あります。復元または破棄してください。');
+            draftId = draftPrefix + (Date.now()+7*86400000) + '.' + crypto.randomUUID();
+        }
+        const epoch = ++draftEpoch;
+        await keep(draftId,values,undefined,epoch);
+    };
+    const restoreDraft = async (id:string) => {
+        if (!drafts().includes(id) || locked) throw Error('下書きを開けません。');
+        const data = await read(id);
+        if (locked || !drafts().includes(id)) throw Error('下書きを開けません。');
+        draftId = id;
+        return data;
+    };
+    const discardDraft = (id:string) => {
+        if (drafts().includes(id)) localStorage.removeItem(id);
+        if (id === draftId) clearDraft();
+    };
+    return Object.assign(create, {drafts, clearDraft, writeDraft, restoreDraft, discardDraft});
 }

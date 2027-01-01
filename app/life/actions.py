@@ -101,8 +101,8 @@ def templates(request: HttpRequest, op: str) -> JsonResponse:
         if kind in ('expense', 'income'):
             if not data['amount'] or len(title) > 100:
                 return error('用途は100文字以内、金額は1〜99,999,999円で入力してください。')
-            if not (Category.objects.filter(user=user, pk=data['category']).exists()
-                    and PaymentMethod.objects.filter(user=user, pk=data['payment']).exists()):
+            if not (Category.objects.filter(user=user, hidden=False, pk=data['category']).exists()
+                    and PaymentMethod.objects.filter(user=user, hidden=False, pk=data['payment']).exists()):
                 return error('カテゴリと支払方法を確認してください。')
             values.update(amount=str(int(data['amount'])), category=str(data['category']), payment=str(data['payment']))
         elif kind == 'memo':
@@ -145,8 +145,8 @@ def save_entry(request: HttpRequest) -> JsonResponse:
     else:
         if not data['amount'] or len(title) > 100:
             return error('用途は100文字以内、金額は1〜99,999,999円で入力してください。')
-        category = Category.objects.filter(user=user, pk=data['category']).first()
-        payment = PaymentMethod.objects.filter(user=user, pk=data['payment']).first()
+        category = Category.objects.filter(user=user, hidden=False, pk=data['category']).first()
+        payment = PaymentMethod.objects.filter(user=user, hidden=False, pk=data['payment']).first()
         if not category or not payment:
             return error('家計簿の設定でカテゴリと支払方法を登録してください。')
         Transaction.objects.create(user=user, amount=data['amount'], category=category, payment_method=payment,
@@ -205,8 +205,8 @@ def action(request: HttpRequest) -> JsonResponse:
         return search(request)
     if op == 'options':
         return JsonResponse({
-            'categories': list(Category.objects.filter(user=request.user).values_list('pk', 'name')),
-            'payments': list(PaymentMethod.objects.filter(user=request.user).values_list('pk', 'name')),
+            'categories': list(Category.objects.filter(user=request.user, hidden=False).values_list('pk', 'name')),
+            'payments': list(PaymentMethod.objects.filter(user=request.user, hidden=False).values_list('pk', 'name')),
         })
     if op == 'mark':
         return mark(request)
@@ -224,6 +224,6 @@ def reconnect(request: HttpRequest) -> JsonResponse:
     return JsonResponse({
         'owner': str(request.user.pk), 'name': request.user.username,
         'binding': session_scope(request, 'binding'), 'csrf': get_token(request),
-        'categories': list(Category.objects.filter(user=request.user).values_list('pk', 'name')),
-        'payments': list(PaymentMethod.objects.filter(user=request.user).values_list('pk', 'name')),
+        'categories': list(Category.objects.filter(user=request.user, hidden=False).values_list('pk', 'name')),
+        'payments': list(PaymentMethod.objects.filter(user=request.user, hidden=False).values_list('pk', 'name')),
     })

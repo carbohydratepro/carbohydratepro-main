@@ -1,0 +1,24 @@
+{% load l10n %}
+<p>「{{ item.name }}」の関連データ</p>
+<p>取引 {{ item.usage.0 }}件・定期 {{ item.usage.1 }}件・予算 {{ item.usage.2 }}件・定型 {{ item.usage.3 }}件</p>
+<div class="d-flex flex-wrap">
+{% if item.hidden %}
+<button class="btn btn-outline-primary mb-2" name="retire" value="restore" formnovalidate>再表示</button>
+{% else %}
+<button class="btn btn-outline-primary mb-2" name="retire" value="hide" formnovalidate>新規入力で非表示</button>
+{% endif %}
+</div>
+{% if item.in_use %}
+<p class="small">使用中のため削除できません。非表示にしても定期支払いは続きます。定型・未送信の入力は設定を見直してください。</p>
+<details><summary>過去の記録もまとめて付け替える</summary>
+<input type="hidden" name="counts" value="{{ item.counts }}">
+<label class="d-block">移行先<select name="destination" class="form-control" required>
+<option value="">選択してください</option>
+{% for dest in options %}{% if not dest.hidden and dest.pk != item.pk %}<option value="{{ dest.pk|unlocalize }}">{{ dest.name }}</option>{% endif %}{% endfor %}
+</select></label>
+<label><input type="checkbox" required name="confirmed" value="1"> 上記の記録をすべて移行し、元の項目を非表示にします。元に戻せません。</label>
+<button name="retire" value="transfer" class="btn btn-danger">付け替えを確定</button></details>
+{% else %}
+<p>完全削除は取り消せません。未送信の記録がある場合は先に同期してください。</p>
+<button name="retire" value="delete" class="btn btn-danger">削除</button>
+{% endif %}

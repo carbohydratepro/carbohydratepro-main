@@ -172,3 +172,48 @@ test("E2E-DAILY-006 定型はPCのキーとスマホのタップから使え、�
   await sheet.locator('[data-save]').click();
   await expect(sheet).not.toBeVisible();
 });
+
+test("E2E-DAILY-007 表示日を引き継ぎ、再接続時の入力と保存後の一覧を更新", async ({page,context}) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-007
+  await login(page,getCredentialsOrSkip());
+  const dlg=page.locator('#lifeQuick');
+  await page.goto('/carbohydratepro/tasks/?view_mode=day&target_date=2027-03-15');
+  await page.keyboard.press('Control+k');
+  await dlg.locator('[data-kind=task]').click();
+  await expect(dlg.locator('[name=life-day]')).toHaveValue('2027-03-15');
+  await page.goto('/carbohydratepro/expenses/');
+  await context.setOffline(true);
+  await page.keyboard.press('Control+k');
+  await dlg.locator('[data-kind=expense]').click();
+  const title='日付の確認'+Date.now();
+  await dlg.locator('[name=life-title]').fill(title);
+  await dlg.locator('[name=life-amount]').fill('900');
+  await expect(dlg.locator('[data-feedback]')).toContainText('接続');
+  await context.setOffline(false);
+  await expect(dlg.locator('[name=life-category]')).not.toHaveValue('');
+  await dlg.locator('[data-save]').click();
+  await expect(page.locator('#mainContent')).toContainText(title);
+});
+
+test("E2E-DAILY-008 許可した端末で未提出のメモを復旧し自動送信しない", async ({page}) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-daily-008
+  await login(page,getCredentialsOrSkip());
+  await page.goto('/carbohydratepro/memos/');
+  const dlg=page.locator('#lifeQuick');
+  await page.keyboard.press('Control+k');
+  await dlg.locator('[data-kind=memo]').click();
+  await dlg.locator('.life-recovery summary').click();
+  await dlg.locator('[data-persist]').check();
+  const title='復元テスト'+Date.now();
+  await dlg.locator('[name=life-title]').fill(title);
+  await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith('life.draft.')));
+  expect(await page.evaluate(t=>JSON.stringify(localStorage).includes(t),title)).toBe(false);
+  page.once('dialog',d=>d.accept());
+  await page.reload();
+  await page.keyboard.press('Control+k');
+  await dlg.locator('[data-resume]').click();
+  await expect(dlg.locator('[name=life-title]')).toHaveValue(title);
+  await expect(page.locator('#mainContent')).not.toContainText(title);
+  await dlg.locator('[data-save]').click();
+  await expect(page.locator('#mainContent')).toContainText(title);
+});

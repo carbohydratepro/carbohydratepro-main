@@ -304,7 +304,7 @@ def create_expenses(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def expenses_settings(request: HttpRequest) -> HttpResponse:
-    payments = selectors.get_payment_methods(request.user)
+    payments = list(selectors.get_payment_methods(request.user))
     # 各カテゴリに実効グラフ色（設定色 or ID由来の既定色）を付与してテンプレートへ渡す
     purposes = list(selectors.get_categories(request.user))
     for purpose in purposes:
@@ -335,7 +335,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     return redirect('expenses_settings')
                 edit_payment_instance = payment
             elif 'delete_payment' in request.POST:
-                payment.delete()
+                messages.info(request, services.retire(request.user, payment, request.POST))
                 request.settings_saved = True
                 return redirect('expenses_settings')
 
@@ -361,7 +361,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     return redirect('expenses_settings')
                 edit_purpose_instance = purpose
             elif 'delete_purpose' in request.POST:
-                purpose.delete()
+                messages.info(request, services.retire(request.user, purpose, request.POST))
                 request.settings_saved = True
                 return redirect('expenses_settings')
 
@@ -390,6 +390,7 @@ def expenses_settings(request: HttpRequest) -> HttpResponse:
                     request.settings_saved = True
                     return redirect('expenses_settings')
 
+    services.usage_counts(request.user, payments, purposes)
     return render(request, 'app/expenses/settings.html', {
         'payment_form': payment_form,
         'purpose_form': purpose_form,

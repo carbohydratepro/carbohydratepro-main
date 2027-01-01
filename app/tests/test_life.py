@@ -403,3 +403,46 @@ class LifeTest(TestCase):
         self.assertEqual(self.client.post(url, dict(config, reset='1')).status_code, 302)
         self.assertFalse(HomePreference.objects.filter(user=self.user).exists())
         self.assertEqual(len(self.post('templates').json()['templates']), 1)
+
+    def test_retire_and_transfer(self):
+        from app.models import DeletedItem
+        from app.expenses.models import Budget, RecurringPayment
+        from django.db.models.deletion import RestrictedError
+        cat = Category.objects.create(user=self.user, name='旧')
+        pay = PaymentMethod.objects.create(user=self.user, name='現金')
+        vals = dict(user=self.user, purpose='弁当', transaction_type='expense', amount=100, major_category='variable',
+                    category=cat, payment_method=pay)
+        bill = Transaction.objects.create(**vals, date=timezone.now())
+        scheduled = RecurringPayment.objects.create(**vals, frequency='monthly', days_of_month=[1])
+        budget = Budget.objects.create(user=self.user, category=cat, amount=200)
+        url = reverse('expenses_settings')
+        self.assertContains(self.client.get(url), '取引 1件')
+        for key, obj in [('purpose', cat), ('payment', pay)]:
+            with self.assertRaises(RestrictedError):
+                obj.delete()
+            self.client.post(url, {key+'_id':obj.pk, 'delete_'+key:'true'})
+            obj.refresh_from_db()
+            self.assertTrue(obj.hidden)
+        self.assertFalse(self.post('options').json()['categories'])
+        self.assertFalse(DeletedItem.objects.filter(user=self.user).exists())
+        foreign = Category.objects.create(user=self.other, name='別人')
+        new = Category.objects.create(user=self.user, name='新')
+        data = dict(purpose_id=cat.pk, delete_purpose='true', retire='transfer', confirmed='1', counts='1,1,1,0')
+        self.assertEqual(self.client.post(url, dict(data, destination=foreign.pk)).status_code, 404)
+        self.client.post(url, dict(data, destination=new.pk, counts='1,0,0,0'))
+        self.assertTrue(Transaction.objects.filter(pk=bill.pk, category=cat).exists())
+        self.client.post(url, dict(data, destination=new.pk))
+        for row in [bill, scheduled, budget]:
+            row.refresh_from_db()
+            self.assertEqual(row.category_id, new.pk)
+
+    def test_last_fraction_of_year(self):
+        from datetime import datetime
+        pay = PaymentMethod.objects.create(user=self.user, name='現金')
+        cat = Category.objects.create(user=self.user, name='食費')
+        for stamp in [datetime(2026, 12, 31, 23, 59, 59, 999999), datetime(2027, 1, 1)]:
+            Transaction.objects.create(user=self.user, category=cat, payment_method=pay, amount=600, purpose='夜食',
+                transaction_type='expense', major_category='variable', date=timezone.make_aware(stamp))
+        for mode, target in [('year','2026'), ('year','2027'), ('month','2026-12')]:
+            resp = self.client.get(reverse('expense_list'), {'view_mode':mode, 'target_date':target})
+            self.assertEqual(resp.context['total_expense'], 600)

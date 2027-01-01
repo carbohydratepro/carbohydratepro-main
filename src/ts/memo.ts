@@ -215,8 +215,16 @@ async function openMemoEditor(url: string, modalId: string): Promise<void> {
         notice.className = 'alert alert-danger d-none';
         notice.setAttribute('role', 'alert');
         (form.querySelector('.modal-body') ?? form).prepend(notice);
+        // A user may already be typing while the opening transition is running.
+        let firstTarget: HTMLElement | null = null;
+        const rememberFocus = (event: FocusEvent) => {
+            if (event.target instanceof HTMLElement) firstTarget = event.target;
+        };
+        form.addEventListener('focusin', rememberFocus);
         $(modalId).one('shown.bs.modal', () => {
-            form.querySelector<HTMLInputElement>('[name="title"], [name="name"]')?.focus();
+            form.removeEventListener('focusin', rememberFocus);
+            if (form.contains(document.activeElement)) return;
+            (firstTarget ?? form.querySelector<HTMLInputElement>('[name="title"], [name="name"]'))?.focus();
         });
         $(modalId).one('hidden.bs.modal', () => {
             if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

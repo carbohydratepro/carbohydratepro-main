@@ -39,7 +39,7 @@ class ExpensesListViewTest(TestCase):
         pay = PaymentMethod.objects.create(user=self.user, name='カード')
         cat = Category.objects.create(user=self.user, name='食費')
         # 月の15日を基準にして、前後にデータを作成（月をまたがないように）
-        base_date = timezone.now().replace(day=15, hour=12, minute=0, second=0, microsecond=0)
+        base_date = timezone.localtime().replace(day=15, hour=12, minute=0, second=0, microsecond=0)
         for i in range(count):
             # -12日から+12日の範囲でデータを作成（月をまたがない）
             offset = i - count // 2

@@ -7,6 +7,7 @@ from django.http import QueryDict
 
 
 def get_cooking_context(params: QueryDict) -> dict[str, object]:
+    """料理の例を検索条件とページ番号に合わせる。"""
     dishes = [
         SimpleNamespace(
             id=1, title='チキンカレー', ingredients='鶏肉、玉ねぎ、にんじん、カレールー',

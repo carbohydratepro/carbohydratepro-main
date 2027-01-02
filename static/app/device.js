@@ -9,10 +9,15 @@
         return window.PublicKeyCredential;
     }
     const button = box.querySelector('[data-passkey-op]');
+    const endpoint = box.dataset.webauthn;
+    if (!button || !message || !endpoint)
+        return;
     const password = box.querySelector('[name=key-password]');
     const post = async (op, fields) => {
         const token = document.querySelector('[name=csrfmiddlewaretoken]');
-        const res = await fetch(box.dataset.webauthn, {
+        if (!(token === null || token === void 0 ? void 0 : token.value))
+            throw new Error('Missing form token');
+        const res = await fetch(endpoint, {
             method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store',
             headers: { 'X-CSRFToken': token.value }, body: new URLSearchParams(Object.assign({ op, owner: box.dataset.owner || '' }, fields))
         });
@@ -30,6 +35,8 @@
         button.disabled = true;
         try {
             const op = button.dataset.passkeyOp;
+            if (op !== 'register' && op !== 'verify' && op !== 'signin')
+                throw new Error('Invalid operation');
             message.textContent = '端末で本人確認してください。';
             const data = await post(op, { password: (password === null || password === void 0 ? void 0 : password.value) || '' });
             if (password)

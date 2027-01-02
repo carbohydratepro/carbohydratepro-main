@@ -120,7 +120,11 @@ test("E2E-MEMO-UI-003 圏外でも編集中の本文を保持し、復帰後に�
   await modal.getByLabel("種別", { exact: true }).selectOption({ label: "メモ" });
   const sizes: number[] = [];
   page.on("request", r => {
-    if (r.method() === "POST" && r.url().endsWith("/memos/create/")) sizes.push(r.postDataBuffer()!.length);
+    if (r.method() === "POST" && r.url().endsWith("/memos/create/")) {
+      const body = r.postDataBuffer();
+      if (!body) throw new Error("メモ登録の送信内容がありません");
+      sizes.push(body.length);
+    }
   });
   await context.setOffline(true);
   try {

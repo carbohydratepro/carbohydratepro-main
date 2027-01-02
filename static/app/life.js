@@ -1,35 +1,42 @@
 "use strict";
+// The same page can render several optional panels. Validate required children only after finding a panel.
+function lifeElement(root, selector, type) {
+    const node = root.querySelector(selector);
+    if (!(node instanceof type))
+        throw new Error('画面の項目を確認できません。再読み込みしてください。');
+    return node;
+}
+function lifeData(element, key) {
+    const value = element.dataset[key];
+    if (value === undefined)
+        throw new Error('画面のデータが不足しています。再読み込みしてください。');
+    return value;
+}
 (() => {
     var _a, _b, _c;
     const dialog = document.querySelector('#lifeQuick');
     if (!dialog)
         return;
     const sheet = dialog;
-    const entry = sheet.querySelector('[data-entry]');
-    const searchForm = sheet.querySelector('[data-find]');
-    const results = sheet.querySelector('[data-find-results]');
-    const message = sheet.querySelector('[data-feedback]');
-    const save = entry.querySelector('[data-save]');
-    const field = (name) => entry.elements.namedItem(name === 'csrfmiddlewaretoken' ? name : 'life-' + name);
-    const owner = sheet.dataset.account;
+    const entry = lifeElement(sheet, '[data-entry]', HTMLFormElement);
+    const searchForm = lifeElement(sheet, '[data-find]', HTMLFormElement);
+    const results = lifeElement(sheet, '[data-find-results]', HTMLElement);
+    const message = lifeElement(sheet, '[data-feedback]', HTMLElement);
+    const save = lifeElement(entry, '[data-save]', HTMLButtonElement);
+    function field(name) {
+        const control = entry.elements.namedItem(name === 'csrfmiddlewaretoken' ? name : 'life-' + name);
+        if (control instanceof HTMLInputElement)
+            return control;
+        if (name !== 'title' && (control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement))
+            return control;
+        throw new Error('入力欄が見つかりません。');
+    }
+    const owner = lifeData(sheet, 'account');
     const titles = {
         todo: 'やること', task: '予定の名前', memo: 'メモのタイトル', shopping: '商品名', expense: '支出の用途', income: '収入の内容'
     };
-    async function call(op, values) {
-        var _a;
-        const response = await fetch(sheet.dataset.url, {
-            signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(18000) : undefined,
-            method: 'POST', mode: 'same-origin', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-            headers: { 'X-CSRFToken': field('csrfmiddlewaretoken').value },
-            body: new URLSearchParams(Object.assign(Object.assign({}, values), { owner, op }))
-        });
-        if (!((_a = response.headers.get('Content-Type')) === null || _a === void 0 ? void 0 : _a.includes('application/json')))
-            throw new LifeServerError('ログイン状態を確認してください。', response.status);
-        const data = await response.json();
-        if (!response.ok)
-            throw new LifeServerError(data.error || '更新できませんでした。', response.status);
-        return data;
-    }
+    const client = new LifeApi.Client(lifeData(sheet, 'url'), owner, () => field('csrfmiddlewaretoken').value);
+    const call = client.call.bind(client);
     const create = lifeOutbox(sheet, data => call('create', data), () => call('options', {}));
     function explain(e) {
         return e instanceof Error && !(e instanceof TypeError) ? e.message : '通信を確認してください。入力内容はそのままです。';
@@ -37,8 +44,8 @@
     function dateToday() {
         return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
     }
-    const persisted = sheet.querySelector('[data-persist]');
-    const resume = sheet.querySelector('[data-unsaved]');
+    const persisted = lifeElement(sheet, '[data-persist]', HTMLInputElement);
+    const resume = lifeElement(sheet, '[data-unsaved]', HTMLElement);
     let dirty = false;
     let explicitDay = false;
     function markDraft() {
@@ -74,9 +81,9 @@
         const ids = create.drafts();
         const id = ids[ids.length - 1];
         resume.hidden = !id || dirty;
-        if (resume.hidden)
+        if (!id || resume.hidden)
             return;
-        resume.querySelector('[data-resume]').onclick = async () => {
+        lifeElement(resume, '[data-resume]', HTMLButtonElement).onclick = async () => {
             if (dirty || save.disabled)
                 return;
             try {
@@ -93,7 +100,7 @@
                 message.textContent = '下書きの復元ができません。';
             }
         };
-        resume.querySelector('[data-discard]').onclick = () => {
+        lifeElement(resume, '[data-discard]', HTMLButtonElement).onclick = () => {
             if (confirm('直近の未登録の下書きを破棄しますか？')) {
                 create.discardDraft(id);
                 draftOffer();
@@ -112,6 +119,7 @@
     let optionsReady = false;
     let selection = 0;
     async function choose(kind) {
+        var _a;
         const version = ++selection;
         results.replaceChildren();
         entry.hidden = false;
@@ -119,17 +127,19 @@
         field('kind').value = kind;
         entry.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
         const money = kind === 'expense' || kind === 'income';
-        entry.querySelector('[data-title-label]').textContent = titles[kind];
+        lifeElement(entry, '[data-title-label]', HTMLElement).textContent = (_a = titles[kind]) !== null && _a !== void 0 ? _a : 'タイトル';
         field('title').maxLength = money ? 100 : 200;
         for (const [key, show] of Object.entries({ content: kind === 'memo', start: kind === 'task',
             day: kind === 'task' || money, amount: money, category: money, payment: money })) {
             const input = field(key);
             input.disabled = !show;
-            input.closest('label').hidden = !show;
+            const label = input.closest('label');
+            if (label)
+                label.hidden = !show;
         }
         if (!explicitDay || !field('day').value)
             field('day').value = initialDay(kind);
-        const setup = entry.querySelector('[data-finance-settings]');
+        const setup = lifeElement(entry, '[data-finance-settings]', HTMLElement);
         setup.hidden = true;
         if (money && !optionsReady) {
             if (!navigator.onLine) {
@@ -154,10 +164,10 @@
             }
         }
     }
-    const presets = entry.querySelector('[data-presets]');
-    const list = entry.querySelector('[data-preset-list]');
-    const manage = entry.querySelector('[data-preset-manage]');
-    const remember = entry.querySelector('[data-preset-save]');
+    const presets = lifeElement(entry, '[data-presets]', HTMLElement);
+    const list = lifeElement(entry, '[data-preset-list]', HTMLElement);
+    const manage = lifeElement(entry, '[data-preset-manage]', HTMLButtonElement);
+    const remember = lifeElement(entry, '[data-preset-save]', HTMLButtonElement);
     let templates = [];
     let presetVersion = 0;
     function entryValues() {
@@ -167,6 +177,7 @@
         return values;
     }
     async function applyPreset(item) {
+        var _a;
         if (save.disabled || entry.hidden || entry.inert)
             return;
         if (['title', 'content', 'amount', 'start'].some(name => field(name).value) &&
@@ -185,7 +196,7 @@
                 field('day').value = initialDay(data.kind);
             if (data.category) {
                 for (const key of ['category', 'payment']) {
-                    field(key).value = data[key];
+                    field(key).value = (_a = data[key]) !== null && _a !== void 0 ? _a : '';
                     if (!field(key).value) {
                         message.textContent = 'カテゴリと支払方法を再確認してください。';
                         optionsReady = false;
@@ -205,7 +216,7 @@
         return true;
     }
     let editingId = '', direct = '';
-    const cancelEdit = entry.querySelector('[data-edit-cancel]');
+    const cancelEdit = lifeElement(entry, '[data-edit-cancel]', HTMLButtonElement);
     function editPreset(id) {
         editingId = id;
         remember.textContent = id ? '定型を更新' : '定型に保存';
@@ -216,7 +227,7 @@
         const button = e.target.closest('[data-pin]');
         if (!button || sheet.open)
             return;
-        direct = button.dataset.pin;
+        direct = lifeData(button, 'pin');
         results.replaceChildren();
         entry.hidden = false;
         openQuick(false);
@@ -242,7 +253,7 @@
         manage.setAttribute('aria-pressed', String(editing));
         manage.textContent = editing ? '完了' : '整理';
         templates.forEach((item, i) => {
-            var _a;
+            var _a, _b;
             const button = document.createElement('button');
             button.type = 'button';
             const kind = (_a = Array.from(entry.querySelectorAll('[data-kind]'))
@@ -280,7 +291,7 @@
                         editPreset(item.id);
                 });
                 action(item.pinned ? '固定解除' : '固定', () => void updatePresets('template_pin', { id: item.id }));
-                if (i > 0 && templates[i - 1].pinned === item.pinned)
+                if (i > 0 && ((_b = templates[i - 1]) === null || _b === void 0 ? void 0 : _b.pinned) === item.pinned)
                     action('↑ 上へ', () => void updatePresets('template_up', { id: item.id }));
                 button.setAttribute('aria-label', '削除　' + title);
                 button.textContent = '削除';
@@ -317,7 +328,7 @@
                 }
             }
             if (!loading) {
-                const notice = entry.querySelector('[data-preset-notice]');
+                const notice = lifeElement(entry, '[data-preset-notice]', HTMLElement);
                 notice.textContent = op === 'template_save' ? '定型に保存しました。' : op === 'template_delete' ? '定型から削除しました。' : '定型の並びを更新しました。';
                 window.setTimeout(() => { notice.textContent = ''; }, 3000);
             }
@@ -362,13 +373,14 @@
                 void updatePresets('templates', {});
         }
         if (keyboard)
-            searchForm.querySelector('input').focus();
+            lifeElement(searchForm, 'input', HTMLInputElement).focus();
         else
-            sheet.querySelector('[data-kind][aria-pressed=true]').focus();
+            lifeElement(sheet, '[data-kind][aria-pressed=true]', HTMLButtonElement).focus();
     }
     (_a = document.querySelector('[data-quick-open]')) === null || _a === void 0 ? void 0 : _a.addEventListener('click', () => openQuick(false));
     (_b = document.querySelector('[data-bottom-quick]')) === null || _b === void 0 ? void 0 : _b.addEventListener('click', () => openQuick(false));
     sheet.addEventListener('keydown', e => {
+        var _a;
         if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !['ArrowUp', 'ArrowDown'].includes(e.key))
             return;
         if (!(e.target instanceof Element) || (!results.contains(e.target) && !searchForm.contains(e.target)))
@@ -379,10 +391,10 @@
         e.preventDefault();
         const index = links.findIndex(a => a === document.activeElement);
         if (index === 0 && e.key === 'ArrowUp')
-            searchForm.querySelector('input').focus();
+            lifeElement(searchForm, 'input', HTMLInputElement).focus();
         else
-            links[index < 0 ? (e.key === 'ArrowDown' ? 0 : links.length - 1)
-                : (index + (e.key === 'ArrowDown' ? 1 : -1)) % links.length].focus();
+            (_a = links[index < 0 ? (e.key === 'ArrowDown' ? 0 : links.length - 1)
+                : (index + (e.key === 'ArrowDown' ? 1 : -1)) % links.length]) === null || _a === void 0 ? void 0 : _a.focus();
     });
     document.addEventListener('keydown', e => {
         if (!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -397,7 +409,7 @@
     entry.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => {
         if (save.disabled)
             return;
-        void choose(b.dataset.kind).then(markDraft);
+        void choose(lifeData(b, 'kind')).then(markDraft);
         field('title').focus();
     }));
     let queryNumber = 0;
@@ -412,18 +424,18 @@
             openQuick(false);
     });
     const filters = Array.from(sheet.querySelectorAll('[data-filter]'));
-    sheet.querySelector('[data-reset-filter]').addEventListener('click', () => {
+    lifeElement(sheet, '[data-reset-filter]', HTMLElement).addEventListener('click', () => {
         filters.forEach(x => x.value = '');
         searchForm.dispatchEvent(new Event('input'));
     });
     filters.forEach(x => x.addEventListener('change', () => {
-        if (x.dataset.filter === 'folder' && x.value)
+        if (x.dataset.filter === 'folder' && x.value && filters[0])
             filters[0].value = 'メモ';
-        if (x.dataset.filter === 'group' && x.value !== 'メモ')
+        if (x.dataset.filter === 'group' && x.value !== 'メモ' && filters[2])
             filters[2].value = '';
         searchForm.dispatchEvent(new Event('input'));
     }));
-    const q = searchForm.querySelector('input');
+    const q = lifeElement(searchForm, 'input', HTMLInputElement);
     let searchKey = '';
     let pages = [];
     async function find(more = '', restore = '') {
@@ -435,7 +447,7 @@
         }
         const options = { q: q.value, more, offset: String(offset), restore };
         for (const x of filters)
-            options[x.dataset.filter] = x.value;
+            options[lifeData(x, 'filter')] = x.value;
         message.textContent = '検索中…';
         try {
             const reply = await call('search', options);
@@ -448,7 +460,7 @@
             searchKey = reply.token;
             q.value = reply.params.q;
             for (const x of filters)
-                x.value = reply.params[x.dataset.filter] || '';
+                x.value = reply.params[lifeData(x, 'filter')] || '';
             entry.hidden = true;
             if (more)
                 pages.push(more);
@@ -506,9 +518,9 @@
     }
     searchForm.addEventListener('submit', e => { e.preventDefault(); void find(); });
     window.addEventListener('pageshow', async (event) => {
-        var _a, _b, _c;
-        const state = (_a = history.state) === null || _a === void 0 ? void 0 : _a.lifeBack;
-        if (!state || (!event.persisted && ((_b = performance.getEntriesByType('navigation')[0]) === null || _b === void 0 ? void 0 : _b.type) !== 'back_forward'))
+        var _a, _b;
+        const state = LifeApi.backState(history.state);
+        if (!state || (!event.persisted && ((_a = performance.getEntriesByType('navigation')[0]) === null || _a === void 0 ? void 0 : _a.type) !== 'back_forward'))
             return;
         history.replaceState(Object.assign(Object.assign({}, history.state), { lifeBack: null }), '');
         results.replaceChildren();
@@ -520,15 +532,15 @@
                 break;
             await find(name, state.token);
         }
-        (_c = results.querySelectorAll('a')[state.index]) === null || _c === void 0 ? void 0 : _c.focus({ preventScroll: true });
+        (_b = results.querySelectorAll('a')[state.index]) === null || _b === void 0 ? void 0 : _b.focus({ preventScroll: true });
         sheet.scrollTop = state.scroll;
     });
     const batchBox = document.querySelector('#lifeBatch');
     if (batchBox) {
-        const batch = batchBox.querySelector('form');
-        const area = batch.querySelector('textarea');
-        const feedback = batch.querySelector('output');
-        const submit = batch.querySelector('[type=submit]');
+        const batch = lifeElement(batchBox, 'form', HTMLFormElement);
+        const area = lifeElement(batch, 'textarea', HTMLTextAreaElement);
+        const feedback = lifeElement(batch, 'output', HTMLOutputElement);
+        const submit = lifeElement(batch, '[type=submit]', HTMLButtonElement);
         let kind = '', set = '', submission = '';
         function updateLines() {
             const rows = area.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -542,7 +554,7 @@
             const trigger = event.target.closest('[data-batch]');
             if (!trigger || batchBox.open)
                 return;
-            const next = trigger.dataset.batch;
+            const next = lifeData(trigger, 'batch');
             const board = trigger.dataset.set || '';
             if (kind !== next || set !== board) {
                 if (area.value && !confirm('入力中の内容を破棄しますか？'))
@@ -552,12 +564,12 @@
             }
             kind = next;
             set = board;
-            batchBox.querySelector('h2').textContent = (kind === 'shopping' ? '買い物' : 'ToDo') + 'をまとめて追加';
+            lifeElement(batchBox, 'h2', HTMLHeadingElement).textContent = (kind === 'shopping' ? '買い物' : 'ToDo') + 'をまとめて追加';
             updateLines();
             batchBox.showModal();
             area.focus();
         });
-        batchBox.querySelector('[data-close]').addEventListener('click', () => batchBox.close());
+        lifeElement(batchBox, '[data-close]', HTMLElement).addEventListener('click', () => batchBox.close());
         area.oninput = () => { submission = ''; updateLines(); };
         area.onkeydown = e => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.isComposing && !submit.disabled) {
@@ -574,10 +586,10 @@
             try {
                 if (!submission)
                     submission = crypto.randomUUID();
-                const reply = await call('batch', { kind, lines: area.value, submission, set, binding: sheet.dataset.binding });
+                const reply = await call('batch', { kind, lines: area.value, submission, set, binding: lifeData(sheet, 'binding') });
                 feedback.textContent = reply.replayed ? '登録済みです。' : reply.added + '件を追加しました。' + (reply.skipped ? '重複 ' + reply.skipped + '件を除外しました。' : '');
                 area.value = '';
-                window.setTimeout(() => location.reload(), reply.skipped ? 1500 : 400);
+                window.setTimeout(() => location.reload(), !reply.replayed && reply.skipped ? 1500 : 400);
             }
             catch (err) {
                 feedback.textContent = explain(err);
@@ -599,7 +611,7 @@
             dirty = explicitDay = false;
             create.clearDraft();
             sheet.close();
-            const persistence = sheet.querySelector('[data-persist]');
+            const persistence = lifeElement(sheet, '[data-persist]', HTMLInputElement);
             persistence.defaultChecked = persistence.checked;
             entry.reset();
             void choose('todo');
@@ -611,7 +623,7 @@
                     await AppPage.refreshList();
             }
             else {
-                showToast(sheet.querySelector('[data-persist]').checked
+                showToast(lifeElement(sheet, '[data-persist]', HTMLInputElement).checked
                     ? 'この端末に送信待ちとして保存しました。'
                     : '送信待ちに追加しました。接続が戻るまでこのタブを開いてください。', 'info', 8000);
             }
@@ -630,10 +642,12 @@
         if (!b || b.getAttribute('aria-busy') === 'true' || requireDemoLogin())
             return;
         const home = b.closest('[data-life-day]');
+        if (!home)
+            return;
         const done = b.getAttribute('aria-pressed') !== 'true';
         b.setAttribute('aria-busy', 'true');
         try {
-            await call('mark', { kind: b.dataset.mark, id: b.dataset.id, day: home.dataset.lifeDay,
+            await call('mark', { kind: lifeData(b, 'mark'), id: lifeData(b, 'id'), day: lifeData(home, 'lifeDay'),
                 done: done ? '1' : '0', restore: b.dataset.restore || '' });
             home.querySelectorAll('button[data-mark]').forEach(peer => {
                 var _a;
@@ -672,11 +686,15 @@
     const slots = Array.from(document.querySelectorAll('.life-tab-options select'));
     let current = slots.map(slot => slot.value);
     slots.forEach((slot, index) => slot.addEventListener('change', () => {
+        var _a, _b, _c, _d;
         const previous = current.indexOf(slot.value);
         if (previous >= 0 && previous !== index) {
-            slots[previous].value = current[index];
-            document.querySelector('[data-order-status]').textContent =
-                slots[previous].selectedOptions[0].textContent + 'と' + slot.selectedOptions[0].textContent + 'の位置を入れ替えました。';
+            const swapped = slots[previous], old = current[index];
+            if (!swapped || old === undefined)
+                return;
+            swapped.value = old;
+            lifeElement(document, '[data-order-status]', HTMLElement).textContent =
+                ((_b = (_a = swapped.selectedOptions[0]) === null || _a === void 0 ? void 0 : _a.textContent) !== null && _b !== void 0 ? _b : '') + 'と' + ((_d = (_c = slot.selectedOptions[0]) === null || _c === void 0 ? void 0 : _c.textContent) !== null && _d !== void 0 ? _d : '') + 'の位置を入れ替えました。';
         }
         current = slots.map(item => item.value);
     }));
@@ -695,7 +713,7 @@
             (_b = item.nextElementSibling) === null || _b === void 0 ? void 0 : _b.after(item);
         control.focus();
         const position = Array.from(list.children).indexOf(item) + 1;
-        document.querySelector('[data-order-status]').textContent = item.querySelector('label').textContent + '、' + position + '番目';
+        lifeElement(document, '[data-order-status]', HTMLElement).textContent = lifeElement(item, 'label', HTMLLabelElement).textContent + '、' + position + '番目';
     });
 })();
 (() => {
@@ -732,14 +750,14 @@
     document.querySelectorAll('[data-meal-day]').forEach(button => {
         button.onclick = () => {
             var _a;
-            planner.querySelector('[name=day]').value = button.dataset.mealDay;
-            planner.querySelector('[name=slot]').selectedIndex = Number(button.dataset.slot);
-            const field = planner.querySelector('[name=dish]');
+            lifeElement(planner, '[name=day]', HTMLInputElement).value = lifeData(button, 'mealDay');
+            lifeElement(planner, '[name=slot]', HTMLSelectElement).selectedIndex = Number(button.dataset.slot);
+            const field = lifeElement(planner, '[name=dish]', HTMLSelectElement);
             field.value = button.dataset.dish || '';
             (_a = button.closest('section')) === null || _a === void 0 ? void 0 : _a.append(planner);
             planner.classList.add('meal-inline');
             planner.scrollIntoView({ block: 'center' });
-            planner.querySelector('[name=dish]').focus({ preventScroll: true });
+            lifeElement(planner, '[name=dish]', HTMLSelectElement).focus({ preventScroll: true });
         };
     });
 })();
@@ -755,7 +773,10 @@
         meal: '[data-meal-id="' + id + '"]', note: '.life-diary textarea'
     };
     window.addEventListener('load', () => requestAnimationFrame(() => {
-        const hit = document.querySelector(targets[type]);
+        const selector = type && targets[type];
+        if (!selector)
+            return;
+        const hit = document.querySelector(selector);
         if (!hit)
             return;
         hit.classList.add('life-hit');
@@ -771,13 +792,15 @@
     if (!form)
         return;
     const choices = Array.from(form.querySelectorAll('[name=items]'));
-    const all = form.querySelector('[data-all]');
+    const all = lifeElement(form, '[data-all]', HTMLInputElement);
+    const selectionCount = lifeElement(form, 'output', HTMLOutputElement);
+    const submit = lifeElement(form, '[type=submit]', HTMLButtonElement);
     function count() {
         const n = choices.filter(x => x.checked).length;
         all.checked = n === choices.length;
         all.indeterminate = n > 0 && !all.checked;
-        form.querySelector('output').textContent = n + ' / ' + choices.length + '件を選択';
-        form.querySelector('[type=submit]').disabled = !n;
+        selectionCount.textContent = n + ' / ' + choices.length + '件を選択';
+        submit.disabled = !n;
     }
     all.addEventListener('change', () => { for (const input of choices)
         input.checked = all.checked; });
@@ -790,8 +813,8 @@
     const form = panel === null || panel === void 0 ? void 0 : panel.closest('form');
     if (!panel || !form)
         return;
-    const button = panel.querySelector('button');
-    const total = form.querySelector('[name=total]');
+    const button = lifeElement(panel, 'button', HTMLButtonElement);
+    const total = lifeElement(form, '[name=total]', HTMLInputElement);
     let manual = !!total.value;
     total.addEventListener('input', () => { manual = !!total.value; });
     let sum = 0;
@@ -800,7 +823,7 @@
         panel.hidden = !selected.length;
         const missing = selected.filter(x => !x.dataset.yen).length;
         sum = selected.reduce((n, x) => n + Math.round(Number(x.dataset.yen || 0) * 100), 0) / 100;
-        panel.querySelector('output').textContent = selected.length + '件・価格の合計 ' + sum.toLocaleString('ja-JP')
+        lifeElement(panel, 'output', HTMLOutputElement).textContent = selected.length + '件・価格の合計 ' + sum.toLocaleString('ja-JP')
             + '円' + (missing ? '（価格未登録 ' + missing + '件）' : '') + '。レシートと照合してください。';
         button.hidden = !!missing || !Number.isInteger(sum) || sum <= 0 || sum > 99999999;
         if (!manual)
@@ -852,7 +875,7 @@ document.addEventListener('click', event => {
     const day = event.target.closest('[data-plan-day]');
     const input = (_a = day === null || day === void 0 ? void 0 : day.closest('form')) === null || _a === void 0 ? void 0 : _a.querySelector('[name=day]');
     if (day && input) {
-        input.value = day.dataset.planDay;
+        input.value = lifeData(day, 'planDay');
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }
     const purchase = event.target.closest('[data-purchase]');
@@ -900,20 +923,17 @@ document.addEventListener('click', event => {
         origin = link;
         const id = ++requestId;
         aside.hidden = false;
-        aside.querySelector('h2').textContent = link.textContent;
-        const pre = aside.querySelector('pre');
+        lifeElement(aside, 'h2', HTMLHeadingElement).textContent = link.textContent;
+        const pre = lifeElement(aside, 'pre', HTMLPreElement);
         pre.textContent = '読み込み中…';
-        aside.querySelector('a').href = link.href;
-        aside.querySelector('button').focus({ preventScroll: true });
+        lifeElement(aside, 'a', HTMLAnchorElement).href = link.href;
+        lifeElement(aside, 'button', HTMLButtonElement).focus({ preventScroll: true });
         try {
-            const r = await fetch(sheet.dataset.url, { method: 'POST', redirect: 'error', cache: 'no-store', mode: 'same-origin',
-                body: new URLSearchParams({ csrfmiddlewaretoken: token.value, owner: sheet.dataset.account, op: 'preview', id: link.dataset.previewMemo }) });
-            if (!r.ok)
-                throw Error();
-            const data = await r.json();
+            const client = new LifeApi.Client(lifeData(sheet, 'url'), lifeData(sheet, 'account'), () => token.value);
+            const data = await client.call('preview', { id: lifeData(link, 'previewMemo') });
             if (requestId !== id)
                 return;
-            aside.querySelector('h2').textContent = data.title;
+            lifeElement(aside, 'h2', HTMLHeadingElement).textContent = data.title;
             pre.textContent = data.content;
         }
         catch (_a) {

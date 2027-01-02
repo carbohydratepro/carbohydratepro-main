@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures/base";
+import { expect, test, visibleBounds } from "../fixtures/base";
 import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { expectNoHorizontalOverflow } from "../fixtures/http";
 
@@ -97,36 +97,43 @@ test("E2E-LIFE-004 圏外のメモをタブ内で保護して復帰後に同期�
   await expect(page.getByText(note, { exact: true })).toHaveCount(1);
 });
 
-test("E2E-LIFE-005 登録の応答だけが失われても再送で重複しない", async ({ page }) => {
-  // Spec: docs/e2e/release-test-spec.md#e2e-life-005
-  await login(page, getCredentialsOrSkip());
-  await page.goto("/carbohydratepro/home/");
-  const title = "lost-life-" + Date.now();
-  // Drop only the first creation response. Template and option requests use the same endpoint.
-  let submission = "";
-  await page.route("**/life/action/", async route => {
-    const params = new URLSearchParams(route.request().postData() ?? "");
-    if (params.get("op") !== "create" || submission) return route.continue();
-    submission = params.get("submission") ?? "";
-    expect(submission).toBeTruthy();
-    const first = await route.fetch();
-    expect(first.ok()).toBeTruthy();
-    await route.fulfill({ status: 200, contentType: "text/html", body: "" });
+for (const [id, format, title] of [
+  ["005", "html", "登録の応答だけが失われても再送で重複しない"],
+  ["012", "json", "登録時に別の操作のJSONを受けても同じ送信番号で再送する"],
+] as const) {
+  // Spec: docs/e2e/release-test-spec.md#e2e-life-005 and #e2e-life-012
+  test(`E2E-LIFE-${id} ${title}`, async ({ page }) => {
+    await login(page, getCredentialsOrSkip());
+    await page.goto("/carbohydratepro/home/");
+    const title = "lost-life-" + Date.now();
+    // Drop only the first creation response. Template and option requests use the same endpoint.
+    let submission = "";
+    await page.route("**/life/action/", async route => {
+      const params = new URLSearchParams(route.request().postData() ?? "");
+      if (params.get("op") !== "create" || submission) return route.continue();
+      submission = params.get("submission") ?? "";
+      expect(submission).toBeTruthy();
+      const first = await route.fetch();
+      expect(first.ok()).toBeTruthy();
+      if (format === "html") await route.fulfill({ status: 200, contentType: "text/html", body: "" });
+      else await route.fulfill({ status: 200, json: { done: true } });
+    });
+    await page.getByRole("button", { name: "クイック登録と横断検索" }).click();
+    const dialog = page.locator("#lifeQuick");
+    await dialog.getByRole("button", { name: "買い物", exact: true }).click();
+    await dialog.getByLabel("商品名").fill(title);
+    let responseCount = 0;
+    const retry = page.waitForResponse(response => response.url().endsWith("/life/action/") &&
+      new URLSearchParams(response.request().postData() ?? "").get("op") === "create" &&
+      ++responseCount === 2 && response.ok() && response.headers()["content-type"]?.includes("application/json"));
+    await dialog.getByRole("button", { name: "登録する" }).click();
+    const saved = await retry;
+    expect(new URLSearchParams(saved.request().postData() ?? "").get("submission")).toBe(submission);
+    expect((await saved.json()).replayed).toBe(true);
+    await page.goto("/carbohydratepro/shopping/");
+    await expect(page.getByText(title, { exact: true })).toHaveCount(1);
   });
-  await page.getByRole("button", { name: "クイック登録と横断検索" }).click();
-  const dialog = page.locator("#lifeQuick");
-  await dialog.getByRole("button", { name: "買い物", exact: true }).click();
-  await dialog.getByLabel("商品名").fill(title);
-  const retry = page.waitForResponse(response => response.url().endsWith("/life/action/") &&
-    new URLSearchParams(response.request().postData() ?? "").get("op") === "create" &&
-    response.ok() && response.headers()["content-type"]?.includes("application/json"));
-  await dialog.getByRole("button", { name: "登録する" }).click();
-  const saved = await retry;
-  expect(new URLSearchParams(saved.request().postData() ?? "").get("submission")).toBe(submission);
-  expect((await saved.json()).replayed).toBe(true);
-  await page.goto("/carbohydratepro/shopping/");
-  await expect(page.getByText(title, { exact: true })).toHaveCount(1);
-});
+}
 
 test("E2E-LIFE-006 ライフログと献立・月末予測を狭い画面でも操作する", async ({ page }) => {
   // Spec: docs/e2e/release-test-spec.md#e2e-life-006
@@ -156,9 +163,8 @@ test("E2E-LIFE-007 タブレットのToDo操作をサイドバーの内側に収
     await page.setViewportSize({ width, height: 820 });
     await expectNoHorizontalOverflow(page);
     for (const button of await page.locator(".temp-task-header .dropdown-item").all()) {
-      const box = await button.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      const box = await visibleBounds(button);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
   }
 });
@@ -204,7 +210,7 @@ test("E2E-LIFE-009 スマホ下部からの登録とPCの検索結果移動", as
   await login(page, getCredentialsOrSkip());
   await page.setViewportSize({width:320,height:640});
   const launch = page.locator("[data-bottom-quick]");
-  expect((await launch.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  expect((await visibleBounds(launch)).width).toBeGreaterThanOrEqual(44);
   await launch.click();
   const sheet = page.locator("#lifeQuick");
   await sheet.locator("[data-kind=shopping]").click();

@@ -6,7 +6,8 @@ test('E2E-SECURITY-001 管理者が検出グラフと件数表をPC・モバイ�
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   test.skip(!email || !password, '専用の E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD が必要です');
-  await login(page, { email: email!, password: password! });
+  if (!email || !password) return;
+  await login(page, { email, password });
   await page.goto('/carbohydratepro/manage/');
   const panel = page.getByRole('region', { name: 'セキュリティ・エラー検出' });
   await expect(panel).toBeVisible();

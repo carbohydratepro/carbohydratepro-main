@@ -1,6 +1,6 @@
 namespace Workspace {
     const source = el('document');
-    export let drawing: Drawing = demo ? sample() : source ? JSON.parse(source.textContent!) : empty();
+    export let drawing: Drawing = demo ? sample() : source?.textContent ? JSON.parse(source.textContent) : empty();
     export let selected = new Set<string>();
     export let multi = false;
     export let tool = 'select';
@@ -71,8 +71,9 @@ namespace Workspace {
         const groups = new Map<string, Item[]>();
         for (const i of items) {
             const key = i.group ? 'g:' + i.group : 'i:' + i.id;
-            if (!groups.has(key)) groups.set(key, []);
-            groups.get(key)!.push(i);
+            const group = groups.get(key);
+            if (group) group.push(i);
+            else groups.set(key, [i]);
         }
         return Array.from(groups.values());
     }
@@ -95,9 +96,9 @@ namespace Workspace {
         }
     }
     export function geometry(items: Item[]): Box {
-        return items.length === 1 ? items[0] : bounds(items.map(rotated));
+        return items.length === 1 && items[0] ? items[0] : bounds(items.map(rotated));
     }
-    export function property(key: string, value: string | number | boolean): void {
+    export function property(key: keyof Item, value: string | number | boolean): void {
         const items = movable(),
             n = Number(value),
             b = geometry(items);
@@ -161,10 +162,10 @@ namespace Workspace {
             if (i.group) groups.set(i.group, uid());
         }
         const items = source.map((i) => {
-            const j = { ...i, id: ids.get(i.id)!, group: i.group ? groups.get(i.group)! : null, locked: false };
+            const j = { ...i, id: reference(ids, i.id), group: i.group ? reference(groups, i.group) : null, locked: false };
             if (j.kind === 'edge') {
-                j.start = ids.get(j.start!)!;
-                j.end = ids.get(j.end!)!;
+                j.start = reference(ids, j.start);
+                j.end = reference(ids, j.end);
             }
             return j;
         });
@@ -190,7 +191,8 @@ namespace Workspace {
         } else if (action === 'duplicate') paste(copy());
         else if (action === 'delete') {
             drawing.items = drawing.items.filter(
-                (i) => !selected.has(i.id) && !selected.has(i.start!) && !selected.has(i.end!),
+                (i) => !selected.has(i.id) && (!i.start || !selected.has(i.start)) &&
+                    (!i.end || !selected.has(i.end)),
             );
             selected.clear();
         } else if (action === 'front' || action === 'back') {

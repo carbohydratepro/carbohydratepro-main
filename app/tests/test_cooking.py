@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
-import tempfile
 from datetime import date
 
+from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.datastructures import MultiValueDict
 
 from app.cooking.forms import CookingDishForm
 from app.cooking.models import CookingDish, CookingHistory, CookingStep
 from app.models import DeletedItem
 from tests.factories import UserFactory
+from tests.storage import temporary_storage
 
 
 def _step_management(total: int = 1, initial: int = 0) -> dict[str, str]:
@@ -45,24 +47,29 @@ def _dish_payload(**overrides: str) -> dict[str, str]:
 
 
 class CookingTestBase(TestCase):
+    """料理テスト共通の利用者と投稿を検証する。"""
+
     def setUp(self) -> None:
-        self.media_directory = tempfile.TemporaryDirectory()
-        self.media_override = override_settings(MEDIA_ROOT=self.media_directory.name)
+        media_directory = self.enterContext(temporary_storage())
+        self.media_override = override_settings(MEDIA_ROOT=media_directory)
         self.media_override.enable()
         self.addCleanup(self.media_override.disable)
-        self.addCleanup(self.media_directory.cleanup)
         self.user = UserFactory()
         self.client = Client()
         self.client.force_login(self.user)
 
 
 class CookingCrudTest(CookingTestBase):
+    """料理と調理手順の登録・更新を検証する。"""
+
     def test_pages_require_login(self) -> None:
+        """料理画面にはログインを求める。"""
         response = Client().get(reverse("cooking_list"))
         self.assertEqual(response.status_code, 302)
-        self.assertIn(reverse("login"), response.url)
+        self.assertIn(reverse("login"), response["Location"])
 
     def test_minimal_dish_can_be_created_with_zero_history(self) -> None:
+        """調理履歴なしで料理を登録できる。"""
         response = self.client.post(reverse("cooking_create"), _dish_payload())
 
         dish = CookingDish.objects.get(user=self.user)
@@ -76,6 +83,7 @@ class CookingCrudTest(CookingTestBase):
         self.assertContains(list_response, "まだ作っていません")
 
     def test_step_recipe_is_saved_in_submitted_order(self) -> None:
+        """手順を指定された順に保存する。"""
         data = _dish_payload(
             recipe_mode="steps",
             recipe_text="",
@@ -98,6 +106,7 @@ class CookingCrudTest(CookingTestBase):
         )
 
     def test_edit_updates_dish_reorders_steps_and_deletes_a_step(self) -> None:
+        """編集時に手順の並べ替えと削除を反映する。"""
         dish = CookingDish.objects.create(
             user=self.user,
             title="編集前",
@@ -132,6 +141,7 @@ class CookingCrudTest(CookingTestBase):
         )
 
     def test_step_mode_requires_at_least_one_instruction(self) -> None:
+        """手順方式には一つ以上の説明が必要になる。"""
         response = self.client.post(
             reverse("cooking_create"),
             _dish_payload(recipe_mode="steps", recipe_text=""),
@@ -142,6 +152,7 @@ class CookingCrudTest(CookingTestBase):
         self.assertFalse(CookingDish.objects.filter(user=self.user).exists())
 
     def test_at_most_ten_steps_are_accepted(self) -> None:
+        """手順の上限を十件に保つ。"""
         data = _dish_payload(recipe_mode="steps", recipe_text="", **_step_management(total=11))
         for index in range(11):
             data[f"steps-{index}-position"] = str(min(index + 1, 10))
@@ -154,6 +165,7 @@ class CookingCrudTest(CookingTestBase):
         self.assertFalse(CookingDish.objects.filter(user=self.user).exists())
 
     def test_dish_can_be_searched_by_title_or_ingredients(self) -> None:
+        """料理名と材料を検索できる。"""
         CookingDish.objects.create(user=self.user, title="親子丼", ingredients="鶏肉\n卵")
         CookingDish.objects.create(user=self.user, title="味噌汁", ingredients="豆腐\nわかめ")
 
@@ -166,6 +178,7 @@ class CookingCrudTest(CookingTestBase):
         self.assertNotContains(by_ingredient, "親子丼")
 
     def test_detail_escapes_user_content(self) -> None:
+        """詳細画面に入力内容を文字として表示する。"""
         dish = CookingDish.objects.create(
             user=self.user,
             title="安全な料理",
@@ -178,6 +191,7 @@ class CookingCrudTest(CookingTestBase):
         self.assertContains(response, "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;")
 
     def test_other_users_cannot_view_or_change_dish(self) -> None:
+        """他人の料理を閲覧・更新させない。"""
         other_user = UserFactory()
         dish = CookingDish.objects.create(user=other_user, title="他人の料理")
         history = CookingHistory.objects.create(dish=dish, cooked_on=date(2026, 7, 20), count=1)
@@ -208,17 +222,21 @@ class CookingCrudTest(CookingTestBase):
 
 
 class CookingImageValidationTest(CookingTestBase):
+    """料理写真の形式と容量を検証する。"""
+
     def test_non_image_upload_is_rejected(self) -> None:
+        """画像以外の添付を拒否する。"""
         upload = SimpleUploadedFile("recipe.jpg", b"not an image", content_type="image/jpeg")
         form = CookingDishForm(
             data={"title": "偽画像", "recipe_mode": "single"},
-            files={"photo_1": upload},
+            files=MultiValueDict({"photo_1": [upload]}),
         )
 
         self.assertFalse(form.is_valid())
         self.assertIn("画像形式を確認できません", str(form.errors["photo_1"]))
 
     def test_image_larger_than_five_megabytes_is_rejected(self) -> None:
+        """5MBを超える画像を拒否する。"""
         upload = SimpleUploadedFile(
             "large.png",
             b"\x89PNG\r\n\x1a\n" + b"0" * (5 * 1024 * 1024),
@@ -226,7 +244,7 @@ class CookingImageValidationTest(CookingTestBase):
         )
         form = CookingDishForm(
             data={"title": "大きな画像", "recipe_mode": "single"},
-            files={"photo_1": upload},
+            files=MultiValueDict({"photo_1": [upload]}),
         )
 
         self.assertFalse(form.is_valid())
@@ -234,11 +252,14 @@ class CookingImageValidationTest(CookingTestBase):
 
 
 class CookingHistoryTest(CookingTestBase):
+    """調理回数の登録と上限を検証する。"""
+
     def setUp(self) -> None:
         super().setUp()
         self.dish = CookingDish.objects.create(user=self.user, title="オムライス")
 
     def test_today_button_increments_the_same_day(self) -> None:
+        """当日の調理回数を同じ履歴に加える。"""
         url = reverse("cooking_record_today", args=[self.dish.pk])
 
         self.client.post(url)
@@ -249,6 +270,7 @@ class CookingHistoryTest(CookingTestBase):
         self.assertEqual(history.count, 2)
 
     def test_today_button_does_not_exceed_daily_limit(self) -> None:
+        """一日の調理上限を超えない。"""
         CookingHistory.objects.create(
             dish=self.dish,
             cooked_on=timezone.localdate(),
@@ -262,10 +284,11 @@ class CookingHistoryTest(CookingTestBase):
             CookingHistory.objects.get(dish=self.dish, cooked_on=timezone.localdate()).count,
             999,
         )
-        response_messages = list(response.wsgi_request._messages)
+        response_messages = list(get_messages(response.wsgi_request))
         self.assertTrue(any("999回まで" in str(message) for message in response_messages))
 
     def test_history_can_be_added_updated_and_deleted(self) -> None:
+        """調理履歴を追加・修正・削除できる。"""
         add_response = self.client.post(
             reverse("cooking_history_add", args=[self.dish.pk]),
             {"cooked_on": "2026-07-01", "count": "2", "note": "家族分"},
@@ -289,6 +312,7 @@ class CookingHistoryTest(CookingTestBase):
         self.assertFalse(CookingHistory.objects.filter(pk=history.pk).exists())
 
     def test_duplicate_day_is_rejected_without_overwriting(self) -> None:
+        """日付が重複しても既存の記録を上書きしない。"""
         CookingHistory.objects.create(dish=self.dish, cooked_on=date(2026, 7, 1), count=2)
 
         response = self.client.post(
@@ -301,6 +325,7 @@ class CookingHistoryTest(CookingTestBase):
         self.assertEqual(CookingHistory.objects.get(dish=self.dish).count, 2)
 
     def test_database_rejects_zero_count(self) -> None:
+        """調理回数ゼロを保存させない。"""
         with self.assertRaises(IntegrityError), transaction.atomic():
             CookingHistory.objects.create(dish=self.dish, cooked_on=date(2026, 7, 3), count=0)
 
@@ -309,7 +334,10 @@ class CookingHistoryTest(CookingTestBase):
 
 
 class CookingTrashTest(CookingTestBase):
+    """料理の関連データの復元を検証する。"""
+
     def test_delete_and_restore_includes_steps_histories_and_photo_names(self) -> None:
+        """料理と一緒に手順・履歴・写真名を復元する。"""
         dish = CookingDish.objects.create(
             user=self.user,
             title="復元する料理",
@@ -344,7 +372,10 @@ class CookingTrashTest(CookingTestBase):
 
 
 class CookingModelValidationTest(CookingTestBase):
+    """人数と調理時間の制約を検証する。"""
+
     def test_servings_and_cooking_time_limits_are_validated(self) -> None:
+        """人数と調理時間の上限を検証する。"""
         dish = CookingDish(user=self.user, title="範囲外", servings=100, cooking_time_minutes=1441)
 
         with self.assertRaises(ValidationError) as context:

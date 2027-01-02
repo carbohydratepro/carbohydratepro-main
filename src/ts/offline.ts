@@ -6,7 +6,8 @@
     const send = el<HTMLButtonElement>('send');
     const pending = el('pending');
     const state = el('state');
-    const drafts: Record<string, string>[] = [];
+    type Draft = Record<string, string> & { kind: string; title: string; submission: string };
+    const drafts: Draft[] = [];
     type Options = [number, string][];
     type Target = { owner: string; name: string; binding: string; csrf: string; categories: Options; payments: Options };
     let target: Target | null = null;
@@ -19,8 +20,10 @@
         field('title').maxLength = money(kind) ? 100 : 200;
         for (const [key, show] of Object.entries({content:kind === 'memo', day:kind === 'task' || money(kind),
                 start:kind === 'task', amount:money(kind)})) {
-            field(key).disabled = !show;
-            field(key).closest('label')!.hidden = !show;
+            const control = field(key);
+            control.disabled = !show;
+            const label = control.closest('label');
+            if (label) label.hidden = !show;
         }
         if (!field('day').value) field('day').value = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Tokyo'}).format(new Date());
     }
@@ -106,6 +109,7 @@
         try {
             while (drafts.length) {
                 const data = drafts[0];
+                if (!data) break;
                 const params = new URLSearchParams({...data, op:'create', owner:info.owner, binding:info.binding});
                 if (money(data.kind)) {
                     for (const id of ['category','payment']) params.set(id, el<HTMLSelectElement>(id).value);
@@ -129,7 +133,7 @@
         e.preventDefault();
         if (busy || !field('title').value.trim()) return;
         if (drafts.length >= 30) return alert('一度に登録できるのは30件です。');
-        const data: Record<string,string> = {submission:crypto.randomUUID()};
+        const data: Draft = {submission:crypto.randomUUID(), kind:field('kind').value, title:field('title').value};
         new FormData(form).forEach((v,k) => {data[k] = String(v);});
         drafts.push(data);
         form.reset();

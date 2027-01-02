@@ -1,4 +1,7 @@
+"""作図画面と図面操作のルーティング。"""
+
 from django.urls import path
+
 from . import views
 
 urlpatterns = [

@@ -3,24 +3,24 @@ class LifeServerError extends Error {
     constructor(message: string, readonly status: number) { super(message); }
 }
 
-function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, string>) => Promise<unknown>,
-    choices: () => Promise<{categories:[number,string][];payments:[number,string][]}>) {
+function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, string>) => Promise<LifeApi.Saved>,
+    choices: () => Promise<LifeApi.Options>) {
     const binding = sheet.dataset.binding || '';
     const secret = sheet.dataset.lock || '';
     const draftPrefix = 'life.draft.v1.' + sheet.dataset.vault + '.';
     const account = 'life.saved.v1.' + sheet.dataset.vault + '.';
     const recovery = sheet.dataset.recovery || '';
-    const persist = sheet.querySelector<HTMLInputElement>('[data-persist]')!;
-    const recover = sheet.querySelector<HTMLButtonElement>('[data-recover]')!;
+    const persist = lifeElement(sheet, '[data-persist]', HTMLInputElement);
+    const recover = lifeElement(sheet, '[data-recover]', HTMLButtonElement);
     delete sheet.dataset.lock;
     delete sheet.dataset.recovery;
     const prefix = 'life.pending.v1.';
     const scope = prefix + binding + '.';
-    const panel = sheet.querySelector<HTMLElement>('.life-sync')!;
-    const label = panel.querySelector<HTMLElement>('[data-sync-text]')!;
-    const list = panel.querySelector<HTMLElement>('[data-sync-list]')!;
-    const retry = panel.querySelector<HTMLButtonElement>('[data-sync-retry]')!;
-    const launch = document.querySelector<HTMLElement>('[data-quick-open]')!;
+    const panel = lifeElement(sheet, '.life-sync', HTMLElement);
+    const label = lifeElement(panel, '[data-sync-text]', HTMLElement);
+    const list = lifeElement(panel, '[data-sync-list]', HTMLElement);
+    const retry = lifeElement(panel, '[data-sync-retry]', HTMLButtonElement);
+    const launch = lifeElement(document, '[data-quick-open]', HTMLElement);
     const encode = (v: Uint8Array) => btoa(Array.from(v, c => String.fromCharCode(c)).join(''));
     const decode = (v: string) => Uint8Array.from(atob(v), s => s.charCodeAt(0));
     const supported = !!(binding && secret && window.crypto?.subtle);
@@ -68,7 +68,9 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
     }
     async function getKey(id: string): Promise<CryptoKey> {
         const key = (id.startsWith(account) || id.startsWith(draftPrefix)) ? recovery : secret;
-        return crypto.subtle.importKey('raw', Uint8Array.from(key.match(/../g)!, h => parseInt(h, 16)),
+        const bytes = key.match(/[a-f0-9]{2}/gi);
+        if (!bytes || bytes.length * 2 !== key.length) throw new Error('保存情報を確認できません。');
+        return crypto.subtle.importKey('raw', Uint8Array.from(bytes, h => parseInt(h, 16)),
             'AES-GCM', false, ['encrypt', 'decrypt']);
     }
     async function keep(id: string, data: Record<string, string>, before?: string | null, epoch?: number): Promise<void> {
@@ -80,13 +82,14 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         if (epoch !== undefined && (epoch !== draftEpoch || !persist.checked)) return;
         store(id).setItem(id, encode(iv) + ':' + encode(new Uint8Array(cipher)));
     }
-    async function read(id: string): Promise<Record<string, string>> {
-        const [iv, cipher] = store(id).getItem(id)!.split(':');
+    async function read(id: string): Promise<LifeApi.Entry> {
+        const [iv, cipher, extra] = store(id).getItem(id)?.split(':') ?? [];
+        if (!iv || !cipher || extra !== undefined) throw new Error('下書きを開けません。');
         const value = await crypto.subtle.decrypt({ name:'AES-GCM', iv:decode(iv), additionalData:new TextEncoder().encode(id) },
             await getKey(id), decode(cipher));
-        return JSON.parse(new TextDecoder().decode(value));
+        return LifeApi.readEntry(JSON.parse(new TextDecoder().decode(value)));
     }
-    function editDraft(row: HTMLElement, id: string, data: Record<string,string>, before: string | null): void {
+    function editDraft(row: HTMLElement, id: string, data: LifeApi.Entry, before: string | null): void {
         if (locked || syncing || editing || writing.has(id)) return;
         const editor = document.createElement('form');
         const status = document.createElement('small');
@@ -122,7 +125,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
                     select.required = true;
                     select.add(new Option('選択してください',''));
                     for (const [value,name] of items) select.add(new Option(name,String(value)));
-                    select.value = data[key];
+                    select.value = data[key] ?? '';
                     label.append(text,select);
                     editor.insertBefore(label,save);
                 }
@@ -160,7 +163,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
         row.replaceChildren(editor);
         editing = true;
         retry.disabled = recover.disabled = true;
-        editor.querySelector('input')!.focus();
+        lifeElement(editor, 'input', HTMLInputElement).focus();
     }
     async function replay(resume = false): Promise<void> {
         if (editing || locked || syncing || !supported || !navigator.onLine) return;
@@ -180,7 +183,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
                         if (!id.endsWith('.' + data.submission)) throw Error('保存内容を確認してください。');
                         data.binding = binding;
                     }
-                    const result = await submit(data) as {replayed?:boolean};
+                    const result = await submit(data);
                     if (previous !== store(id).getItem(id)) continue;
                     store(id).removeItem(id);
                     if (result?.replayed) showToast('登録済みのため再登録しませんでした。内容をご確認ください。', 'info');
@@ -255,7 +258,7 @@ function lifeOutbox(sheet: HTMLDialogElement, submit: (fields: Record<string, st
     if (supported) {
         for (const key of keys(prefix)) if (!key.startsWith(scope)) sessionStorage.removeItem(key);
         retry.onclick = () => { void replay(); };
-        panel.querySelector('[data-sync-review]')!.addEventListener('click', async () => {
+        lifeElement(panel, '[data-sync-review]', HTMLElement).addEventListener('click', async () => {
             if (syncing || locked || editing) return;
             const now = ++version;
             list.replaceChildren();

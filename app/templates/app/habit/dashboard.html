@@ -33,7 +33,7 @@
       <div class="habit-panel" id="panelDay" role="tabpanel" aria-labelledby="habitTabDay">
         <!-- 日付ナビ -->
         <div class="date-nav">
-          <label for="datePickerInput" style="font-size:0.82rem;color:#666;margin:0;">日付:</label>
+          <label class="ui-habit-caption" for="datePickerInput">日付:</label>
           <input
             type="date"
             id="datePickerInput"
@@ -59,7 +59,7 @@
               <div class="habit-card-swipe-hint left"><i class="fas fa-times"></i></div>
               <div class="habit-card-swipe-hint right"><i class="fas fa-check"></i></div>
               <div class="habit-card-main">
-                <div class="habit-card-indicator" style="background:{{ item.color }};"></div>
+                <div class="habit-card-indicator" data-ui-color="{{ item.color }}"></div>
                 <div class="habit-card-body">
                   <div class="habit-card-title">{{ item.title }}</div>
                   <div class="habit-card-meta">{{ item.frequency }}</div>
@@ -87,7 +87,7 @@
               <div class="habit-card-swipe-hint left"><i class="fas fa-times"></i></div>
               <div class="habit-card-swipe-hint right"><i class="fas fa-check"></i></div>
               <div class="habit-card-main">
-                <div class="habit-card-indicator" style="background:{{ item.color }};"></div>
+                <div class="habit-card-indicator" data-ui-color="{{ item.color }}"></div>
                 <div class="habit-card-body">
                   <div class="habit-card-title">{{ item.title }}</div>
                   <div class="habit-card-meta">{{ item.frequency }}</div>
@@ -126,10 +126,10 @@
                   {% for row in week_data %}
                   <tr data-habit-id="{{ row.id|unlocalize }}">
                     <td class="week-habit-name" title="{{ row.title }}">
-                      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{{ row.color }};margin-right:4px;"></span>{{ row.title }}
+                      <span class="habit-week-sample" data-ui-color="{{ row.color }}"></span>{{ row.title }}
                     </td>
                     {% for done in row.days %}
-                    <td><span class="week-dot {% if done %}done{% endif %}" {% if done %}style="background:{{ row.color }};"{% endif %}></span></td>
+                    <td><span class="week-dot {% if done %}done{% endif %}" {% if done %} data-ui-color="{{ row.color }}"{% endif %}></span></td>
                     {% endfor %}
                     <td>
                       <span class="week-goal-badge badge {% if row.goal_met %}badge-success{% elif row.weekly_goal > 0 %}badge-secondary{% else %}badge-light{% endif %}">
@@ -143,7 +143,7 @@
                 </tbody>
               </table>
             </div>
-            <p class="text-muted small mt-1 mb-0" style="font-size:0.72rem;"><i class="fas fa-hand-pointer"></i> 日付をクリックすると詳細を表示</p>
+            <p class="ui-small-label text-muted small mt-1 mb-0"><i class="fas fa-hand-pointer"></i> 日付をクリックすると詳細を表示</p>
           </div>
         </div>
       </div>
@@ -154,9 +154,9 @@
           <div class="card-body">
             <!-- 年選択ナビ -->
             <div class="year-nav">
-              <button class="btn btn-sm year-nav-btn {% if not selected_year %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-year="">直近</button>
+              <button type="button" class="btn btn-sm year-nav-btn {% if not selected_year %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-year="">直近</button>
               {% for y in year_choices %}
-              <button class="btn btn-sm year-nav-btn {% if selected_year == y %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-year="{{ y|stringformat:'d' }}">{{ y|stringformat:'d' }}年</button>
+              <button type="button" class="btn btn-sm year-nav-btn {% if selected_year == y %}btn-primary{% else %}btn-outline-secondary{% endif %}" data-year="{{ y|stringformat:'d' }}">{{ y|stringformat:'d' }}年</button>
               {% endfor %}
             </div>
             <!-- ヒートマップ（月ラベル + グリッド） -->
@@ -168,18 +168,18 @@
             </div>
             <div class="heatmap-legend">
               <span>少</span>
-              <div class="legend-cell" style="background:#ebedf0;"></div>
-              <div class="legend-cell" style="background:#9be9a8;"></div>
-              <div class="legend-cell" style="background:#40c463;"></div>
-              <div class="legend-cell" style="background:#216e39;"></div>
+              <div class="ui-heatmap-none legend-cell"></div>
+              <div class="ui-heatmap-low legend-cell"></div>
+              <div class="ui-heatmap-mid legend-cell"></div>
+              <div class="ui-heatmap-high legend-cell"></div>
               <span>多</span>
               <span class="ml-3">悪</span>
-              <div class="legend-cell" style="background:#ffc4c4;"></div>
-              <div class="legend-cell" style="background:#b22222;"></div>
-              <span class="ml-2" style="background:#fffde7;border:1px solid #eee;display:inline-block;width:13px;height:13px;border-radius:2px;vertical-align:middle;"></span>
+              <div class="ui-heatmap-negative legend-cell"></div>
+              <div class="ui-heatmap-lowest legend-cell"></div>
+              <span class="ui-heatmap-today ml-2"></span>
               <span>記録あり(±0)</span>
             </div>
-            <p class="text-muted small mt-1 mb-0" style="font-size:0.72rem;"><i class="fas fa-hand-pointer"></i> セルをクリックすると詳細を表示</p>
+            <p class="ui-small-label text-muted small mt-1 mb-0"><i class="fas fa-hand-pointer"></i> セルをクリックすると詳細を表示</p>
           </div>
         </div>
       </div>
@@ -188,11 +188,11 @@
   </div>
 
   <!-- 日付詳細セクション（週/年ビューのクリックで表示） -->
-  <div id="dayDetailSection" class="card mt-3" style="display:none;">
+  <div id="dayDetailSection" class="ui-initially-hidden card mt-3">
     <div class="card-body pb-2">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span style="font-size:0.85rem;font-weight:600;color:#555;"><i class="fas fa-calendar-day"></i> <span id="dayDetailDate"></span></span>
-        <button type="button" class="close" onclick="closeDayDetail()" style="font-size:1rem;">&times;</button>
+        <span class="ui-habit-detail-date"><i class="fas fa-calendar-day"></i> <span id="dayDetailDate"></span></span>
+        <button type="button" class="ui-text-base close" onclick="closeDayDetail()">×</button>
       </div>
       <div id="dayDetailContent"></div>
     </div>
@@ -206,17 +206,19 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="fas fa-edit"></i> 習慣を編集</h5>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+        <button type="button" class="close" data-dismiss="modal"><span>×</span></button>
       </div>
       <div class="modal-body">
         <form id="editHabitForm" method="post">
           {% csrf_token %}
-          {% include 'app/habit/_form_fields.html' with prefix="edit" %}
+          {% include "app/habit/_form_fields.html" with prefix="edit" %}
           <button type="submit" class="btn btn-primary btn-sm mt-2">更新</button>
         </form>
       </div>
     </div>
   </div>
+
+</div>
 
 <div id="habit-data" hidden data-heatmap="{{ heatmap_data_json|force_escape }}" data-today="{{ today }}"
      data-date="{{ selected_date }}" data-year="{{ selected_year|default:''|unlocalize }}"></div>

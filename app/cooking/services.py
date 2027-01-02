@@ -1,20 +1,25 @@
+"""料理と写真の一括更新。"""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
-from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.db import transaction
 
+from auth_app.models import CustomUser
+
+from .forms import BaseCookingStepFormSet, CookingDishForm, CookingStepForm
 from .models import CookingDish, CookingHistory
 
 
 def get_image_names(dish: CookingDish) -> set[str]:
-    names = {photo.name for photo in dish.photos if getattr(photo, "name", "")}
+    """料理本体と手順に紐付く保存済み写真の名前を集める。"""
+    names = {photo.name for photo in dish.photos if photo.name}
     for step in dish.steps.all():
-        names.update(photo.name for photo in step.photos if getattr(photo, "name", ""))
+        names.update(photo.name for photo in step.photos if photo.name)
     return names
 
 
@@ -25,9 +30,9 @@ def _delete_files(file_names: Iterable[str]) -> None:
 
 
 def save_cooking_dish(
-    dish_form: Any,
-    step_formset: Any,
-    user: Any,
+    dish_form: CookingDishForm,
+    step_formset: BaseCookingStepFormSet,
+    user: CustomUser,
     *,
     previous_file_names: set[str] | None = None,
 ) -> CookingDish:
@@ -37,7 +42,7 @@ def save_cooking_dish(
         dish.user = user
         dish.save()
 
-        active_forms = []
+        active_forms: list[CookingStepForm] = []
         for form in step_formset.forms:
             cleaned_data = getattr(form, "cleaned_data", {})
             if not cleaned_data:

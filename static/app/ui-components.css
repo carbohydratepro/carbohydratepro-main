@@ -394,3 +394,73 @@ html { scroll-padding-top: calc(var(--topbar-height) + 12px); }
 @container ledger (max-width: 42rem) {
     .ledger-summary .col-md-3 { flex: 0 0 50%; max-width: 50%; }
 }
+
+/* Shared chart, field and label styles. */
+.ui-avatar-image { height:100%;object-fit:cover;width:100%; }
+.ui-border-bottom-only { border-left:none;border-right:none;border-top:none;padding:0; }
+.ui-chart-short { height:200px; }
+.ui-chart-tall { height:260px; }
+.ui-compact-limit { max-width:100px; }
+.ui-default-color { background-color:#6c757d; }
+.ui-field-100 { width:100px; }
+.ui-field-120 { width:120px; }
+.ui-field-150 { width:150px; }
+.ui-field-200 { width:200px; }
+.ui-field-210 { width:210px; }
+.ui-field-40 { width:40px; }
+.ui-field-92 { width:92px; }
+.ui-flex-content { flex:1;min-width:0; }
+.ui-folder-form { max-width:640px; }
+.ui-gap-8 { gap:8px; }
+.ui-habit-caption { color:#666;font-size:0.82rem;margin:0; }
+.ui-habit-detail-date { color:#555;font-size:0.85rem;font-weight:600; }
+.ui-half-width { width:50%; }
+.ui-heatmap-high { background:#216e39; }
+.ui-heatmap-low { background:#9be9a8; }
+.ui-heatmap-lowest { background:#b22222; }
+.ui-heatmap-mid { background:#40c463; }
+.ui-heatmap-negative { background:#ffc4c4; }
+.ui-heatmap-none { background:#ebedf0; }
+.ui-heatmap-today { background:#fffde7;border-radius:2px;border:1px solid #eee;display:inline-block;height:13px;vertical-align:middle;width:13px; }
+.ui-medium-weight { font-weight:500; }
+.ui-min-width-0 { min-width:0; }
+.ui-muted-background { background-color:#f8f9fa; }
+.ui-notice-scroll { max-height:180px;overflow-y:auto; }
+.ui-nowrap { white-space:nowrap; }
+.ui-preserve-lines { white-space:pre-wrap; }
+.ui-profile-avatar { background:#6c757d;height:48px;overflow:hidden;width:48px; }
+.ui-progress-regular { height:10px; }
+.ui-progress-slim { height:8px; }
+.ui-security-chart-area { height:260px;position:relative; }
+.ui-small-label { font-size:0.72rem; }
+.ui-text-base { font-size:1rem; }
+.ui-text-compact { font-size:0.9rem; }
+.ui-tiny-label { font-size:0.68rem; }
+
+/* 一覧と設定画面の共通部品。表示切替は各画面が行う。 */
+.ui-initially-hidden { display: none; }
+.ui-clickable { cursor: pointer; }
+.shopping-item-title.text-muted { text-decoration: line-through; }
+.shopping-count { min-width: 1.5em; }
+input.budget-total-input { max-width: 160px; }
+input.budget-category-input { max-width: 130px; }
+input.chart-color-input { width: 60px; padding: 2px; height: 38px; }
+.chart-color-sample {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    vertical-align: middle;
+}
+.habit-week-sample {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 50%;
+}
+.calendar-color-sample { width: 18px; height: 18px; }
+.task-label-sample { min-width: 80px; }
+.badge[data-ui-color], .task-item[data-ui-color] { color: #fff; }
+.task-item[data-ui-edge] { border-left: 3px solid var(--ui-edge, currentColor); }

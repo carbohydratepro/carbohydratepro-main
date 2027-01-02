@@ -1,3 +1,5 @@
+"""アカウントの認証状態とログイン履歴の管理。"""
+
 from __future__ import annotations
 
 import logging
@@ -7,33 +9,37 @@ from typing import TYPE_CHECKING
 
 import requests
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
-from django.db import close_old_connections, transaction
+from django.db import DatabaseError, close_old_connections, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 
 from app.models import Category, PaymentMethod
+from project.json_types import is_json_array, is_json_object
+from project.request_types import signed_in_user
+from project.utils import MAIL_ERRORS
+
 from .models import (
     AccountGroup,
     AccountGroupLink,
     AccountMembership,
+    CustomUser,
+    DeviceVisit,
     EmailVerificationToken,
     LoginHistory,
 )
 
 if TYPE_CHECKING:
-    from django.contrib.auth.base_user import AbstractBaseUser
     from django.http import HttpRequest
 
-security_logger = logging.getLogger('security')
+security_logger = logging.getLogger("security")
 
-ACCOUNT_GROUP_SESSION_KEY = 'account_group_id'
-ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY = 'account_active_user_ids'
-ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY = 'account_active_user_hashes'
+ACCOUNT_GROUP_SESSION_KEY = "account_group_id"
+ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY = "account_active_user_ids"
+ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY = "account_active_user_hashes"
 
-LOCAL_IP_ADDRESSES = frozenset({'127.0.0.1', 'localhost', '::1'})
+LOCAL_IP_ADDRESSES = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 def get_client_ip(request: HttpRequest) -> str | None:
@@ -42,30 +48,28 @@ def get_client_ip(request: HttpRequest) -> str | None:
     X-Forwarded-For はクライアントが任意の値を先頭に付加できるため、
     信頼できるリバースプロキシ（Nginx）が最後に付加した右端の値を使う。
     """
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
     if x_forwarded_for:
-        return x_forwarded_for.split(',')[-1].strip()
-    return request.META.get('REMOTE_ADDR')
+        return x_forwarded_for.split(",")[-1].strip()
+    return request.META.get("REMOTE_ADDR")
 
 
 def get_location_from_ip(ip_address: str | None) -> str:
     """IPアドレスから地域情報を取得"""
     if not ip_address or ip_address in LOCAL_IP_ADDRESSES:
-        return 'ローカルホスト'
+        return "ローカルホスト"
 
     try:
-        response = requests.get(f'https://ipapi.co/{ip_address}/json/', timeout=5)
+        response = requests.get(f"https://ipapi.co/{ip_address}/json/", timeout=5)
         if response.status_code == 200:
-            data = response.json()
-            city = data.get('city', '')
-            region = data.get('region', '')
-            country = data.get('country_name', '')
-            location_parts = [part for part in [city, region, country] if part]
-            return ', '.join(location_parts) if location_parts else '不明'
-    except Exception as e:
-        security_logger.debug(f'IP地域情報取得エラー: {str(e)}')
+            data: object = response.json()
+            if is_json_object(data):
+                parts = [data.get(field) for field in ("city", "region", "country_name")]
+                return ", ".join(part for part in parts if isinstance(part, str) and part) or "不明"
+    except (requests.RequestException, ValueError) as e:
+        security_logger.debug("IP地域情報取得エラー (%s)", type(e).__name__)
 
-    return '不明'
+    return "不明"
 
 
 def _update_login_history_location(history_pk: int, ip_address: str | None) -> None:
@@ -73,8 +77,8 @@ def _update_login_history_location(history_pk: int, ip_address: str | None) -> N
     try:
         location = get_location_from_ip(ip_address)
         LoginHistory.objects.filter(pk=history_pk).update(location=location)
-    except Exception as e:
-        security_logger.debug(f'ログイン履歴の地域情報更新エラー: {str(e)}')
+    except DatabaseError as e:
+        security_logger.debug("ログイン履歴の地域情報更新エラー (%s)", type(e).__name__)
     finally:
         close_old_connections()
 
@@ -87,7 +91,7 @@ def schedule_location_resolution(history: LoginHistory) -> None:
     ip_address = history.ip_address
     if not ip_address or ip_address in LOCAL_IP_ADDRESSES:
         history.location = get_location_from_ip(ip_address)
-        history.save(update_fields=['location'])
+        history.save(update_fields=["location"])
         return
 
     thread = threading.Thread(
@@ -109,13 +113,12 @@ def is_login_locked(email: str | None, request: HttpRequest | None = None) -> bo
     if not email:
         return False
 
-    User = get_user_model()
-    user = User.objects.filter(email__iexact=email).first()
+    user = CustomUser.objects.filter(email__iexact=email).first()
     if user is None:
         return False
 
-    threshold = getattr(settings, 'LOGIN_LOCKOUT_THRESHOLD', 5)
-    window_minutes = getattr(settings, 'LOGIN_LOCKOUT_WINDOW_MINUTES', 15)
+    threshold = getattr(settings, "LOGIN_LOCKOUT_THRESHOLD", 5)
+    window_minutes = getattr(settings, "LOGIN_LOCKOUT_WINDOW_MINUTES", 15)
     window_start = timezone.now() - timedelta(minutes=window_minutes)
 
     recent_histories = user.login_histories.filter(login_time__gte=window_start)
@@ -123,8 +126,8 @@ def is_login_locked(email: str | None, request: HttpRequest | None = None) -> bo
         recent_histories = recent_histories.filter(ip_address=get_client_ip(request))
     last_success_time = (
         recent_histories.filter(success=True)
-        .order_by('-login_time')
-        .values_list('login_time', flat=True)
+        .order_by("-login_time")
+        .values_list("login_time", flat=True)
         .first()
     )
     failures = recent_histories.filter(success=False)
@@ -132,18 +135,18 @@ def is_login_locked(email: str | None, request: HttpRequest | None = None) -> bo
         failures = failures.filter(login_time__gt=last_success_time)
 
     if failures.count() >= threshold:
-        security_logger.warning('ロック中アカウントへのログイン試行')
+        security_logger.warning("ロック中アカウントへのログイン試行")
         return True
     return False
 
 
-def create_default_user_data(user: AbstractBaseUser) -> None:
+def create_default_user_data(user: CustomUser) -> None:
     """新規ユーザーのデフォルトデータを作成"""
-    PaymentMethod.objects.create(user=user, name='現金')
-    Category.objects.create(user=user, name='食費')
+    PaymentMethod.objects.create(user=user, name="現金")
+    Category.objects.create(user=user, name="食費")
 
 
-def ensure_account_group(user: AbstractBaseUser, created_by: AbstractBaseUser | None = None) -> AccountGroup:
+def ensure_account_group(user: CustomUser, created_by: CustomUser | None = None) -> AccountGroup:
     """ユーザーのアカウントグループを取得し、なければ作成する。"""
     try:
         return user.account_membership.group
@@ -157,25 +160,27 @@ def get_related_group_ids(group: AccountGroup) -> set[int]:
     """切替候補となるグループIDを返す。
 
     「ファミリー」= 親グループ + その直接の子グループ。
-    自分が親のファミリー（自分＋直接の子）と、自分が子として属する
-    ファミリー（親＋その兄弟）を合わせた範囲を返す。
+    自分が親のファミリー（自分と直接の子）と、自分が子として属する
+    ファミリー（親とその兄弟）を合わせた範囲を返す。
     孫（子の子）や、子・兄弟の別の親は辿らない。
     """
     related_ids = {group.pk}
 
     # 自分が親のファミリー: 直接の子グループ
     related_ids.update(
-        AccountGroupLink.objects.filter(parent=group).values_list('child_id', flat=True)
+        AccountGroupLink.objects.filter(parent=group).values_list("child_id", flat=True)
     )
 
     # 自分が子として属するファミリー: 親グループとその子（兄弟）グループ
     parent_ids = set(
-        AccountGroupLink.objects.filter(child=group).values_list('parent_id', flat=True)
+        AccountGroupLink.objects.filter(child=group).values_list("parent_id", flat=True)
     )
     related_ids.update(parent_ids)
     if parent_ids:
         related_ids.update(
-            AccountGroupLink.objects.filter(parent_id__in=parent_ids).values_list('child_id', flat=True)
+            AccountGroupLink.objects.filter(parent_id__in=parent_ids).values_list(
+                "child_id", flat=True
+            )
         )
 
     return related_ids
@@ -184,22 +189,21 @@ def get_related_group_ids(group: AccountGroup) -> set[int]:
 def get_related_memberships(group: AccountGroup) -> list[AccountMembership]:
     """グループから切替可能な全アカウント所属を返す（認証済み・有効のみ）。"""
     return list(
-        AccountMembership.objects
-        .filter(
+        AccountMembership.objects.filter(
             group_id__in=get_related_group_ids(group),
             user__is_active=True,
             user__is_email_verified=True,
         )
-        .select_related('user')
-        .order_by('created_at')
+        .select_related("user")
+        .order_by("created_at")
     )
 
 
 @transaction.atomic
 def link_accounts(
-    source_user: AbstractBaseUser,
-    target_user: AbstractBaseUser,
-    created_by: AbstractBaseUser | None = None,
+    source_user: CustomUser,
+    target_user: CustomUser,
+    created_by: CustomUser | None = None,
 ) -> AccountGroup:
     """対象ユーザーのグループを現在ユーザーのグループの子として連携する。
 
@@ -219,7 +223,7 @@ def link_accounts(
     AccountGroupLink.objects.get_or_create(
         parent=source_group,
         child=target_group,
-        defaults={'created_by': created_by or source_user},
+        defaults={"created_by": created_by or source_user},
     )
     return source_group
 
@@ -229,27 +233,44 @@ def remember_account_group(request: HttpRequest, group: AccountGroup) -> None:
     request.session[ACCOUNT_GROUP_SESSION_KEY] = group.pk
 
 
+def session_account_ids(request: HttpRequest) -> list[int]:
+    """以前のセッションの数字文字列も読み、壊れた値と重複を捨てる。"""
+    raw: object = request.session.get(ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY)
+    if not is_json_array(raw):
+        return []
+    ordered: dict[int, None] = {}
+    for value in raw:
+        if isinstance(value, str) and len(value) <= 19 and value.isascii() and value.isdecimal():
+            value = int(value)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 2**63 - 1:
+            ordered[value] = None
+    return list(ordered)
+
+
+def session_account_hashes(request: HttpRequest) -> dict[str, str]:
+    """アカウントの再確認に使える文字列だけをセッションから読み取る。"""
+    raw: object = request.session.get(ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY)
+    if not is_json_object(raw):
+        return {}
+    return {key: value for key, value in raw.items() if isinstance(value, str) and value}
+
+
 def activate_authenticated_account(
     request: HttpRequest,
     group: AccountGroup,
-    user: AbstractBaseUser,
+    user: CustomUser,
 ) -> None:
     """このセッションで認証したアカウントだけを切替可能として記録する。"""
-    related_user_ids = [
-        membership.user_id for membership in get_related_memberships(group)
-    ]
+    related_user_ids = [membership.user_id for membership in get_related_memberships(group)]
     if user.pk not in related_user_ids:
         return
 
-    raw_user_ids = request.session.get(ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY, [])
-    active_user_ids = {int(user_id) for user_id in raw_user_ids}
+    active_user_ids = set(session_account_ids(request))
     active_user_ids.add(user.pk)
     request.session[ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY] = [
         user_id for user_id in related_user_ids if user_id in active_user_ids
     ]
-    hashes = request.session.get(ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY, {})
-    if not isinstance(hashes, dict):
-        hashes = {}
+    hashes = session_account_hashes(request)
     hashes[str(user.pk)] = user.get_session_auth_hash()
     request.session[ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY] = {
         str(user_id): hashes[str(user_id)]
@@ -258,7 +279,7 @@ def activate_authenticated_account(
     }
 
 
-def remember_authenticated_account(request: HttpRequest, user: AbstractBaseUser) -> AccountGroup:
+def remember_authenticated_account(request: HttpRequest, user: CustomUser) -> AccountGroup:
     """ログイン済みユーザーのグループと有効アカウントをセッションへ保存する。"""
     group = ensure_account_group(user)
     remember_account_group(request, group)
@@ -271,7 +292,7 @@ def restore_account_session(
     group: AccountGroup,
     active_user_ids: list[int],
     active_user_hashes: dict[str, str] | None = None,
-    authenticated_user: AbstractBaseUser | None = None,
+    authenticated_user: CustomUser | None = None,
 ) -> None:
     """Djangoログイン後にアカウント切替用セッション情報を復元する。"""
     remember_account_group(request, group)
@@ -282,9 +303,13 @@ def restore_account_session(
     for membership in get_related_memberships(group):
         user = membership.user
         saved_hash = candidate_hashes.get(str(user.pk))
-        if user.pk in normalized_user_ids and saved_hash and constant_time_compare(
-            saved_hash,
-            user.get_session_auth_hash(),
+        if (
+            user.pk in normalized_user_ids
+            and saved_hash
+            and constant_time_compare(
+                saved_hash,
+                user.get_session_auth_hash(),
+            )
         ):
             restored_ids.append(user.pk)
             restored_hashes[str(user.pk)] = saved_hash
@@ -299,7 +324,7 @@ def restore_account_session(
 def get_session_account_group(request: HttpRequest) -> AccountGroup | None:
     """セッションまたは認証済みユーザーからアカウントグループを取得する。"""
     if request.user.is_authenticated:
-        return remember_authenticated_account(request, request.user)
+        return remember_authenticated_account(request, signed_in_user(request))
 
     group_id = request.session.get(ACCOUNT_GROUP_SESSION_KEY)
     if not group_id:
@@ -310,26 +335,25 @@ def get_session_account_group(request: HttpRequest) -> AccountGroup | None:
 
 def get_active_account_user_ids(request: HttpRequest, group: AccountGroup) -> list[int]:
     """セッション上でログイン済みとして扱うユーザーIDを取得する。"""
-    raw_user_ids = request.session.get(ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY)
-    if raw_user_ids is None:
+    if request.session.get(ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY) is None:
         if request.user.is_authenticated:
-            activate_authenticated_account(request, group, request.user)
+            activate_authenticated_account(request, group, signed_in_user(request))
         else:
             request.session[ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY] = []
-        raw_user_ids = request.session.get(ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY, [])
-    hashes = request.session.get(ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY, {})
-    if not isinstance(hashes, dict):
-        hashes = {}
+    hashes = session_account_hashes(request)
     memberships = {item.user_id: item for item in get_related_memberships(group)}
     active_user_ids: list[int] = []
     active_hashes: dict[str, str] = {}
-    from .models import DeviceVisit
-    denied = set()
-    if len(raw_user_ids) > 1 and request.session.get('browser_visit'):
-        denied = set(DeviceVisit.objects.filter(browser=request.session['browser_visit'], revoked=True)
-                     .values_list('user_id', flat=True))
-    for raw_user_id in raw_user_ids:
-        user_id = int(raw_user_id)
+
+    denied: set[int] = set()
+    candidates = session_account_ids(request)
+    if len(candidates) > 1 and request.session.get("browser_visit"):
+        denied = set(
+            DeviceVisit.objects.filter(
+                browser=request.session["browser_visit"], revoked=True
+            ).values_list("user_id", flat=True)
+        )
+    for user_id in candidates:
         if user_id in denied:
             continue
         membership = memberships.get(user_id)
@@ -344,15 +368,13 @@ def get_active_account_user_ids(request: HttpRequest, group: AccountGroup) -> li
     return active_user_ids
 
 
-def reserve_password_reset_email(user: AbstractBaseUser) -> bool:
+def reserve_password_reset_email(user: CustomUser) -> bool:
     """パスワードリセットメールの送信枠を原子的に確保する。"""
-    cooldown_seconds = getattr(settings, 'PASSWORD_RESET_EMAIL_COOLDOWN_SECONDS', 60)
+    cooldown_seconds = getattr(settings, "PASSWORD_RESET_EMAIL_COOLDOWN_SECONDS", 60)
     now = timezone.now()
     cutoff = now - timedelta(seconds=max(0, cooldown_seconds))
-    User = get_user_model()
     updated = (
-        User.objects
-        .filter(pk=user.pk)
+        CustomUser.objects.filter(pk=user.pk)
         .filter(
             Q(last_password_reset_email_at__isnull=True)
             | Q(last_password_reset_email_at__lt=cutoff)
@@ -364,18 +386,14 @@ def reserve_password_reset_email(user: AbstractBaseUser) -> bool:
 
 @transaction.atomic
 def issue_verification_token(
-    user: AbstractBaseUser,
+    user: CustomUser,
 ) -> EmailVerificationToken | None:
     """クールダウンを満たす場合だけ新しいメール認証トークンを発行する。"""
-    cooldown_seconds = getattr(settings, 'EMAIL_VERIFICATION_COOLDOWN_SECONDS', 60)
+    cooldown_seconds = getattr(settings, "EMAIL_VERIFICATION_COOLDOWN_SECONDS", 60)
     cutoff = timezone.now() - timedelta(seconds=max(0, cooldown_seconds))
-    User = get_user_model()
-    locked_user = User.objects.select_for_update().get(pk=user.pk)
+    locked_user = CustomUser.objects.select_for_update().get(pk=user.pk)
     latest_token = (
-        EmailVerificationToken.objects
-        .filter(user=locked_user)
-        .order_by('-created_at')
-        .first()
+        EmailVerificationToken.objects.filter(user=locked_user).order_by("-created_at").first()
     )
     if latest_token is not None and latest_token.created_at >= cutoff:
         return None
@@ -407,32 +425,33 @@ def get_active_memberships(request: HttpRequest) -> list[AccountMembership]:
         return []
 
     return [
-        membership for membership in get_related_memberships(group)
+        membership
+        for membership in get_related_memberships(group)
         if membership.user_id in active_user_ids
     ]
 
 
-def deactivate_current_account(request: HttpRequest, user: AbstractBaseUser) -> list[AccountMembership]:
+def deactivate_current_account(request: HttpRequest, user: CustomUser) -> list[AccountMembership]:
     """現在のアカウントだけをログアウト済みにする。"""
     group = ensure_account_group(user)
     remember_account_group(request, group)
     active_user_ids = get_active_account_user_ids(request, group)
     active_user_ids = [user_id for user_id in active_user_ids if user_id != user.pk]
     request.session[ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY] = active_user_ids
-    hashes = request.session.get(ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY, {})
-    if isinstance(hashes, dict):
-        hashes.pop(str(user.pk), None)
-        request.session[ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY] = hashes
+    hashes = session_account_hashes(request)
+    hashes.pop(str(user.pk), None)
+    request.session[ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY] = hashes
     return [
-        membership for membership in get_related_memberships(group)
+        membership
+        for membership in get_related_memberships(group)
         if membership.user_id in active_user_ids
     ]
 
 
 @transaction.atomic
 def remove_account_from_group(
-    current_user: AbstractBaseUser,
-    target_user: AbstractBaseUser,
+    current_user: CustomUser,
+    target_user: CustomUser,
     request: HttpRequest | None = None,
 ) -> bool:
     """現在ユーザーと対象ユーザーの連携を解除する。
@@ -467,17 +486,16 @@ def remove_account_from_group(
         request.session[ACCOUNT_ACTIVE_USER_IDS_SESSION_KEY] = [
             user_id for user_id in active_user_ids if user_id != target_user.pk
         ]
-        hashes = request.session.get(ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY, {})
-        if isinstance(hashes, dict):
-            hashes.pop(str(target_user.pk), None)
-            request.session[ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY] = hashes
+        hashes = session_account_hashes(request)
+        hashes.pop(str(target_user.pk), None)
+        request.session[ACCOUNT_ACTIVE_USER_HASHES_SESSION_KEY] = hashes
     return removed
 
 
-def record_login_success(user: AbstractBaseUser, request: HttpRequest) -> None:
+def record_login_success(user: CustomUser, request: HttpRequest) -> None:
     """ログイン成功時の処理（履歴記録・ユーザー情報更新）"""
     ip_address = get_client_ip(request)
-    user_agent = request.META.get('HTTP_USER_AGENT', 'Unknown')
+    user_agent = request.META.get("HTTP_USER_AGENT", "Unknown")
 
     history = LoginHistory.objects.create(
         user=user,
@@ -490,17 +508,16 @@ def record_login_success(user: AbstractBaseUser, request: HttpRequest) -> None:
     user.last_login_at = timezone.now()
     user.login_attempt_count += 1
     user.access_count += 1
-    user.save(update_fields=['last_login_at', 'login_attempt_count', 'access_count'])
+    user.save(update_fields=["last_login_at", "login_attempt_count", "access_count"])
 
 
 def record_login_failure(email: str | None, request: HttpRequest) -> None:
     """ログイン失敗時の処理（履歴記録・試行回数更新）"""
-    User = get_user_model()
 
     try:
-        user = User.objects.get(email=email)
+        user = CustomUser.objects.get(email=email)
         ip_address = get_client_ip(request)
-        user_agent = request.META.get('HTTP_USER_AGENT', 'Unknown')
+        user_agent = request.META.get("HTTP_USER_AGENT", "Unknown")
 
         LoginHistory.objects.create(
             user=user,
@@ -510,43 +527,43 @@ def record_login_failure(email: str | None, request: HttpRequest) -> None:
         )
 
         user.login_attempt_count += 1
-        user.save(update_fields=['login_attempt_count'])
+        user.save(update_fields=["login_attempt_count"])
 
-    except User.DoesNotExist:
-        security_logger.warning('存在しないユーザーへのログイン試行')
+    except CustomUser.DoesNotExist:
+        security_logger.warning("存在しないユーザーへのログイン試行")
 
 
-def notify_admin_login(user: AbstractBaseUser, request: HttpRequest) -> None:
+def notify_admin_login(user: CustomUser, request: HttpRequest) -> None:
     """管理者・スタッフのログインをログ記録し、メール通知を送信"""
     if not (user.is_superuser or user.is_staff):
         return
 
-    username = user.username
-    email = "***@" + user.email.partition("@")[2]
+    email = "***@" + user.email.partition("@")[2] if user.email else "未設定"
     ip_address = get_client_ip(request)
-    user_agent = request.META.get('HTTP_USER_AGENT', 'Unknown')
-    login_time = timezone.localtime().strftime('%Y-%m-%d %H:%M:%S')
+    user_agent = request.META.get("HTTP_USER_AGENT", "Unknown")
+    login_time = timezone.localtime().strftime("%Y-%m-%d %H:%M:%S")
 
-    user_type = []
+    user_type: list[str] = []
     if user.is_superuser:
-        user_type.append('管理者')
+        user_type.append("管理者")
     if user.is_staff:
-        user_type.append('スタッフ')
-    user_type_str = '・'.join(user_type)
+        user_type.append("スタッフ")
+    user_type_str = "・".join(user_type)
 
     security_logger.warning(
-        f'特権ユーザーログイン検知 | '
-        f'ユーザーID: {user.pk} | '
-        f'権限: {user_type_str} | '
-        f'IPアドレス: {ip_address} | '
-        f'User-Agent: {user_agent} | '
-        f'時刻: {login_time}'
+        "特権ユーザーログイン検知 | ユーザーID: %s | 権限: %s | "
+        "IPアドレス: %s | User-Agent: %r | 時刻: %s",
+        user.pk,
+        user_type_str,
+        ip_address,
+        user_agent,
+        login_time,
     )
 
-    if getattr(settings, 'SEND_INSTANT_SECURITY_EMAIL', False):
+    if getattr(settings, "SEND_INSTANT_SECURITY_EMAIL", False):
         try:
-            subject = f'【セキュリティ警告】特権ユーザーログイン検知 - ID {user.pk}'
-            message = f'''
+            subject = f"【セキュリティ警告】特権ユーザーログイン検知 - ID {user.pk}"
+            message = f"""
 セキュリティ警告: 特権ユーザーのログインが検知されました。
 
 【ログイン情報】
@@ -561,8 +578,8 @@ User-Agent: {user_agent}
 
 ---
 このメールは即座の通知として自動送信されています。
-'''
-            recipient_email = getattr(settings, 'SECURITY_ALERT_EMAIL', 'carbohydratepro@gmail.com')
+"""
+            recipient_email = getattr(settings, "SECURITY_ALERT_EMAIL", "carbohydratepro@gmail.com")
             send_mail(
                 subject=subject,
                 message=message,
@@ -570,6 +587,6 @@ User-Agent: {user_agent}
                 recipient_list=[recipient_email],
                 fail_silently=False,
             )
-            security_logger.info(f'即座のセキュリティ警告メールを送信しました: ID {user.pk}')
-        except Exception as e:
-            security_logger.error(f'メール送信エラー: {type(e).__name__}')
+            security_logger.info("即座のセキュリティ警告メールを送信しました: ID %s", user.pk)
+        except MAIL_ERRORS as e:
+            security_logger.error("メール送信エラー (%s)", type(e).__name__)

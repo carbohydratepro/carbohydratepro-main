@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load l10n %}
 {% block title %}表示設定 | Life management{% endblock %}
 {% block content %}
@@ -52,8 +52,8 @@
     {% endfor %}
     </ol>
     <div role="status" class="sr-only" data-order-status></div>
-    <button class="btn btn-primary">設定を保存</button>
-    <button class="btn btn-link mt-2" name="reset" value="1">初期設定に戻す</button>
+    <button type="submit" class="btn btn-primary">設定を保存</button>
+    <button type="submit" class="btn btn-link mt-2" name="reset" value="1">初期設定に戻す</button>
   </form>
 </div>
 {% endblock %}

@@ -34,8 +34,7 @@ test("E2E-UI-015 確認ダイアログはフォーカスを維持して呼出元
   const trigger = page.getByRole("button", { name: "検索", exact: true });
   await trigger.focus();
   await page.evaluate(() => {
-    const api = window as unknown as { showConfirm: (options: { message: string; onConfirm: () => void }) => void };
-    api.showConfirm({ message: "確認のテスト", onConfirm: () => {} });
+    window.showConfirm({ message: "確認のテスト", onConfirm: () => {} });
   });
   const dialog = page.getByRole("alertdialog", { name: "確認のテスト" });
   const cancel = dialog.getByRole("button", { name: "キャンセル" });

@@ -1,3 +1,5 @@
+"""品目の状態と残数の更新。"""
+
 from __future__ import annotations
 
 from .models import ShoppingItem

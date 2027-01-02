@@ -107,8 +107,9 @@ function toggleFavorite(memoId: string, button: HTMLElement): void {
         headers: { 'X-CSRFToken': document.querySelector<HTMLInputElement>('[name=csrfmiddlewaretoken]')?.value || '' },
         body: new URLSearchParams({ favorite: original ? '0' : '1' }),
     }).then(async response => {
-        const data = await response.json();
-        if (!response.ok || !data.success) throw new Error('favorite');
+        const data: unknown = await response.json();
+        if (!response.ok || !data || typeof data !== 'object' || !('success' in data) || data.success !== true ||
+            !('is_favorite' in data) || typeof data.is_favorite !== 'boolean') throw new Error('favorite');
         if (!button.isConnected) return;
         paint(data.is_favorite);
         showMemoSuccess(data.is_favorite ? 'お気に入りに追加しました。' : 'お気に入りを解除しました。');
@@ -123,7 +124,7 @@ function toggleFavorite(memoId: string, button: HTMLElement): void {
 
 // フォームデータをURLSearchParams形式に変換
 function serializeMemoForm(form: HTMLFormElement): string {
-    return new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+    return textFormParams(form).toString();
 }
 
 // 試作: 共通の読み込み・保存状態と、入力を失わないエラー表示。
@@ -246,7 +247,9 @@ async function openMemoEditor(url: string, modalId: string): Promise<void> {
             window.removeEventListener('offline', updateConnection);
             window.removeEventListener('online', updateConnection);
         });
-        const release = guardMemoChanges(dialog.closest<HTMLElement>('.modal')!, form);
+        const modal = dialog.closest<HTMLElement>('.modal');
+        if (!modal) throw new Error('Missing memo modal');
+        const release = guardMemoChanges(modal, form);
         $(modalId).modal('show');
         form.addEventListener('submit', async event => {
             event.preventDefault();

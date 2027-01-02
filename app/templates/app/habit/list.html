@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load l10n %}
 {% load static %}
 
@@ -42,15 +42,15 @@
          data-habit-weekly-goal="{{ habit.weekly_goal }}"
          data-habit-monthly-goal="{{ habit.monthly_goal }}">
       <div class="lp-delete-overlay"><i class="fas fa-trash-alt"></i> 削除</div>
-      <div class="habit-color-dot" style="background:{{ habit.color }};"></div>
-      <div style="flex:1; min-width:0;">
-        <span style="font-weight:500;">{{ habit.title }}</span>
-        <span class="badge badge-light ml-1" style="font-size:0.72rem;">{{ habit.get_frequency_display }}</span>
+      <div class="habit-color-dot" data-ui-color="{{ habit.color }}"></div>
+      <div class="ui-flex-content">
+        <span class="ui-medium-weight">{{ habit.title }}</span>
+        <span class="ui-small-label badge badge-light ml-1">{{ habit.get_frequency_display }}</span>
         <span class="small {% if habit.is_positive %}text-success{% else %}text-danger{% endif %} ml-1">
           {% if habit.is_positive %}+{% else %}-{% endif %}{{ habit.coefficient }}
         </span>
-        {% if habit.weekly_goal > 0 %}<span class="badge badge-info ml-1" style="font-size:0.68rem;">週{{ habit.weekly_goal }}回</span>{% endif %}
-        {% if habit.monthly_goal > 0 %}<span class="badge badge-secondary ml-1" style="font-size:0.68rem;">月{{ habit.monthly_goal }}回</span>{% endif %}
+        {% if habit.weekly_goal > 0 %}<span class="ui-tiny-label badge badge-info ml-1">週{{ habit.weekly_goal }}回</span>{% endif %}
+        {% if habit.monthly_goal > 0 %}<span class="ui-tiny-label badge badge-secondary ml-1">月{{ habit.monthly_goal }}回</span>{% endif %}
       </div>
     </div>
     {% empty %}
@@ -66,12 +66,12 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="fas fa-plus"></i> 習慣を追加</h5>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+        <button type="button" class="close" data-dismiss="modal"><span>×</span></button>
       </div>
       <div class="modal-body">
         <form method="post" action="{% url 'create_habit' %}">
           {% csrf_token %}
-          {% include 'app/habit/_form_fields.html' with prefix="add" %}
+          {% include "app/habit/_form_fields.html" with prefix="add" %}
           <button type="submit" class="btn btn-primary btn-sm mt-2"><i class="fas fa-plus"></i> 追加</button>
         </form>
       </div>
@@ -85,12 +85,12 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title"><i class="fas fa-edit"></i> 習慣を編集</h5>
-        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+        <button type="button" class="close" data-dismiss="modal"><span>×</span></button>
       </div>
       <div class="modal-body">
         <form id="editHabitForm" method="post">
           {% csrf_token %}
-          {% include 'app/habit/_form_fields.html' with prefix="edit" %}
+          {% include "app/habit/_form_fields.html" with prefix="edit" %}
           <button type="submit" class="btn btn-primary btn-sm mt-2">更新</button>
         </form>
       </div>

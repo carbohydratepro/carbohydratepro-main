@@ -3,7 +3,7 @@
     <div class="modal-header">
         <h5 class="modal-title">タスク編集</h5>
         <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
+            <span aria-hidden="true">×</span>
         </button>
     </div>
     <form id="editTaskForm" method="post" action="{% url 'edit_task' task.id %}">
@@ -30,7 +30,7 @@
                 <p class="small text-muted my-2">保存済みの予定名を「やること」に追加します。元の予定は残ります。</p>
                 <label for="copy-target">追加先のセット</label>
                 <div class="d-flex">
-                    <select id="copy-target" class="form-control form-control-sm" style="min-width:0">
+                    <select id="copy-target" class="ui-min-width-0 form-control form-control-sm">
                         {% for group in todo_sets %}<option value="{{ group.pk|unlocalize }}">{{ group.name }}</option>
                         {% empty %}<option value="default">デフォルト</option>{% endfor %}
                     </select>
@@ -89,7 +89,7 @@
                                 {% endif %}
                             </div>
                         </div>
-                        <div class="col-md-3 repeat-field" style="display: none;">
+                        <div class="ui-initially-hidden col-md-3 repeat-field">
                             <div class="form-group">
                                 <label for="{{ form.repeat_interval.id_for_label }}">{{ form.repeat_interval.label }}</label>
                                 {{ form.repeat_interval }}
@@ -98,7 +98,7 @@
                                 {% endif %}
                             </div>
                         </div>
-                        <div class="col-md-3 repeat-field" style="display: none;">
+                        <div class="ui-initially-hidden col-md-3 repeat-field">
                             <div class="form-group">
                                 <label for="{{ form.repeat_count.id_for_label }}">{{ form.repeat_count.label }}</label>
                                 {{ form.repeat_count }}

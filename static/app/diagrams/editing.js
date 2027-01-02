@@ -2,7 +2,7 @@
 var Workspace;
 (function (Workspace) {
     const source = Workspace.el('document');
-    Workspace.drawing = Workspace.demo ? Workspace.sample() : source ? JSON.parse(source.textContent) : Workspace.empty();
+    Workspace.drawing = Workspace.demo ? Workspace.sample() : (source === null || source === void 0 ? void 0 : source.textContent) ? JSON.parse(source.textContent) : Workspace.empty();
     Workspace.selected = new Set();
     Workspace.multi = false;
     Workspace.tool = 'select';
@@ -80,9 +80,11 @@ var Workspace;
         const groups = new Map();
         for (const i of items) {
             const key = i.group ? 'g:' + i.group : 'i:' + i.id;
-            if (!groups.has(key))
-                groups.set(key, []);
-            groups.get(key).push(i);
+            const group = groups.get(key);
+            if (group)
+                group.push(i);
+            else
+                groups.set(key, [i]);
         }
         return Array.from(groups.values());
     }
@@ -109,7 +111,7 @@ var Workspace;
     }
     Workspace.resize = resize;
     function geometry(items) {
-        return items.length === 1 ? items[0] : Workspace.bounds(items.map(Workspace.rotated));
+        return items.length === 1 && items[0] ? items[0] : Workspace.bounds(items.map(Workspace.rotated));
     }
     Workspace.geometry = geometry;
     function property(key, value) {
@@ -178,10 +180,10 @@ var Workspace;
                 groups.set(i.group, Workspace.uid());
         }
         const items = source.map((i) => {
-            const j = Object.assign(Object.assign({}, i), { id: ids.get(i.id), group: i.group ? groups.get(i.group) : null, locked: false });
+            const j = Object.assign(Object.assign({}, i), { id: Workspace.reference(ids, i.id), group: i.group ? Workspace.reference(groups, i.group) : null, locked: false });
             if (j.kind === 'edge') {
-                j.start = ids.get(j.start);
-                j.end = ids.get(j.end);
+                j.start = Workspace.reference(ids, j.start);
+                j.end = Workspace.reference(ids, j.end);
             }
             return j;
         });
@@ -206,7 +208,8 @@ var Workspace;
         else if (action === 'duplicate')
             paste(copy());
         else if (action === 'delete') {
-            Workspace.drawing.items = Workspace.drawing.items.filter((i) => !Workspace.selected.has(i.id) && !Workspace.selected.has(i.start) && !Workspace.selected.has(i.end));
+            Workspace.drawing.items = Workspace.drawing.items.filter((i) => !Workspace.selected.has(i.id) && (!i.start || !Workspace.selected.has(i.start)) &&
+                (!i.end || !Workspace.selected.has(i.end)));
             Workspace.selected.clear();
         }
         else if (action === 'front' || action === 'back') {

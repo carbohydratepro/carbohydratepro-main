@@ -8,8 +8,29 @@ var AppPage;
         'shopping/': 'shopping_list', 'expenses/': 'expenses_list', 'memos/': 'memo_list',
         'habits/': 'habit_dashboard',
     };
-    const main = () => document.getElementById('mainContent');
-    const owner = (_a = main()) === null || _a === void 0 ? void 0 : _a.dataset.owner;
+    // 初回表示と一覧の差し替えで同じ検証を通す。任意のCSS文字列は受け付けない。
+    function applyAppearance(root) {
+        const hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+        root.querySelectorAll('[data-ui-color], [data-ui-width], [data-ui-left]').forEach(el => {
+            const { uiColor, uiEdge, uiWidth, uiLeft } = el.dataset;
+            if (uiColor && hex.test(uiColor))
+                el.style.backgroundColor = uiColor;
+            if (uiEdge && hex.test(uiEdge))
+                el.style.setProperty('--ui-edge', uiEdge);
+            for (const [property, value] of [['width', uiWidth], ['left', uiLeft]]) {
+                if (value && /^\d+(?:\.\d+)?$/.test(value) && Number(value) <= 100)
+                    el.style[property] = value + '%';
+            }
+        });
+    }
+    applyAppearance(document);
+    function main() {
+        const element = document.getElementById('mainContent');
+        if (!element)
+            throw new Error('Missing main content');
+        return element;
+    }
+    const owner = (_a = document.getElementById('mainContent')) === null || _a === void 0 ? void 0 : _a.dataset.owner;
     const pendingScripts = new Map();
     const scripts = new Set(Array.from(document.scripts, el => el.src).filter(Boolean));
     const hooks = [];
@@ -51,8 +72,8 @@ var AppPage;
     const styleAnchor = document.querySelector('link[href*="/app/ui-components."]');
     async function assets(doc) {
         const styles = Array.from(doc.querySelectorAll('link[data-screen-style]'));
-        const css = styles.map(link => new URL(link.getAttribute('href'), location.href));
-        const js = Array.from(doc.querySelectorAll('script[src]'), tag => new URL(tag.getAttribute('src'), location.href));
+        const css = styles.map(link => { var _a; return new URL((_a = link.getAttribute('href')) !== null && _a !== void 0 ? _a : '', location.href); });
+        const js = Array.from(doc.querySelectorAll('script[src]'), tag => { var _a; return new URL((_a = tag.getAttribute('src')) !== null && _a !== void 0 ? _a : '', location.href); });
         for (const url of css.concat(js)) {
             if (url.origin !== location.origin || url.search || url.hash ||
                 !/^\/static\/app\/(?:vendor\/chart\.umd|dashboard|task|shopping|memo|memo-explorer|memo-directory|markdown-lite|bulk_delete|transaction|temp_task|habit|modal|habit-dashboard)\.[a-f0-9]{12}\.(?:js|css)$/.test(url.pathname))
@@ -136,6 +157,7 @@ var AppPage;
         document.querySelectorAll('.bulk-action-bar, #messageDialog').forEach(bar => bar.remove());
         document.body.classList.remove('bulk-mode-active');
         const panel = document.importNode(next, true);
+        applyAppearance(panel);
         main().replaceWith(panel);
         document.title = doc.title;
         if (navigate && !restore)
@@ -243,6 +265,10 @@ var AppPage;
         })();
     }
     AppPage.go = go;
+    function validErrors(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value) &&
+            Object.values(value).every(messages => Array.isArray(messages) && messages.every(msg => typeof msg === 'string'));
+    }
     async function save(path, body, modal = '', errors, deletion = false) {
         var _a, _b, _c;
         if (writing || invalid || !owner)
@@ -271,8 +297,11 @@ var AppPage;
             const json = (_c = res.headers.get('content-type')) === null || _c === void 0 ? void 0 : _c.includes('application/json');
             if (json) {
                 const result = await res.json();
+                if (!result || typeof result !== 'object' || !('success' in result) || typeof result.success !== 'boolean') {
+                    throw new Error('Unexpected response');
+                }
                 if (!result.success) {
-                    if (errors && result.errors)
+                    if (errors && 'errors' in result && validErrors(result.errors))
                         errors(result.errors);
                     else
                         showToast('入力内容を確認してください。', 'error');
@@ -360,7 +389,7 @@ var AppPage;
             if (!target(url))
                 return;
             e.preventDefault();
-            url.search = new URLSearchParams(new FormData(form)).toString();
+            url.search = textFormParams(form).toString();
             go(url);
         });
     }

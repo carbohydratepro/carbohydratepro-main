@@ -18,7 +18,7 @@
   </div>
   <form data-find role="search">
     <input type="search" name="life-q" class="form-control" aria-label="全機能を検索" maxlength="80" required placeholder="メモ・予定・家計簿などを検索">
-    <button class="btn btn-outline-primary">検索</button>
+    <button type="submit" class="btn btn-outline-primary">検索</button>
   </form>
   <details class="quick-filters"><summary>検索を絞り込む</summary>
     <div class="life-pair">
@@ -74,13 +74,14 @@
     </details>
     <div class="life-foot">
       <a href="{% url 'workspace_new' %}" data-new-diagram>図を作成</a>
-      <button class="btn btn-primary" data-save>登録する</button>
+      <button type="submit" class="btn btn-primary" data-save>登録する</button>
     </div>
   </form>
   <p role="status" data-feedback></p>
 </dialog>
 <dialog id="lifeBatch" class="life-sheet" aria-labelledby="batchTitle">
-  <div class="life-head"><h2 id="batchTitle">まとめて追加</h2><button data-close type="button" aria-label="閉じる">×</button></div>
+  <div class="life-head"><h2 id="batchTitle">まとめて追加</h2>
+  <button data-close type="button" aria-label="閉じる">×</button></div>
   <form>
     <label>1行に1件、最大30件<textarea class="form-control" rows="6" required maxlength="6100" placeholder="1行ずつ入力、または貼り付け"></textarea></label>
     <p class="small mt-2">空行と未完了の同名項目を除きます。PCでは Ctrl／⌘＋Enter で追加できます。</p>

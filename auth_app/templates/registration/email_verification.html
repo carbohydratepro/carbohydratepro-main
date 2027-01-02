@@ -50,6 +50,8 @@
             font-size: 12px;
             color: #666;
         }
+        .verification-link { word-break: break-all; background-color: #e9ecef; padding: 10px; border-radius: 3px; }
+        .verification-notes { margin: 5px 0; }
     </style>
 </head>
 <body>
@@ -63,13 +65,13 @@
         <a href="{{ verification_url }}" class="button">メールアドレスを確認する</a>
         
         <p>または、以下のURLをブラウザのアドレスバーにコピーしてアクセスしてください：</p>
-        <p style="word-break: break-all; background-color: #e9ecef; padding: 10px; border-radius: 3px;">
+        <p class="verification-link">
             {{ verification_url }}
         </p>
         
         <div class="note">
             <strong>ご注意：</strong>
-            <ul style="margin: 5px 0;">
+            <ul class="verification-notes">
                 <li>このリンクは24時間有効です。</li>
                 <li>メールアドレスの確認が完了するまで、一部の機能が制限される場合があります。</li>
                 <li>このメールに心当たりがない場合は、無視してください。</li>

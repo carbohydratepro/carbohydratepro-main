@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures/base";
+import { expect, test, visibleBounds } from "../fixtures/base";
 import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { expectNoHorizontalOverflow } from "../fixtures/http";
 
@@ -27,9 +27,9 @@ test("E2E-UI-018 取引フォームの日付欄を他の入力欄に揃える", 
       const date = modal.getByLabel("日付", { exact: true });
       for (const value of ["", "2026-09-27"]) {
         await date.fill(value);
-        const bounds = (await date.boundingBox())!;
+        const bounds = (await visibleBounds(date));
         for (const label of ["金額", "用途"]) {
-          const other = (await modal.getByLabel(label, { exact: true }).boundingBox())!;
+          const other = (await visibleBounds(modal.getByLabel(label, { exact: true })));
           expect(Math.abs(bounds.x - other.x)).toBeLessThan(1);
           expect(Math.abs(bounds.width - other.width)).toBeLessThan(1);
           expect(Math.abs(bounds.height - other.height)).toBeLessThan(1);
@@ -51,7 +51,7 @@ test("E2E-UI-017 実画面の日付選択と終日切替で幅を維持する", 
       await page.goto(`/carbohydratepro/${feature}/`);
       const control = page.locator(".date-filter-control");
       await expect(control).toBeVisible();
-      widths.push((await control.boundingBox())!.width);
+      widths.push((await visibleBounds(control)).width);
       await expectNoHorizontalOverflow(page);
     }
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
@@ -66,8 +66,8 @@ test("E2E-UI-017 実画面の日付選択と終日切替で幅を維持する", 
     let initialWidth = 0;
     for (const allDay of [false, true, false]) {
       await modal.locator('[name="all_day"]').setChecked(allDay);
-      const a = (await start.boundingBox())!;
-      const b = (await end.boundingBox())!;
+      const a = (await visibleBounds(start));
+      const b = (await visibleBounds(end));
       if (!initialWidth) initialWidth = a.width;
       expect(a.width).toBe(initialWidth);
       expect(a.width).toBe(b.width);

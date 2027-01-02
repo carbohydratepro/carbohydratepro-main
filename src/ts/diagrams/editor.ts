@@ -2,6 +2,13 @@ namespace Workspace {
     const title = field('title');
     const buttons = root.querySelectorAll<HTMLButtonElement>('button[data-do],button[data-tool]');
     const properties = root.querySelectorAll<HTMLInputElement>('[data-prop]');
+    const editable: ReadonlySet<string> = new Set([
+        'align', 'alpha', 'angle', 'arrow', 'bold', 'color', 'dashed', 'fill', 'font',
+        'h', 'route', 'stroke', 'w', 'weight', 'x', 'y',
+    ] satisfies (keyof Item)[]);
+    function editableKey(key?: string): key is keyof Item {
+        return key !== undefined && editable.has(key);
+    }
     const small = matchMedia('(max-width: 850px)');
     const sheet = dialog('sheet');
     function layout(): void {
@@ -60,8 +67,9 @@ namespace Workspace {
         else el('guide').textContent = '「追加」から図形を選び、用紙をクリックして配置します。';
         const b = geometry(items);
         for (const input of properties) {
-            const key = input.dataset.prop! as keyof Item;
-            if (key === 'angle') input.parentElement!.hidden = items.length !== 1;
+            const key = input.dataset.prop;
+            if (!editableKey(key)) continue;
+            if (key === 'angle' && input.parentElement) input.parentElement.hidden = items.length !== 1;
             if (!one) continue;
             const value = key in b ? b[key as keyof Box] : (one[key] ?? list.find((i) => key in i)?.[key]);
             if (input.type === 'checkbox') input.checked = !!value;
@@ -86,9 +94,9 @@ namespace Workspace {
             edit: locked || list.length !== 1,
         };
         for (const button of buttons) {
-            const op = button.dataset.do!;
+            const op = button.dataset.do ?? '';
             if (op === 'lock') button.textContent = locked ? 'ロック解除' : 'ロック';
-            if (op in disable) button.disabled = disable[op];
+            if (op in disable) button.disabled = Boolean(disable[op]);
             if (button.dataset.tool || op in toggle)
                 button.setAttribute(
                     'aria-pressed',
@@ -240,9 +248,10 @@ namespace Workspace {
                 listElements();
                 return;
             case 'edit':
-                if (picked().length === 1) {
+                const selection = picked();
+                if (selection.length === 1 && selection[0]) {
                     closePanel();
-                    editText(picked()[0]);
+                    editText(selection[0]);
                 }
                 return;
             case 'multi':
@@ -280,7 +289,10 @@ namespace Workspace {
         if (!sheet.open) board.focus();
     }
     for (const button of buttons)
-        button.onclick = () => (button.dataset.tool ? pickTool(button.dataset.tool) : command(button.dataset.do!));
+        button.onclick = () => {
+            if (button.dataset.tool) pickTool(button.dataset.tool);
+            else if (button.dataset.do) command(button.dataset.do);
+        };
     for (const input of properties)
         input.onchange = () => {
             if (!input.value || (input.type === 'number' && !input.validity.valid)) {
@@ -288,8 +300,9 @@ namespace Workspace {
                 refresh();
                 return;
             }
+            if (!editableKey(input.dataset.prop)) return;
             property(
-                input.dataset.prop!,
+                input.dataset.prop,
                 input.type === 'checkbox'
                     ? input.checked
                     : input.type === 'number'
@@ -310,7 +323,7 @@ namespace Workspace {
     };
     if (demo) title.onclick = () => requireDemoLogin();
     el('status').onclick = () => {
-        if (!demo && ['競合', '保存失敗'].includes(el('status').textContent!)) el('warning').hidden = false;
+        if (!demo && ['競合', '保存失敗'].includes(el('status').textContent ?? '')) el('warning').hidden = false;
     };
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {

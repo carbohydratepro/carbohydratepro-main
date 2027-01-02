@@ -47,7 +47,7 @@
     </div>
 
     <!-- 表示モードと日付選択 -->
-    <div class="d-flex align-items-center mb-3 flex-wrap" style="gap: 8px;">
+    <div class="ui-gap-8 d-flex align-items-center mb-3 flex-wrap">
         <div class="btn-group btn-group-sm">
             <a href="?view_mode=month&target_date={{ month_for_toggle }}"
                class="btn btn-{% if view_mode == 'month' %}primary{% else %}outline-primary{% endif %}">
@@ -60,7 +60,7 @@
             </a>
             {% endlocalize %}
         </div>
-        <form id="filterForm" method="GET" class="form-inline">
+        <form id="filterForm" method="get" class="form-inline">
             <input type="hidden" name="view_mode" value="{{ view_mode }}">
             {% if view_mode == 'year' %}
             {% localize off %}
@@ -86,7 +86,7 @@
         </div>
         <div class="collapse{% if has_active_filters %} show{% endif %}" id="searchFilterCollapse">
             <div class="card-body py-2">
-                <form id="expenseSearchFilterForm" method="GET">
+                <form id="expenseSearchFilterForm" method="get">
                     <input type="hidden" name="target_date" value="{{ default_target_date }}">
                     <input type="hidden" name="view_mode" value="{{ view_mode }}">
 
@@ -164,7 +164,7 @@
                         </div>
                         <div class="col-6 col-md-3 mt-1 d-flex align-items-center">
                             <label for="per_page" class="form-label small mb-0 mr-2">件数</label>
-                            <select name="per_page" id="per_page" class="form-control form-control-sm" onchange="this.form.requestSubmit()" style="max-width: 100px;">
+                            <select name="per_page" id="per_page" class="ui-compact-limit form-control form-control-sm" onchange="this.form.requestSubmit()">
                                 {% for size in per_page_options %}
                                 <option value="{{ size }}" {% if per_page|stringformat:"s" == size %}selected{% endif %}>{{ size }}</option>
                                 {% endfor %}
@@ -237,7 +237,7 @@
             </small>
         </div>
         <div class="card-body py-2">
-            <div style="height: 260px;">
+            <div class="ui-chart-tall">
                 <canvas id="expenseComparisonChart" class="chart-canvas" aria-label="選択月、先月、全期間平均の収入・支出・収支比較"></canvas>
             </div>
         </div>
@@ -263,24 +263,24 @@
     <div class="d-none d-md-block">
         <div class="row mb-3">
             <div class="col-md-3 mb-3">
-                <div style="height: 200px;">
+                <div class="ui-chart-short">
                     <canvas id="categoryPieChartPC" class="chart-canvas chart-filterable" title="項目を選ぶとカテゴリで絞り込みます"></canvas>
                 </div>
             </div>
             <div class="col-md-9 mb-3">
-                <div style="height: 200px;">
+                <div class="ui-chart-short">
                     <canvas id="expenseBarChart" class="chart-canvas chart-filterable" title="棒を選ぶと日付で絞り込みます"></canvas>
                 </div>
             </div>
         </div>
         <div class="row mb-3">
             <div class="col-md-3 mb-3">
-                <div style="height: 200px;">
+                <div class="ui-chart-short">
                     <canvas id="majorCategoryChartPC" class="chart-canvas chart-filterable" title="項目を選ぶと費用タイプで絞り込みます"></canvas>
                 </div>
             </div>
             <div class="col-md-9 mb-3">
-                <div style="height: 200px;">
+                <div class="ui-chart-short">
                     <canvas id="balanceLineChart" class="chart-canvas chart-filterable" title="点を選ぶと日付で絞り込みます"></canvas>
                 </div>
             </div>
@@ -361,7 +361,6 @@
       data-balance-data="{{ balance_data_json }}" data-major-category-data="{{ major_category_data_json }}"
       data-comparison-data="{{ comparison_data_json }}"
     {% endif %}></div>
-
 
 <p class="text-muted small text-center mt-2"><i class="fas fa-info-circle"></i> 長押し（0.5秒）で削除、ダブルタップで編集</p>
 

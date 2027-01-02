@@ -38,7 +38,8 @@ test('E2E-PERF-002 主要画面の往復でナビを維持しToDoリストの追
   await expect(page.getByRole('main')).toHaveAttribute('data-screen', 'expenses_list');
   await page.goForward();
   await expect(page.getByRole('main')).toHaveAttribute('data-screen', 'dashboard');
-  expect(await initial!.evaluate(nav => nav.isConnected)).toBe(true);
+  if (!initial) throw new Error('ナビゲーションを取得できません');
+  expect(await initial.evaluate(nav => nav.isConnected)).toBe(true);
   expect(documents).toHaveLength(0);
   expect(apis).toHaveLength(0);
 });

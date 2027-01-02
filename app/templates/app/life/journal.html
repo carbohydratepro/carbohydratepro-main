@@ -3,7 +3,8 @@
 {% block title %}ライフログ | Life management{% endblock %}
 {% block content %}
 <div class="container workspace-list life-diary py-3">
-  <div class="life-head"><h1 class="h3">ライフログ</h1><a class="btn btn-link" href="{{ meals }}">週間献立へ</a></div>
+  <div class="life-head"><h1 class="h3">ライフログ</h1>
+  <a class="btn btn-link" href="{{ meals }}">週間献立へ</a></div>
   <nav class="life-head mb-3" aria-label="日付を変更">
     <a class="btn btn-outline-secondary" href="{{ previous }}">前日</a>
     <strong>{{ day|date:"Y年n月j日（D）" }}</strong>
@@ -11,7 +12,7 @@
   </nav>
   <form method="get" class="life-head mb-3">
     <input type="date" name="day" data-date-apply min="1900-01-01" max="9998-12-31" aria-label="振り返る日" class="form-control" required value="{{ day|date:'Y-m-d' }}">
-    <noscript><button class="btn btn-outline-primary">表示</button></noscript><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
+    <noscript><button type="submit" class="btn btn-outline-primary">表示</button></noscript><a class="btn btn-link" href="{% url 'life_journal' %}">今日</a>
   </form>
   <a class="btn btn-link pl-0 mb-2" href="{% url 'life_report' %}?day={{ day|date:'Y-m-d' }}">この月の生活レポート ›</a>
   <div class="life-log-grid">
@@ -34,7 +35,7 @@
       <label for="reflection" class="h5">ひとこと日記</label>
       {% if problem %}<div role="alert" class="alert alert-warning">{{ problem }}<hr>保存済み{{ stored.note|linebreaksbr }}</div>{% endif %}
       <textarea name="note" id="reflection" rows="7" maxlength="4000" class="form-control mb-3" placeholder="今日できたこと、明日したいこと">{{ note }}</textarea>
-      <button class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">日記を保存</button>
+      <button type="submit" class="btn btn-primary" aria-keyshortcuts="Control+Enter Meta+Enter">日記を保存</button>
       <small class="text-muted d-none d-md-block mt-2">Ctrl または ⌘ と Enter でも保存できます。</small>
     </form>
   </div>

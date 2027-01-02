@@ -3,9 +3,9 @@
 <p>取引 {{ item.usage.0 }}件・定期 {{ item.usage.1 }}件・予算 {{ item.usage.2 }}件・定型 {{ item.usage.3 }}件</p>
 <div class="d-flex flex-wrap">
 {% if item.hidden %}
-<button class="btn btn-outline-primary mb-2" name="retire" value="restore" formnovalidate>再表示</button>
+<button type="submit" class="btn btn-outline-primary mb-2" name="retire" value="restore" formnovalidate>再表示</button>
 {% else %}
-<button class="btn btn-outline-primary mb-2" name="retire" value="hide" formnovalidate>新規入力で非表示</button>
+<button type="submit" class="btn btn-outline-primary mb-2" name="retire" value="hide" formnovalidate>新規入力で非表示</button>
 {% endif %}
 </div>
 {% if item.in_use %}
@@ -17,8 +17,8 @@
 {% for dest in options %}{% if not dest.hidden and dest.pk != item.pk %}<option value="{{ dest.pk|unlocalize }}">{{ dest.name }}</option>{% endif %}{% endfor %}
 </select></label>
 <label><input type="checkbox" required name="confirmed" value="1"> 上記の記録をすべて移行し、元の項目を非表示にします。元に戻せません。</label>
-<button name="retire" value="transfer" class="btn btn-danger">付け替えを確定</button></details>
+<button type="submit" name="retire" value="transfer" class="btn btn-danger">付け替えを確定</button></details>
 {% else %}
 <p>完全削除は取り消せません。未送信の記録がある場合は先に同期してください。</p>
-<button name="retire" value="delete" class="btn btn-danger">削除</button>
+<button type="submit" name="retire" value="delete" class="btn btn-danger">削除</button>
 {% endif %}

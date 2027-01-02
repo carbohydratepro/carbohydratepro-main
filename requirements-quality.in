@@ -1,0 +1,12 @@
+-c requirements-dev.txt
+django-stubs==5.2.9
+django-stubs-ext==6.1.4
+types-requests
+types-psycopg2
+types-python-dateutil
+types-PyYAML
+fonttools
+ruff==0.17.8
+djlint==1.55.9
+pylint==4.2.1
+pylint-django

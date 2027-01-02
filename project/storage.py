@@ -1,3 +1,5 @@
+"""配信用ファイルの名前解決と保存設定。"""
+
 from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
 
 
@@ -10,8 +12,9 @@ class ManifestStaticFilesStorageLax(ManifestStaticFilesStorage):
     静的ファイルのURLにコンテンツハッシュを付与し、ブラウザキャッシュを自動無効化する。
     例: task.js → task.abc12345.js （collectstatic 後にハッシュが更新される）
     """
+
     manifest_strict = False
 
-    def _url(self, hashed_name_func, name, force=False, hashed_files=None):
-        # DEBUG モードでもハッシュを強制適用する
-        return super()._url(hashed_name_func, name, force=True, hashed_files=hashed_files)
+    def url(self, name: str, force: bool = False) -> str:
+        """デバッグ環境でもテンプレートと配信ファイルのハッシュを一致させる。"""
+        return super().url(name, force=True)

@@ -39,7 +39,7 @@
     <div class="set-tabs-wrapper">
         <button type="button" class="btn btn-sm btn-outline-primary text-nowrap mr-1" id="boardAll" disabled>すべて</button>
         <div class="set-tabs" id="setTabs"></div>
-        <button disabled class="set-add-btn" onclick="promptAddSet()" title="セットを追加" aria-label="セットを追加">
+        <button type="button" disabled class="set-add-btn" onclick="promptAddSet()" title="セットを追加" aria-label="セットを追加">
             <i class="fas fa-plus"></i>
         </button>
     </div>
@@ -72,7 +72,7 @@
                 <div class="kanban-input-group">
                     <input type="text" disabled class="kanban-input" placeholder="タスクを追加..."
                            id="input-todo" data-status="todo" aria-label="やること にタスクを追加">
-                    <button disabled class="kanban-add-btn" onclick="addTask('todo')" title="追加">
+                    <button type="button" disabled class="kanban-add-btn" onclick="addTask('todo')" title="追加">
                         <i class="fas fa-plus"></i>
                     </button>
                 </div>
@@ -90,7 +90,7 @@
                 <div class="kanban-input-group">
                     <input type="text" disabled class="kanban-input" placeholder="タスクを追加..."
                            id="input-doing" data-status="doing" aria-label="やってる にタスクを追加">
-                    <button disabled class="kanban-add-btn" onclick="addTask('doing')" title="追加">
+                    <button type="button" disabled class="kanban-add-btn" onclick="addTask('doing')" title="追加">
                         <i class="fas fa-plus"></i>
                     </button>
                 </div>
@@ -108,7 +108,7 @@
                 <div class="kanban-input-group">
                     <input type="text" disabled class="kanban-input" placeholder="タスクを追加..."
                            id="input-done" data-status="done" aria-label="できた にタスクを追加">
-                    <button disabled class="kanban-add-btn" onclick="addTask('done')" title="追加">
+                    <button type="button" disabled class="kanban-add-btn" onclick="addTask('done')" title="追加">
                         <i class="fas fa-plus"></i>
                     </button>
                 </div>
@@ -126,14 +126,16 @@
 </div>
 
 <dialog id="boardAllSheet" class="board-sheet" aria-labelledby="boardAllTitle">
-    <div class="board-sheet-heading"><h3 id="boardAllTitle">全セットのタスク</h3><button type="button" data-close-board-sheet aria-label="一覧を閉じる">×</button></div>
+    <div class="board-sheet-heading"><h3 id="boardAllTitle">全セットのタスク</h3>
+    <button type="button" data-close-board-sheet aria-label="一覧を閉じる">×</button></div>
     <input id="boardAllSearch" type="search" aria-label="タスク名・セット名で検索" placeholder="タスク名・セット名で検索" autofocus>
     <p id="boardAllCount" class="text-muted small my-2" role="status"></p>
     <div id="boardAllItems"></div>
 </dialog>
 <dialog id="boardTaskSheet" class="board-sheet" aria-labelledby="boardTaskSheetTitle">
     <form id="boardTaskForm">
-        <div class="board-sheet-heading"><h3 id="boardTaskSheetTitle">タスクを編集</h3><button type="button" data-close-board-sheet aria-label="編集を閉じる">×</button></div>
+        <div class="board-sheet-heading"><h3 id="boardTaskSheetTitle">タスクを編集</h3>
+        <button type="button" data-close-board-sheet aria-label="編集を閉じる">×</button></div>
         <label for="boardTaskTitle">タスク名</label>
         <textarea id="boardTaskTitle" rows="3" maxlength="200" required></textarea>
         <label for="boardTaskStatus">状態</label>
@@ -144,7 +146,8 @@
 </dialog>
 <dialog id="boardSetSheet" class="board-sheet" aria-labelledby="boardSetSheetTitle">
     <form id="boardSetForm">
-        <div class="board-sheet-heading"><h3 id="boardSetSheetTitle">セットを追加</h3><button type="button" data-close-board-sheet aria-label="セット編集を閉じる">×</button></div>
+        <div class="board-sheet-heading"><h3 id="boardSetSheetTitle">セットを追加</h3>
+        <button type="button" data-close-board-sheet aria-label="セット編集を閉じる">×</button></div>
         <label for="boardSetName">セット名</label><input id="boardSetName" maxlength="50" required autocomplete="off">
         <p id="boardSetError" class="board-sheet-error" role="alert"></p>
         <div class="board-sheet-actions"><button type="button" data-close-board-sheet class="btn btn-outline-secondary">キャンセル</button><button type="submit" class="btn btn-primary">保存</button></div>

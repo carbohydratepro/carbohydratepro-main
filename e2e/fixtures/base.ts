@@ -40,3 +40,10 @@ export const test = base.extend({
 });
 
 export { expect };
+
+/** 操作対象がDOMに存在し、非表示でなく測定できることを事前に確認する。 */
+export async function visibleBounds(locator: import("@playwright/test").Locator) {
+  const bounds = await locator.boundingBox();
+  if (!bounds) throw new Error("表示領域を取得できません " + locator.toString());
+  return bounds;
+}

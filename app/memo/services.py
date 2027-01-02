@@ -1,3 +1,5 @@
+"""メモと種別の更新。"""
+
 from __future__ import annotations
 
 from .models import MemoType

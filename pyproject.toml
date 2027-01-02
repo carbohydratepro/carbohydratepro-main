@@ -7,6 +7,7 @@ exclude = [
     ".venv",
     "venv",
 ]
+extraPaths = ["scripts/db_backup"]
 reportMissingImports = true
 reportMissingTypeStubs = false
 
@@ -21,6 +22,8 @@ exclude = [
 ]
 
 [tool.ruff.lint]
+# Japanese punctuation in UI text, comments and docstrings.
+allowed-confusables = ["（", "）", "：", "～"]
 select = [
     "E",      # pycodestyle errors
     "W",      # pycodestyle warnings
@@ -38,9 +41,6 @@ select = [
     "RUF",    # Ruff固有ルール
 ]
 ignore = [
-    "ANN101",  # Missing type annotation for self
-    "ANN102",  # Missing type annotation for cls
-    "ANN401",  # Dynamically typed expressions (Any) - 警告として残す場合はコメントアウト
     "S101",    # assert使用 (テストでは許可)
 ]
 
@@ -66,8 +66,14 @@ indent = 2
 max_line_length = 120
 format_css = true
 format_js = true
-ignore = "H006,H030,H031"
+ignore = "H006,H030"
 exclude = ".venv,venv,node_modules"
 
-[tool.djlint.format]
-indent = 2
+[tool.pylint.main]
+load-plugins = ["pylint_django"]
+django-settings-module = "project.settings.test"
+py-version = "3.14"
+persistent = false
+
+[tool.pylint.format]
+max-line-length = 100

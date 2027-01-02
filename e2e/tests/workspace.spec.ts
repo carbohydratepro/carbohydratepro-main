@@ -1,8 +1,20 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { expect, test } from "../fixtures/base";
+import { expect, test, visibleBounds } from "../fixtures/base";
 import { getCredentialsOrSkip, login, logout } from "../fixtures/auth";
 import { uniqueName } from "../fixtures/http";
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function readExport(file: Buffer) {
+  const doc: unknown = JSON.parse(file.toString());
+  if (!isObject(doc) || !Array.isArray(doc.items) || !doc.items.every(isObject)) {
+    throw new Error("書き出した図の形式が不正です。");
+  }
+  return { ...doc, items: doc.items };
+}
 
 const base = "/carbohydratepro/workspace/";
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
@@ -36,7 +48,7 @@ async function download(p: Page, format: string, selection = false) {
   return readFile(await file.path());
 }
 async function drag(p: Page, x: number, y: number, dx: number, dy: number) {
-  const b = (await canvas(p).boundingBox())!;
+  const b = (await visibleBounds(canvas(p)));
   await p.mouse.move(b.x + x, b.y + y);
   await p.mouse.down();
   await p.mouse.move(b.x + x + dx, b.y + y + dy, { steps: 8 });
@@ -78,7 +90,7 @@ test("E2E-WS-001 図形・AWS記号・接続線をまとめて編集し共有フ
   const pdf = await download(page, "pdf");
   expect(pdf.toString("ascii", 0, 5)).toBe("%PDF-");
   const file = await download(page, "json");
-  const doc = JSON.parse(file.toString());
+  const doc = readExport(file);
   expect(Object.keys(doc).sort()).toEqual(["format", "grid", "items", "snap", "title", "version"]);
   expect(doc.items).toHaveLength(6);
   expect(doc.items[0].text).toBe("顧客\nデータ");
@@ -93,7 +105,7 @@ test("E2E-WS-001 図形・AWS記号・接続線をまとめて編集し共有フ
     await button(page, "新しい図として読み込む").click();
     await saved(page);
     expect(page.url()).not.toBe(original);
-    expect(JSON.parse((await download(page, "json")).toString())).toEqual(doc);
+    expect(readExport(await download(page, "json"))).toEqual(doc);
   }
   await remove(page, name);
 });
@@ -117,7 +129,7 @@ test("E2E-WS-002 ペンを取り消してやり直し、競合を別の図に保
   await saved(second);
   expect(second.url()).not.toBe(page.url());
   await second.close();
-  const doc = JSON.parse((await download(page, "json")).toString());
+  const doc = readExport(await download(page, "json"));
   expect(doc.items[0].kind).toBe("ink");
   await remove(page, name);
 });
@@ -143,7 +155,7 @@ test.describe("タッチ", () => {
     await button(page, "閉じる").tap();
     await saved(page);
     await button(page, "その他").tap();
-    expect(JSON.parse((await download(page, "json")).toString()).items).toHaveLength(2);
+    expect(readExport(await download(page, "json")).items).toHaveLength(2);
     await remove(page, name);
   });
 });
@@ -173,7 +185,10 @@ test("E2E-WS-005 送信中の変更を順次保存し、通信失敗時に退避
     resume = resolve;
   });
   await page.route("**/workspace/*/save/", async (route) => {
-    const doc = route.request().postDataJSON();
+    const doc: unknown = route.request().postDataJSON();
+    if (!isObject(doc) || typeof doc.grid !== "boolean" || typeof doc.snap !== "boolean") {
+      throw new Error("図の表示設定が不正です。");
+    }
     state.push([doc.grid, doc.snap]);
     if (state.length === 1) await pause;
     if (state.length === 3) await route.fulfill({ status: 200, contentType: "text/html", body: "offline" });
@@ -247,7 +262,7 @@ test("E2E-WS-007 圏外での編集を接続回復後に差分保存する", asy
   const initial = await download(page, "json");
   const patches: string[] = [];
   page.on("request", req => {
-    if (req.url().endsWith("/patch/")) patches.push(req.postData()!);
+    if (req.url().endsWith("/patch/")) patches.push(req.postData() ?? "");
   });
   await context.setOffline(true);
   try {
@@ -262,10 +277,12 @@ test("E2E-WS-007 圏外での編集を接続回復後に差分保存する", asy
   await saved(page);
   expect(patches).toHaveLength(1);
   expect(Buffer.byteLength(patches[0])).toBeLessThan(initial.length / 4);
-  expect(JSON.parse(patches[0]).items).toEqual([0, 1, 2, 3, 4, 5]);
+  const patch: unknown = JSON.parse(patches[0]);
+  if (!isObject(patch)) throw new Error("差分形式が不正です。");
+  expect(patch.items).toEqual([0, 1, 2, 3, 4, 5]);
   await page.reload();
-  const result = JSON.parse((await download(page, "json")).toString());
-  expect(result).toEqual({ ...JSON.parse(initial.toString()), grid: false });
+  const result = readExport(await download(page, "json"));
+  expect(result).toEqual({ ...readExport(initial), grid: false });
   await remove(page, name);
 });
 
@@ -307,7 +324,7 @@ test("E2E-WS-009 更新前の図を比較して新しい図に復元する",asyn
   await page.getByRole("article").filter({hasText:name+"-v2"}).getByRole("link",{name:"履歴"}).click();
   const earlier = page.locator("[data-source=old-drawing]");
   await expect(earlier).toBeVisible();
-  await expect.poll(()=>earlier.evaluate((c:HTMLCanvasElement)=>c.getContext("2d")!.getImageData(0,0,c.width,c.height).data.some(n=>n>0))).toBeTruthy();
+  await expect.poll(()=>earlier.evaluate((c:HTMLCanvasElement)=>c.getContext("2d")?.getImageData(0,0,c.width,c.height).data.some(n=>n>0))).toBeTruthy();
   await page.setViewportSize({width:320,height:650});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await button(page,"別の図として復元").click();

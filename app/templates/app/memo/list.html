@@ -6,7 +6,7 @@
 {% block list_scripts %}<script defer src="{% static 'app/bulk_delete.js' %}"></script>{% endblock %}
 {% block content %}
 {% for message in messages %}<span hidden data-memo-notice data-notice-type="{{ message.tags }}">{{ message }}</span>{% endfor %}
-{% include 'app/memo/_list.html' %}
-{% include 'app/memo/_editor_modals.html' %}
+{% include "app/memo/_list.html" %}
+{% include "app/memo/_editor_modals.html" %}
 <script defer src="{% static 'app/markdown-lite.js' %}"></script><script defer src="{% static 'app/memo.js' %}"></script><script defer src="{% static 'app/memo-explorer.js' %}"></script>
 {% endblock %}

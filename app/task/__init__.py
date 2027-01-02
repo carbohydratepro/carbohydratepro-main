@@ -1,9 +1,26 @@
-from .models import TaskLabel, Task
+"""予定とToDoの管理。"""
+
+from typing import TYPE_CHECKING
+
+from app import view_exports
+
 from .forms import TaskForm, TaskLabelForm
-from .views import task_list, create_task, edit_task, delete_task, get_day_tasks, task_settings
+from .models import Task, TaskLabel
+
+if TYPE_CHECKING:
+    from .views import create_task, delete_task, edit_task, get_day_tasks, task_list, task_settings
 
 __all__ = [
-    'TaskLabel', 'Task',
-    'TaskForm', 'TaskLabelForm',
-    'task_list', 'create_task', 'edit_task', 'delete_task', 'get_day_tasks', 'task_settings',
+    "Task",
+    "TaskForm",
+    "TaskLabel",
+    "TaskLabelForm",
+    "create_task",
+    "delete_task",
+    "edit_task",
+    "get_day_tasks",
+    "task_list",
+    "task_settings",
 ]
+
+__getattr__ = view_exports(__name__, __all__)

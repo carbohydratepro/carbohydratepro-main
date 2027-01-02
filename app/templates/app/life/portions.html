@@ -5,6 +5,6 @@
     <option value="">レシピどおり</option>
     {% for n in portions %}<option value="{{ n }}" {% if people == n %}selected{% endif %}>{{ n }}人分</option>{% endfor %}
   </select>
-  <noscript><button>再計算</button></noscript>
+  <noscript><button type="submit">再計算</button></noscript>
   {% if people %}<small>概算です。人数が未設定の料理や「少々」などは元の分量です。</small>{% endif %}
 </form>

@@ -4,6 +4,13 @@ var Workspace;
     const title = Workspace.field('title');
     const buttons = Workspace.root.querySelectorAll('button[data-do],button[data-tool]');
     const properties = Workspace.root.querySelectorAll('[data-prop]');
+    const editable = new Set([
+        'align', 'alpha', 'angle', 'arrow', 'bold', 'color', 'dashed', 'fill', 'font',
+        'h', 'route', 'stroke', 'w', 'weight', 'x', 'y',
+    ]);
+    function editableKey(key) {
+        return key !== undefined && editable.has(key);
+    }
     const small = matchMedia('(max-width: 850px)');
     const sheet = Workspace.dialog('sheet');
     function layout() {
@@ -35,7 +42,7 @@ var Workspace;
         edge: '接続元の図形を選択',
     };
     function refresh() {
-        var _a, _b;
+        var _a, _b, _c;
         if (document.activeElement !== title)
             title.value = Workspace.drawing.title;
         const list = Workspace.picked(), one = list[0], items = Workspace.movable(), count = Workspace.units(items).length;
@@ -66,7 +73,9 @@ var Workspace;
         const b = Workspace.geometry(items);
         for (const input of properties) {
             const key = input.dataset.prop;
-            if (key === 'angle')
+            if (!editableKey(key))
+                continue;
+            if (key === 'angle' && input.parentElement)
                 input.parentElement.hidden = items.length !== 1;
             if (!one)
                 continue;
@@ -96,11 +105,11 @@ var Workspace;
             edit: locked || list.length !== 1,
         };
         for (const button of buttons) {
-            const op = button.dataset.do;
+            const op = (_c = button.dataset.do) !== null && _c !== void 0 ? _c : '';
             if (op === 'lock')
                 button.textContent = locked ? 'ロック解除' : 'ロック';
             if (op in disable)
-                button.disabled = disable[op];
+                button.disabled = Boolean(disable[op]);
             if (button.dataset.tool || op in toggle)
                 button.setAttribute('aria-pressed', String(button.dataset.tool ? button.dataset.tool === Workspace.tool : toggle[op]));
         }
@@ -259,9 +268,10 @@ var Workspace;
                 listElements();
                 return;
             case 'edit':
-                if (Workspace.picked().length === 1) {
+                const selection = Workspace.picked();
+                if (selection.length === 1 && selection[0]) {
                     closePanel();
-                    Workspace.editText(Workspace.picked()[0]);
+                    Workspace.editText(selection[0]);
                 }
                 return;
             case 'multi':
@@ -301,7 +311,12 @@ var Workspace;
     }
     Workspace.command = command;
     for (const button of buttons)
-        button.onclick = () => (button.dataset.tool ? pickTool(button.dataset.tool) : command(button.dataset.do));
+        button.onclick = () => {
+            if (button.dataset.tool)
+                pickTool(button.dataset.tool);
+            else if (button.dataset.do)
+                command(button.dataset.do);
+        };
     for (const input of properties)
         input.onchange = () => {
             if (!input.value || (input.type === 'number' && !input.validity.valid)) {
@@ -309,6 +324,8 @@ var Workspace;
                 refresh();
                 return;
             }
+            if (!editableKey(input.dataset.prop))
+                return;
             Workspace.property(input.dataset.prop, input.type === 'checkbox'
                 ? input.checked
                 : input.type === 'number'
@@ -330,7 +347,8 @@ var Workspace;
     if (Workspace.demo)
         title.onclick = () => requireDemoLogin();
     Workspace.el('status').onclick = () => {
-        if (!Workspace.demo && ['競合', '保存失敗'].includes(Workspace.el('status').textContent))
+        var _a;
+        if (!Workspace.demo && ['競合', '保存失敗'].includes((_a = Workspace.el('status').textContent) !== null && _a !== void 0 ? _a : ''))
             Workspace.el('warning').hidden = false;
     };
     document.addEventListener('visibilitychange', () => {

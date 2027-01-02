@@ -80,7 +80,7 @@
                 {% endfor %}
 
                 <!-- 曜日選択UI（毎週用） -->
-                <div id="daysOfWeekGroup" class="form-group" style="display: none;">
+                <div id="daysOfWeekGroup" class="ui-initially-hidden form-group">
                     <label>曜日（最大7つ）</label>
                     <div class="btn-group-toggle d-flex flex-wrap" data-toggle="buttons">
                         {% for value, label in form.days_of_week.field.choices %}
@@ -103,7 +103,7 @@
                 </div>
 
                 <!-- 日付選択UI（毎月・毎年用） -->
-                <div id="daysOfMonthGroup" class="form-group" style="display: none;">
+                <div id="daysOfMonthGroup" class="ui-initially-hidden form-group">
                     <label>日（最大7つ）</label>
                     <div class="calendar-grid mb-2">
                         {% for value, label in form.days_of_month.field.choices %}
@@ -141,7 +141,6 @@
         </div>
     </div>
 </div>
-
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {

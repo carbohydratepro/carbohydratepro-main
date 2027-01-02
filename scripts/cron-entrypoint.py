@@ -3,7 +3,6 @@
 import json
 import os
 
-
 RUNTIME_DIR = "/run/carbohydratepro"
 ENVIRONMENT_FILE = f"{RUNTIME_DIR}/environment.json"
 CRON_LOG = "/var/log/cron.log"
@@ -12,6 +11,7 @@ APP_GID = 1000
 
 
 def main() -> None:
+    """環境を整えて定期処理の実行を開始する。"""
     os.makedirs(RUNTIME_DIR, mode=0o750, exist_ok=True)
     os.chown(RUNTIME_DIR, 0, APP_GID)
 
@@ -34,7 +34,7 @@ def main() -> None:
     os.chmod(CRON_LOG, 0o640)
     os.chown(CRON_LOG, APP_UID, APP_GID)
 
-    os.execlp("sh", "sh", "-c", "cron && exec tail -F /var/log/cron.log")
+    os.execl("/bin/sh", "sh", "-c", "/usr/sbin/cron && exec /usr/bin/tail -F /var/log/cron.log")
 
 
 if __name__ == "__main__":

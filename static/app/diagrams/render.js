@@ -43,13 +43,14 @@ var Workspace;
     }
     Workspace.pins = pins;
     function nearest(i, other) {
+        var _a;
         const c = Workspace.center(other);
-        return pins(i).sort((a, b) => Workspace.dist(a, c) - Workspace.dist(b, c))[0];
+        return (_a = pins(i).sort((a, b) => Workspace.dist(a, c) - Workspace.dist(b, c))[0]) !== null && _a !== void 0 ? _a : Workspace.center(i);
     }
     function route(i, map) {
         if (i.points)
             return i.points.map(([x, y]) => rotate({ x: i.x + x * i.w, y: i.y + y * i.h }, Workspace.center(i), Workspace.rad(i)));
-        const a = map.get(i.start), b = map.get(i.end);
+        const a = Workspace.reference(map, i.start), b = Workspace.reference(map, i.end);
         const start = nearest(a, b), end = nearest(b, a);
         if (i.route === 'straight')
             return [start, end];
@@ -89,7 +90,10 @@ var Workspace;
         return ps.some((a, k) => {
             if (k === 0)
                 return false;
-            const b = ps[k - 1], dx = b.x - a.x, dy = b.y - a.y;
+            const b = ps[k - 1];
+            if (!b)
+                return false;
+            const dx = b.x - a.x, dy = b.y - a.y;
             const t = Workspace.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
             return Workspace.dist(p, { x: a.x + t * dx, y: a.y + t * dy }) <= pad + i.weight / 2;
         });
@@ -115,9 +119,12 @@ var Workspace;
     Workspace.grid = grid;
     function path(ctx, ps) {
         ctx.beginPath();
+        if (!ps[0])
+            return;
         ctx.moveTo(ps[0].x, ps[0].y);
-        for (let j = 1; j < ps.length; j++)
-            ctx.lineTo(ps[j].x, ps[j].y);
+        for (const [j, point] of ps.entries())
+            if (j)
+                ctx.lineTo(point.x, point.y);
         ctx.stroke();
     }
     Workspace.path = path;
@@ -296,14 +303,14 @@ var Workspace;
             else {
                 const ps = route(i, map);
                 path(ctx, ps);
-                if (i.arrow && i.arrow !== 'none') {
-                    const end = ps[ps.length - 1];
+                const first = ps[0], end = ps[ps.length - 1];
+                if (first && end && i.arrow && i.arrow !== 'none') {
                     arrow(ctx, ps
                         .slice()
                         .reverse()
-                        .find((p) => Workspace.dist(p, end) > 0) || ps[0], end, i);
+                        .find((p) => Workspace.dist(p, end) > 0) || first, end, i);
                     if (i.arrow === 'both')
-                        arrow(ctx, ps.find((p) => Workspace.dist(p, ps[0]) > 0) || end, ps[0], i);
+                        arrow(ctx, ps.find((p) => Workspace.dist(p, first) > 0) || end, first, i);
                 }
                 if (i.text) {
                     const b = caption(i, ps);

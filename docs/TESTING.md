@@ -29,6 +29,37 @@ project/
 
 ## テストの実行
 
+### 静的検査と型チェック
+
+CI では Python 3.14.11 と Node.js 24 を使う。ローカルは Linux または WSL で、
+プロジェクト専用の Python 仮想環境を有効にしてから実行する。型定義と検査ツールは開発用で、本番の依存パッケージには含めない。
+
+```bash
+python -m pip install --only-binary=:all: --require-hashes -r requirements-build.txt
+python -m pip install --no-build-isolation --no-deps --require-hashes -r requirements-dev.txt
+python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements-quality.txt
+python -m pip check
+npm ci
+npm run check
+npm run quality
+```
+
+- `npm run check` でアプリをビルドし、E2E テストの型も確認する。
+- `npm run quality` はアプリ・テスト・運用スクリプトの Python（マイグレーションを除く）、Django テンプレート、アプリと E2E の TypeScript を対象にする。Django のテスト設定とローカル専用の仮設定を使い、DB への接続は不要。
+- `npm run quality -- --strict` は既存分も含めて指摘が 1 件でもあれば失敗する。Pyright はいずれの実行でも strict、Pylint は Django プラグインと `--enable=all` を使用する。
+- `npm run quality -- --report` はファイル名、行、検査名、規則を `quality-findings.json` に出力する。コード片や診断メッセージは含まない。同名のファイルがある場合は上書きしない。
+
+通常の検査は、`quality-baseline.json` に記録したファイル別・規則別の上限を超えると失敗する。同じファイルの同じ規則で 1 件直して 1 件増やした場合は判別できないため、差分レビューも行う。次の項目は基準件数に関係なく失敗する。
+
+- Pylint の致命的エラーとエラー、Ruff の型注釈規則・未定義名・未使用のインポートや変数など。
+- Pyright の未定義変数、初期化されない可能性のある変数、引数の型注釈不足、未使用変数・インポート。
+- djLint の有効な規則すべて。インラインスタイル（H021）も対象に含める。
+- TypeScript コンパイラの診断、明示的な `any`、初期値から `any` と推論される変数、`unknown` を経由する二重の型断定、値の存在を断定する後置の `!`。外部の応答は `unknown` として受け取り、必要な値を実行時に検証する。
+
+検査自体の回帰テストは `node --test scripts/tests/typescript-quality.test.mjs` で単独実行できる。`npm run quality` でも最初に同じテストを実行する。
+
+指摘を減らした場合は `npm run quality -- --write-baseline` で基準を再作成し、`git diff -- quality-baseline.json` で増加や意図しない除外がないことを確認する。検査を通す目的で件数を引き上げない。CI は基準を書き換えない。
+
 ### Playwright E2E テスト
 
 リリース前のブラウザ操作確認は Playwright で自動化します。

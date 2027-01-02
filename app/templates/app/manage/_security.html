@@ -14,7 +14,7 @@
             サーバー監視：{% if not security.host_enabled %}未導入{% elif security.host_stale %}<strong class="text-danger">更新停止・異常</strong>{% else %}稼働中{% endif %}。
             ポートスキャン全体・未知のマルウェアの網羅的な検査は対象外です。
         </p>
-        <div style="height:260px;position:relative"><canvas id="security-chart" role="img" aria-label="日別の重大ログ、エラー、警告、予定メンテナンスの検出件数。下の表でも確認できます。"></canvas></div>
+        <div class="ui-security-chart-area"><canvas id="security-chart" role="img" aria-label="日別の重大ログ、エラー、警告、予定メンテナンスの検出件数。下の表でも確認できます。"></canvas></div>
         {{ security.days|json_script:"security-chart-data" }}
         <details class="mt-3">
             <summary>日別の件数を表で表示</summary>

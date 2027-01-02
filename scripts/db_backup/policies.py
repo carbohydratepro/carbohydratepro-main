@@ -4,9 +4,22 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from typing import TypedDict
 
 VERSION = "2012-10-17"
-LIFECYCLE = {
+
+
+class LifecycleRule(TypedDict):
+    """バックアップの保存期間と未完了アップロードの扱い。"""
+
+    ID: str
+    Filter: dict[str, str]
+    Status: str
+    Expiration: dict[str, int]
+    AbortIncompleteMultipartUpload: dict[str, int]
+
+
+LIFECYCLE: dict[str, list[LifecycleRule]] = {
     "Rules": [
         {
             "ID": "expire-production-pg16",
@@ -26,7 +39,32 @@ PUBLIC_BLOCK = {
 ENCRYPTION = {"Rules": [{"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}]}
 
 
-def policies(bucket: str, account: str, ip: str) -> tuple[dict, dict]:
+class WriteStatement(TypedDict):
+    """新規バックアップの書き込みを許可する条件。"""
+
+    Sid: str
+    Effect: str
+    Action: str
+    Resource: str
+    Condition: dict[str, dict[str, str]]
+
+
+class WriterPolicy(TypedDict):
+    """バックアップ作成側に渡す権限。"""
+
+    Version: str
+    Statement: list[WriteStatement]
+
+
+class BucketPolicy(TypedDict):
+    """保存先で拒否する操作の一覧。"""
+
+    Version: str
+    Statement: list[dict[str, object]]
+
+
+def policies(bucket: str, account: str, ip: str) -> tuple[WriterPolicy, BucketPolicy]:
+    """保存先と接続元を限定した書き込み権限を作成する。"""
     if not re.fullmatch(r"carbohydratepro-db-backup-[a-z0-9-]+", bucket):
         raise ValueError("Invalid backup bucket")
     if not re.fullmatch("[0-9]{12}", account):
@@ -34,7 +72,7 @@ def policies(bucket: str, account: str, ip: str) -> tuple[dict, dict]:
     address = ipaddress.IPv4Address(ip)
     arn = f"arn:aws:s3:::{bucket}"
     prefix = f"{arn}/production/pg16/"
-    writer = {
+    writer: WriterPolicy = {
         "Version": VERSION,
         "Statement": [
             {
@@ -60,7 +98,7 @@ def policies(bucket: str, account: str, ip: str) -> tuple[dict, dict]:
         "Action": "s3:PutObject",
         "Resource": f"{arn}/*",
     }
-    guard = {
+    guard: BucketPolicy = {
         "Version": VERSION,
         "Statement": [
             {

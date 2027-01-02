@@ -109,7 +109,8 @@ function toggleFavorite(memoId, button) {
         body: new URLSearchParams({ favorite: original ? '0' : '1' }),
     }).then(async (response) => {
         const data = await response.json();
-        if (!response.ok || !data.success)
+        if (!response.ok || !data || typeof data !== 'object' || !('success' in data) || data.success !== true ||
+            !('is_favorite' in data) || typeof data.is_favorite !== 'boolean')
             throw new Error('favorite');
         if (!button.isConnected)
             return;
@@ -126,7 +127,7 @@ function toggleFavorite(memoId, button) {
 }
 // フォームデータをURLSearchParams形式に変換
 function serializeMemoForm(form) {
-    return new URLSearchParams(new FormData(form)).toString();
+    return textFormParams(form).toString();
 }
 // 試作: 共通の読み込み・保存状態と、入力を失わないエラー表示。
 let memoOpening = false;
@@ -263,7 +264,10 @@ async function openMemoEditor(url, modalId) {
             window.removeEventListener('offline', updateConnection);
             window.removeEventListener('online', updateConnection);
         });
-        const release = guardMemoChanges(dialog.closest('.modal'), form);
+        const modal = dialog.closest('.modal');
+        if (!modal)
+            throw new Error('Missing memo modal');
+        const release = guardMemoChanges(modal, form);
         $(modalId).modal('show');
         form.addEventListener('submit', async (event) => {
             var _a, _b, _c, _d;

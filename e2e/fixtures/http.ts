@@ -85,8 +85,9 @@ export async function submitAndWaitForPanel(page: Page, submitButton: Locator): 
     && response.request().headers()["x-app-view"] === "1");
   await submitButton.click();
   expect((await reply).ok()).toBe(true);
-  await main!.waitForElementState("hidden");
-  expect(await header!.evaluate(node => node.isConnected)).toBe(true);
+  if (!main || !header) throw new Error("共通の画面構造が見つかりません");
+  await main.waitForElementState("hidden");
+  expect(await header.evaluate(node => node.isConnected)).toBe(true);
   await expect(page.getByRole("main")).toBeVisible();
 }
 

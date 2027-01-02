@@ -25,6 +25,37 @@ interface ServerTask {
     order: number;
 }
 
+function isBoardRecord(value: unknown): value is { id: number; order: number } {
+    return !!value && typeof value === 'object' && 'id' in value && 'order' in value
+        && typeof value.id === 'number' && Number.isSafeInteger(value.id) && value.id > 0
+        && typeof value.order === 'number' && Number.isSafeInteger(value.order);
+}
+
+function isServerTask(value: unknown): value is ServerTask {
+    return isBoardRecord(value) && 'title' in value && typeof value.title === 'string'
+        && 'status' in value && (value.status === 'todo' || value.status === 'doing' || value.status === 'done');
+}
+
+function isTaskList(value: unknown): value is { tasks: ServerTask[] } {
+    return !!value && typeof value === 'object' && 'tasks' in value
+        && Array.isArray(value.tasks) && value.tasks.every(isServerTask);
+}
+
+function isBoardSet(value: unknown): value is TempTaskSet {
+    return isBoardRecord(value) && 'name' in value && typeof value.name === 'string';
+}
+
+function isSetList(value: unknown): value is { sets: TempTaskSet[] } {
+    return !!value && typeof value === 'object' && 'sets' in value
+        && Array.isArray(value.sets) && value.sets.every(isBoardSet);
+}
+
+function boardElement(id: string): HTMLElement {
+    const element = document.getElementById(id);
+    if (!element) throw new Error('タスク画面を再読み込みしてください。');
+    return element;
+}
+
 interface DeleteReceipt {
     restore_url: string;
 }
@@ -80,11 +111,11 @@ function boardCanLeave(): boolean {
 }
 
 function boardRefreshControls(): void {
-    document.getElementById('boardSaveRetry')!.hidden = !tasks.some(t => t.savedState === 'error');
+    boardElement('boardSaveRetry').hidden = !tasks.some(t => t.savedState === 'error');
     const batch = document.querySelector<HTMLButtonElement>('[data-batch="todo"]');
     if (batch) { batch.dataset.set = currentSetId == null ? '' : String(currentSetId); batch.disabled = boardLoading || boardMutation; }
-    const unavailable = boardLoading || boardMutation || currentSetId === null || !document.getElementById('boardRetry')!.hidden;
-    document.getElementById('kanbanBoard')!.setAttribute('aria-busy', String(boardLoading));
+    const unavailable = boardLoading || boardMutation || currentSetId === null || !boardElement('boardRetry').hidden;
+    boardElement('kanbanBoard').setAttribute('aria-busy', String(boardLoading));
     document.querySelectorAll<HTMLInputElement | HTMLButtonElement>('.kanban-input, .kanban-add-btn').forEach(el => {
         el.disabled = unavailable;
     });
@@ -114,7 +145,7 @@ function openBoardTaskEditor(localId: string): void {
     boardSelectedTask = localId;
     (document.getElementById('boardTaskTitle') as HTMLTextAreaElement).value = task.title;
     (document.getElementById('boardTaskStatus') as HTMLSelectElement).value = task.status;
-    document.getElementById('boardTaskError')!.textContent = '';
+    boardElement('boardTaskError').textContent = '';
     openBoardSheet('boardTaskSheet');
 }
 
@@ -124,9 +155,9 @@ function openBoardSetEditor(rename: boolean): void {
     boardRenameSet = rename;
     const current = sets.find(s => s.id === currentSetId);
     if (rename && !current) return;
-    document.getElementById('boardSetSheetTitle')!.textContent = rename ? 'セット名を変更' : 'セットを追加';
-    (document.getElementById('boardSetName') as HTMLInputElement).value = rename ? current!.name : '';
-    document.getElementById('boardSetError')!.textContent = '';
+    boardElement('boardSetSheetTitle').textContent = rename ? 'セット名を変更' : 'セットを追加';
+    (document.getElementById('boardSetName') as HTMLInputElement).value = rename && current ? current.name : '';
+    boardElement('boardSetError').textContent = '';
     openBoardSheet('boardSetSheet');
 }
 
@@ -146,10 +177,13 @@ function boardSheetBusy(sheet: HTMLDialogElement, busy: boolean): void {
 }
 
 function initializeAllBoardTasks(): void {
-    const dialog = document.querySelector<HTMLDialogElement>('#boardAllSheet')!;
-    const search = document.querySelector<HTMLInputElement>('#boardAllSearch')!;
-    const list = document.getElementById('boardAllItems')!;
-    const count = document.getElementById('boardAllCount')!;
+    const sheet = boardElement('boardAllSheet');
+    const input = boardElement('boardAllSearch');
+    if (!(sheet instanceof HTMLDialogElement) || !(input instanceof HTMLInputElement)) return;
+    const dialog = sheet;
+    const search = input;
+    const list = boardElement('boardAllItems');
+    const count = boardElement('boardAllCount');
     const labels: Record<string, string> = {todo: 'やること', doing: '進行中', done: '完了'};
     type Item = ServerTask & {task_set_id: number};
     let items: Item[] = [];
@@ -182,7 +216,7 @@ function initializeAllBoardTasks(): void {
     }
     search.addEventListener('input', render);
     dialog.addEventListener('close', () => { generation++; items = []; list.replaceChildren(); });
-    document.getElementById('boardAll')!.addEventListener('click', async () => {
+    boardElement('boardAll').addEventListener('click', async () => {
         if (requireDemoLogin() || !boardCanLeave() || boardLoading) return;
         const requestId = ++generation;
         search.value = '';
@@ -192,9 +226,11 @@ function initializeAllBoardTasks(): void {
         try {
             const res = await fetch(getApiBaseUrl(), {cache: 'no-store'});
             if (!res.ok) throw new Error('list');
-            const data = await res.json();
+            const data: unknown = await res.json();
+            if (!isTaskList(data)) throw new Error('list');
             if (requestId !== generation || !dialog.isConnected) return;
-            items = data.tasks;
+            items = data.tasks.filter((task): task is Item =>
+                'task_set_id' in task && Number.isSafeInteger(task.task_set_id));
             render();
             search.disabled = false;
             search.focus();
@@ -206,10 +242,10 @@ function initializeAllBoardTasks(): void {
 
 function initializeBoardExperience(): void {
     initializeAllBoardTasks();
-    document.getElementById('tempTaskContainer')!.dataset.activeStatus = 'todo';
+    boardElement('tempTaskContainer').dataset.activeStatus = 'todo';
     document.querySelectorAll<HTMLButtonElement>('[data-board-status]').forEach(button => {
         button.addEventListener('click', () => {
-            document.getElementById('tempTaskContainer')!.dataset.activeStatus = button.dataset.boardStatus;
+            boardElement('tempTaskContainer').dataset.activeStatus = button.dataset.boardStatus;
             document.querySelectorAll('[data-board-status]').forEach(peer => peer.setAttribute('aria-pressed', String(peer === button)));
         });
     });
@@ -224,21 +260,21 @@ function initializeBoardExperience(): void {
         });
         sheet.querySelectorAll('[data-close-board-sheet]').forEach(button => button.addEventListener('click', () => { if (!boardMutation) sheet.close(); }));
     });
-    document.getElementById('boardRetry')!.addEventListener('click', () => {
+    boardElement('boardRetry').addEventListener('click', () => {
         void loadFromServer();
     });
-    document.getElementById('boardSaveRetry')!.addEventListener('click', () => { void retryFailedTasks(); });
+    boardElement('boardSaveRetry').addEventListener('click', () => { void retryFailedTasks(); });
     window.addEventListener('beforeunload', event => {
         if (boardMutation || tasks.some(t => t.savedState !== 'saved')) { event.preventDefault(); event.returnValue = ''; }
     }, { signal: AppPage.signal() });
-    document.getElementById('boardTaskForm')!.addEventListener('submit', event => {
+    boardElement('boardTaskForm').addEventListener('submit', event => {
         event.preventDefault();
         void (async () => {
             const task = boardSelectedTask ? getTaskByLocalId(boardSelectedTask) : undefined;
             if (!task || task.serverId === null || boardMutation) return;
             const title = (document.getElementById('boardTaskTitle') as HTMLTextAreaElement).value.trim();
             const status = (document.getElementById('boardTaskStatus') as HTMLSelectElement).value;
-            if (!title) { document.getElementById('boardTaskError')!.textContent = 'タスク名を入力してください。'; return; }
+            if (!title) { boardElement('boardTaskError').textContent = 'タスク名を入力してください。'; return; }
             const sheet = document.getElementById('boardTaskSheet') as HTMLDialogElement;
             boardSheetBusy(sheet, true);
             try {
@@ -250,16 +286,16 @@ function initializeBoardExperience(): void {
                 boardFeedback('保存しました。');
             } catch (error) {
                 if (error instanceof Error && error.message === 'demo') sheet.close();
-                else document.getElementById('boardTaskError')!.textContent = '保存できませんでした。入力は保持しています。もう一度保存してください。';
+                else boardElement('boardTaskError').textContent = '保存できませんでした。入力は保持しています。もう一度保存してください。';
             } finally { boardSheetBusy(sheet, false); }
         })();
     });
-    document.getElementById('boardTaskDelete')!.addEventListener('click', () => {
+    boardElement('boardTaskDelete').addEventListener('click', () => {
         if (boardMutation || !boardSelectedTask) return;
         (document.getElementById('boardTaskSheet') as HTMLDialogElement).close();
         deleteTask(boardSelectedTask);
     });
-    document.getElementById('boardSetForm')!.addEventListener('submit', event => {
+    boardElement('boardSetForm').addEventListener('submit', event => {
         event.preventDefault();
         void (async () => {
             if (boardMutation) return;
@@ -269,8 +305,10 @@ function initializeBoardExperience(): void {
             boardSheetBusy(sheet, true);
             try {
                 if (boardRenameSet && currentSetId !== null) {
-                    await apiUpdateSet(currentSetId, name);
-                    sets.find(s => s.id === currentSetId)!.name = name;
+                    const current = sets.find(s => s.id === currentSetId);
+                    if (!current) throw new Error('セットが見つかりません。');
+                    const saved = await apiUpdateSet(current.id, name);
+                    current.name = saved.name;
                 } else {
                     const set = await apiCreateSet(name);
                     sets.push(set);
@@ -284,7 +322,7 @@ function initializeBoardExperience(): void {
                 boardFeedback('セットを保存しました。');
             } catch (error) {
                 if (error instanceof Error && error.message === 'demo') sheet.close();
-                else document.getElementById('boardSetError')!.textContent = '保存できませんでした。もう一度お試しください。';
+                else boardElement('boardSetError').textContent = '保存できませんでした。もう一度お試しください。';
             } finally { boardSheetBusy(sheet, false); }
         })();
     });
@@ -346,7 +384,8 @@ async function apiGetTasks(): Promise<ServerTask[]> {
         : getApiBaseUrl();
     const res = await fetch(url);
     if (!res.ok) throw new Error('タスク取得失敗');
-    const data = await res.json() as { tasks: ServerTask[] };
+    const data: unknown = await res.json();
+    if (!isTaskList(data)) throw new Error('一覧の応答を確認できませんでした');
     return data.tasks;
 }
 
@@ -358,7 +397,9 @@ async function apiCreateTask(title: string, status: string): Promise<ServerTask>
         body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error('タスク作成失敗');
-    return res.json() as Promise<ServerTask>;
+    const data: unknown = await res.json();
+    if (!isServerTask(data)) throw new Error('タスクの登録結果を確認できませんでした。');
+    return data;
 }
 
 async function apiUpdateTask(serverId: number, updates: { title?: string; status?: string }): Promise<ServerTask> {
@@ -367,7 +408,9 @@ async function apiUpdateTask(serverId: number, updates: { title?: string; status
         body: JSON.stringify(updates),
     });
     if (!res.ok) throw new Error('タスク更新失敗');
-    return res.json() as Promise<ServerTask>;
+    const data: unknown = await res.json();
+    if (!isServerTask(data)) throw new Error('タスクの登録結果を確認できませんでした。');
+    return data;
 }
 
 async function apiDeleteTask(serverId: number): Promise<DeleteReceipt> {
@@ -377,7 +420,13 @@ async function apiDeleteTask(serverId: number): Promise<DeleteReceipt> {
         keepalive: true,
     });
     if (!res.ok) throw new Error('タスク削除失敗');
-    return res.json() as Promise<DeleteReceipt>;
+    const data: unknown = await res.json();
+    if (!data || typeof data !== 'object' || !('restore_url' in data)
+        || typeof data.restore_url !== 'string' || !data.restore_url.startsWith('/')
+        || new URL(data.restore_url, location.href).origin !== location.origin) {
+        throw new Error('復元先を確認できませんでした。');
+    }
+    return { restore_url: data.restore_url };
 }
 
 async function apiClearTasks(): Promise<void> {
@@ -397,7 +446,8 @@ async function apiClearTasks(): Promise<void> {
 async function apiGetSets(): Promise<TempTaskSet[]> {
     const res = await fetch(getApiSetsUrl());
     if (!res.ok) throw new Error('セット取得失敗');
-    const data = await res.json() as { sets: TempTaskSet[] };
+    const data: unknown = await res.json();
+    if (!isSetList(data)) throw new Error('セット一覧を確認できませんでした。');
     return data.sets;
 }
 
@@ -407,7 +457,9 @@ async function apiCreateSet(name: string): Promise<TempTaskSet> {
         body: JSON.stringify({ name }),
     });
     if (!res.ok) throw new Error('セット作成失敗');
-    return res.json() as Promise<TempTaskSet>;
+    const data: unknown = await res.json();
+    if (!isBoardSet(data)) throw new Error('セットの登録結果を確認できませんでした。');
+    return data;
 }
 
 async function apiUpdateSet(setId: number, name: string): Promise<TempTaskSet> {
@@ -416,14 +468,19 @@ async function apiUpdateSet(setId: number, name: string): Promise<TempTaskSet> {
         body: JSON.stringify({ name }),
     });
     if (!res.ok) throw new Error('セット更新失敗');
-    return res.json() as Promise<TempTaskSet>;
+    const data: unknown = await res.json();
+    if (!isBoardSet(data)) throw new Error('セットの登録結果を確認できませんでした。');
+    return data;
 }
 
 async function apiDeleteSet(setId: number): Promise<void> {
     const res = await apiFetch(getApiSetDetailUrl(setId), { method: 'DELETE' });
     if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        throw new Error(data.error || 'セット削除失敗');
+        const data: unknown = await res.json();
+        if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') {
+            throw new Error(data.error);
+        }
+        throw new Error('セット削除失敗');
     }
 }
 
@@ -558,7 +615,7 @@ async function deleteTask(localId: string): Promise<void> {
     const index = tasks.findIndex(t => t.localId === localId);
     if (index === -1) return;
     const task = tasks[index];
-    if (task.savedState !== 'saved' || boardMutation) return;
+    if (!task || task.savedState !== 'saved' || boardMutation) return;
     const setId = currentSetId;
     boardMutation = true;
     boardRefreshControls();
@@ -661,8 +718,8 @@ async function runClearAllTasks(): Promise<void> {
 async function loadFromServer(): Promise<void> {
     const requestId = ++boardLoadVersion;
     boardLoading = true;
-    document.getElementById('boardRetry')!.hidden = true;
-    document.getElementById('boardProgressText')!.textContent = 'タスクを読み込んでいます…';
+    boardElement('boardRetry').hidden = true;
+    boardElement('boardProgressText').textContent = 'タスクを読み込んでいます…';
     boardFeedback('');
     boardRefreshControls();
     try {
@@ -671,11 +728,12 @@ async function loadFromServer(): Promise<void> {
         let serverTasks: ServerTask[];
         if (initial) {
             initial.remove();
-            const data: { sets: TempTaskSet[]; selected: number; tasks: ServerTask[] } = JSON.parse(initial.textContent!);
-            if (!data.sets.length || !Array.isArray(data.tasks)) throw new Error('board');
+            const data: unknown = JSON.parse(initial.textContent || '');
+            if (!isSetList(data) || !data.sets[0] || !isTaskList(data) || !('selected' in data)
+                || !data.sets.some(set => set.id === data.selected)) throw new Error('board');
             sets = data.sets;
             const preferred = Number(new URLSearchParams(location.search).get('set') || localStorage.getItem(SET_STORAGE_KEY));
-            currentSetId = sets.some(set => set.id === preferred) ? preferred : sets[0].id;
+            currentSetId = sets.some(set => set.id === preferred) ? preferred : data.sets[0].id;
             renderSetTabs();
             serverTasks = data.selected === currentSetId ? data.tasks : await apiGetTasks();
         } else {
@@ -708,9 +766,9 @@ async function loadFromServer(): Promise<void> {
         }
     } catch {
         if (requestId !== boardLoadVersion) return;
-        document.getElementById('boardProgressText')!.textContent = '読み込みに失敗しました';
+        boardElement('boardProgressText').textContent = '読み込みに失敗しました';
         boardFeedback('通信を確認して再試行してください。');
-        document.getElementById('boardRetry')!.hidden = false;
+        boardElement('boardRetry').hidden = false;
         return;
     } finally {
         if (requestId === boardLoadVersion) {
@@ -722,7 +780,7 @@ async function loadFromServer(): Promise<void> {
 
 async function initSets(): Promise<void> {
     sets = await apiGetSets();
-    if (!sets.length) throw new Error('セットを取得できませんでした');
+    if (!sets[0]) throw new Error('セットを取得できませんでした');
     const savedId = Number(localStorage.getItem(SET_STORAGE_KEY));
     currentSetId = sets.some(s => s.id === savedId) ? savedId : sets[0].id;
     renderSetTabs();
@@ -768,7 +826,7 @@ function renderAll(): void {
     renderColumn('doing');
     renderColumn('done');
     const done = tasks.filter(t => t.status === 'done').length;
-    document.getElementById('boardProgressText')!.textContent = tasks.length ? `${tasks.length}件のうち ${done}件が完了` : '頭の中の「やること」を、ここに。';
+    boardElement('boardProgressText').textContent = tasks.length ? `${tasks.length}件のうち ${done}件が完了` : '頭の中の「やること」を、ここに。';
     const progress = document.getElementById('boardProgress') as HTMLProgressElement;
     progress.max = tasks.length || 1;
     progress.value = done;
@@ -846,8 +904,8 @@ function createTaskCard(task: TempTask): HTMLElement {
         link.append(icon);
         card.append(link);
     }
-    card.querySelector('.kanban-task-text')!.addEventListener('click', () => openBoardTaskEditor(task.localId));
-    card.querySelector('.board-complete')!.addEventListener('click', () => {
+    card.querySelector('.kanban-task-text')?.addEventListener('click', () => openBoardTaskEditor(task.localId));
+    card.querySelector('.board-complete')?.addEventListener('click', () => {
         void moveTask(task.localId, task.status === 'done' ? 'todo' : 'done').then(() => boardFeedback(task.savedState === 'saved' ? '状態を更新しました。' : '保存できませんでした。再試行してください。'));
     });
 

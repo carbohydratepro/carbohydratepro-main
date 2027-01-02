@@ -1,11 +1,11 @@
-{% extends 'app/diagrams/base.html' %}
+{% extends "app/diagrams/base.html" %}
 {% load static l10n %}
 {% block mode %}ws-list{% endblock %}
 {% block workspace %}
   <div class="ws-row">
     <h1>Workspace</h1>
     {% if import_enabled %}
-      <button id="ws-import">読み込み</button>
+      <button type="button" id="ws-import">読み込み</button>
       <input id="ws-file" type="file" accept=".json" hidden>
     {% endif %}
     <a class="ws-primary" href="{% url 'workspace_new' %}">＋ 新規作成</a>
@@ -23,10 +23,10 @@
         <a href="{% url 'workspace_edit' diagram.public_id %}">{{ diagram.title }}</a>
         <small>{{ diagram.updated_at|date:"Y/m/d H:i" }} 更新</small>
         <div class="ws-row">
-          <button data-op="rename">名前変更</button>
-          <button data-op="duplicate">複製</button>
+          <button type="button" data-op="rename">名前変更</button>
+          <button type="button" data-op="duplicate">複製</button>
           <a class="btn btn-link" href="{% url 'drawing_history' diagram.public_id %}">履歴</a>
-          <button data-op="delete">削除</button>
+          <button type="button" data-op="delete">削除</button>
         </div>
       </article>
     {% endfor %}
@@ -41,11 +41,12 @@
   </div>
   <dialog id="ws-confirm" aria-labelledby="ws-action">
     <form>
-      <h2 id="ws-action"></h2><p id="ws-info"></p>
+      <h2 id="ws-action"></h2>
+      <p id="ws-info"></p>
       <input id="ws-name" required maxlength="100" aria-label="図の名前">
       <canvas width="720" height="400" id="ws-preview"></canvas>
       <div class="ws-error" id="ws-confirm-error" role="alert"></div>
-      <div class="ws-row"><button type="button" id="ws-cancel">キャンセル</button><button class="ws-primary" id="ws-apply"></button></div>
+      <div class="ws-row"><button type="button" id="ws-cancel">キャンセル</button><button type="submit" class="ws-primary" id="ws-apply"></button></div>
     </form>
   </dialog>
 {% endblock %}

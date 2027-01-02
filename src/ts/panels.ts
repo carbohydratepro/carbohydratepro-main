@@ -5,8 +5,26 @@ namespace AppPage {
         'shopping/': 'shopping_list', 'expenses/': 'expenses_list', 'memos/': 'memo_list',
         'habits/': 'habit_dashboard',
     };
-    const main = () => document.getElementById('mainContent')!;
-    const owner = main()?.dataset.owner;
+    // 初回表示と一覧の差し替えで同じ検証を通す。任意のCSS文字列は受け付けない。
+    function applyAppearance(root: ParentNode): void {
+        const hex = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+        root.querySelectorAll<HTMLElement>('[data-ui-color], [data-ui-width], [data-ui-left]').forEach(el => {
+            const {uiColor, uiEdge, uiWidth, uiLeft} = el.dataset;
+            if (uiColor && hex.test(uiColor)) el.style.backgroundColor = uiColor;
+            if (uiEdge && hex.test(uiEdge)) el.style.setProperty('--ui-edge', uiEdge);
+            for (const [property, value] of [['width', uiWidth], ['left', uiLeft]] as const) {
+                if (value && /^\d+(?:\.\d+)?$/.test(value) && Number(value) <= 100)
+                    el.style[property] = value + '%';
+            }
+        });
+    }
+    applyAppearance(document);
+    function main(): HTMLElement {
+        const element = document.getElementById('mainContent');
+        if (!element) throw new Error('Missing main content');
+        return element;
+    }
+    const owner = document.getElementById('mainContent')?.dataset.owner;
     const pendingScripts = new Map<string, Promise<void>>();
     const scripts = new Set(Array.from(document.scripts, el => el.src).filter(Boolean));
     const hooks: { screens: string[]; start: () => void }[] = [];
@@ -43,9 +61,9 @@ namespace AppPage {
     const styleAnchor = document.querySelector('link[href*="/app/ui-components."]');
     async function assets(doc: Document): Promise<string[]> {
         const styles = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[data-screen-style]'));
-        const css = styles.map(link => new URL(link.getAttribute('href')!, location.href));
+        const css = styles.map(link => new URL(link.getAttribute('href') ?? '', location.href));
         const js = Array.from(doc.querySelectorAll<HTMLScriptElement>('script[src]'), tag =>
-            new URL(tag.getAttribute('src')!, location.href));
+            new URL(tag.getAttribute('src') ?? '', location.href));
         for (const url of css.concat(js)) {
             if (url.origin !== location.origin || url.search || url.hash ||
                 !/^\/static\/app\/(?:vendor\/chart\.umd|dashboard|task|shopping|memo|memo-explorer|memo-directory|markdown-lite|bulk_delete|transaction|temp_task|habit|modal|habit-dashboard)\.[a-f0-9]{12}\.(?:js|css)$/.test(url.pathname))
@@ -121,6 +139,7 @@ namespace AppPage {
         document.querySelectorAll('.bulk-action-bar, #messageDialog').forEach(bar => bar.remove());
         document.body.classList.remove('bulk-mode-active');
         const panel = document.importNode(next, true);
+        applyAppearance(panel);
         main().replaceWith(panel);
         document.title = doc.title;
         if (navigate && !restore) history.pushState(null, '', url);
@@ -208,6 +227,10 @@ namespace AppPage {
     }
 
     type Errors = Record<string, string[]>;
+    function validErrors(value: unknown): value is Errors {
+        return !!value && typeof value === 'object' && !Array.isArray(value) &&
+            Object.values(value).every(messages => Array.isArray(messages) && messages.every(msg => typeof msg === 'string'));
+    }
     export async function save(path: string, body: URLSearchParams, modal = '',
         errors?: (fields: Errors) => void, deletion = false): Promise<void> {
         if (writing || invalid || !owner) return;
@@ -232,9 +255,12 @@ namespace AppPage {
             if (!res.ok) throw new Error('Save');
             const json = res.headers.get('content-type')?.includes('application/json');
             if (json) {
-                const result = await res.json();
+                const result: unknown = await res.json();
+                if (!result || typeof result !== 'object' || !('success' in result) || typeof result.success !== 'boolean') {
+                    throw new Error('Unexpected response');
+                }
                 if (!result.success) {
-                    if (errors && result.errors) errors(result.errors);
+                    if (errors && 'errors' in result && validErrors(result.errors)) errors(result.errors);
                     else showToast('入力内容を確認してください。', 'error');
                     return;
                 }
@@ -302,7 +328,7 @@ namespace AppPage {
             const url = new URL(form.action);
             if (!target(url)) return;
             e.preventDefault();
-            url.search = new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+            url.search = textFormParams(form).toString();
             go(url);
         });
     }

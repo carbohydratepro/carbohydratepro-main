@@ -25,7 +25,7 @@ test.describe("セキュリティ・運用軽量検査", () => {
       is_favorite: "",
     });
     await page.goto(`/carbohydratepro/memos/?search=${encodeURIComponent(title)}`);
-    const executed = await page.evaluate(() => Boolean((window as unknown as { __E2E_XSS_EXECUTED__?: boolean }).__E2E_XSS_EXECUTED__));
+    const executed = await page.evaluate(() => Boolean(window.__E2E_XSS_EXECUTED__));
     expect(executed).toBe(false);
 
     await deleteFirstItemContaining(page, "/carbohydratepro/memos/", title);
@@ -62,17 +62,14 @@ test.describe("セキュリティ・運用軽量検査", () => {
     await page.goto("/carbohydratepro/tasks/");
 
     await page.evaluate(({ year, month, day }) => {
-      const taskWindow = window as unknown as {
-        showDayTasksModal: (year: string, month: string, day: string, label: string) => void;
-      };
-      taskWindow.showDayTasksModal(year, month, day, month);
+      window.showDayTasksModal(year, month, day, month);
     }, { year, month, day });
 
     const modal = page.getByRole("dialog", { name: `${year}/${month}/${day}` });
     await expect(modal).toContainText(`${payload.substring(0, 30)}...`);
     await expect(modal.locator("img")).toHaveCount(0);
     const executed = await page.evaluate(() => Boolean(
-      (window as unknown as { __E2E_TASK_XSS__?: boolean }).__E2E_TASK_XSS__,
+      window.__E2E_TASK_XSS__,
     ));
     expect(executed).toBe(false);
   });

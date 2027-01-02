@@ -21,8 +21,6 @@
                 { label: '予定メンテナンス', data: knownRows.map(row => { var _a; return (_a = row.maintenance) !== null && _a !== void 0 ? _a : 0; }), backgroundColor: '#7b858e' },
             ],
         },
-        options: { responsive: true, maintainAspectRatio: false, animation: reducedMotion ? false : undefined,
-            scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } },
-        },
+        options: Object.assign(Object.assign({ responsive: true, maintainAspectRatio: false }, (reducedMotion ? { animation: false } : {})), { scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } }),
     });
 })();

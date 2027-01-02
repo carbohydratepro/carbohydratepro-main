@@ -139,6 +139,7 @@ function attachLongPressDelete(item: HTMLElement): void {
 
     item.addEventListener('touchstart', (e: TouchEvent) => {
         if (isInteractiveTarget(e.target)) return;
+        if (!e.touches[0]) return;
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         startTimer();
@@ -146,6 +147,7 @@ function attachLongPressDelete(item: HTMLElement): void {
     item.addEventListener('touchend', cancelTimer);
     item.addEventListener('touchcancel', cancelTimer);
     item.addEventListener('touchmove', (e: TouchEvent) => {
+        if (!e.touches[0]) return;
         const dx = Math.abs(e.touches[0].clientX - touchStartX);
         const dy = Math.abs(e.touches[0].clientY - touchStartY);
         if (dx > 10 || dy > 10) cancelTimer();
@@ -219,3 +221,12 @@ document.addEventListener('click', (e) => {
         // 既に開いている・ユーザー操作扱いにならない環境では標準動作に任せる
     }
 });
+
+/** Preserve repeated text inputs. File uploads require a multipart request. */
+function textFormParams(form: HTMLFormElement): URLSearchParams {
+    const params = new URLSearchParams();
+    new FormData(form).forEach((value, key) => {
+        if (typeof value === 'string') params.append(key, value);
+    });
+    return params;
+}

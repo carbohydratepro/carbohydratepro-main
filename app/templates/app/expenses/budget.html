@@ -57,9 +57,9 @@
                     {% if overall.remaining < 0 %}超過 {{ overall.remaining|floatformat:0|intcomma|cut:"-" }}円{% else %}残り {{ overall.remaining|floatformat:0|intcomma }}円{% endif %}
                 </span>
             </div>
-            <div class="progress mb-3" style="height: 10px;">
+            <div class="ui-progress-regular progress mb-3">
                 <div class="progress-bar {% if overall.status == 'over' %}bg-danger{% elif overall.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
-                     role="progressbar" style="width: {{ overall.percent_bar }}%;"
+                     role="progressbar" data-ui-width="{{ overall.percent_bar|unlocalize }}"
                      aria-valuenow="{{ overall.percent }}" aria-valuemin="0" aria-valuemax="100">
                     {{ overall.percent }}%
                 </div>
@@ -72,8 +72,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="set_overall">
                 <div class="input-group input-group-sm mr-2 mb-1">
-                    <input type="number" name="amount" class="form-control" min="1" step="1"
-                           style="max-width: 160px;" placeholder="全体予算（円）"
+                    <input type="number" name="amount" class="budget-total-input form-control" min="1" step="1" placeholder="全体予算（円）"
                            value="{% if overall.has_budget %}{{ overall.limit|floatformat:0 }}{% endif %}"
                            aria-label="全体予算（円）">
                     <div class="input-group-append">
@@ -109,9 +108,9 @@
                         </span>
                     </div>
                     {% if row.has_budget %}
-                    <div class="progress mb-2" style="height: 8px;">
+                    <div class="ui-progress-slim progress mb-2">
                         <div class="progress-bar {% if row.status == 'over' %}bg-danger{% elif row.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
-                             role="progressbar" style="width: {{ row.percent_bar }}%;"
+                             role="progressbar" data-ui-width="{{ row.percent_bar|unlocalize }}"
                              aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
                     {% endif %}
@@ -120,8 +119,7 @@
                         <input type="hidden" name="action" value="set_category">
                         <input type="hidden" name="category_id" value="{{ row.category.id|unlocalize }}">
                         <div class="input-group input-group-sm mr-2">
-                            <input type="number" name="amount" class="form-control" min="1" step="1"
-                                   style="max-width: 130px;" placeholder="予算（円）"
+                            <input type="number" name="amount" class="budget-category-input form-control" min="1" step="1" placeholder="予算（円）"
                                    value="{% if row.has_budget %}{{ row.limit|floatformat:0 }}{% endif %}"
                                    aria-label="{{ row.category.name }}の予算（円）">
                             <div class="input-group-append">

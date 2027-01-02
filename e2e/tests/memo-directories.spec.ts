@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures/base';
+import { expect, test, visibleBounds } from '../fixtures/base';
 import { getCredentialsOrSkip, login } from '../fixtures/auth';
 import { expectNoHorizontalOverflow, uniqueName } from '../fixtures/http';
 
@@ -63,7 +63,9 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('navigation', { name: 'フォルダーの場所' })).toContainText(folder);
     await page.getByRole('button', { name: '新規メモ' }).click();
     const modal = page.locator('#createMemoModal');
-    await expect(modal.getByLabel('フォルダー', { exact: true })).toHaveValue(new URL(folderUrl).searchParams.get('folder')!);
+    const folderId = new URL(folderUrl).searchParams.get('folder');
+    if (!folderId) throw new Error('フォルダーIDがありません');
+    await expect(modal.getByLabel('フォルダー', { exact: true })).toHaveValue(folderId);
     await modal.getByLabel('タイトル', { exact: true }).fill(title);
     await modal.getByLabel('種別', { exact: true }).selectOption({ label: 'メモ' });
     await modal.getByLabel('詳細', { exact: true }).fill('第一行\n第二行 <script>alert(1)</script>');
@@ -82,10 +84,10 @@ for (const width of [1280, 390]) {
     await expect(menu).toBeVisible();
     for (const item of await menu.locator('a, button').all()) {
       await item.click({ trial: true });
-      const bounds = await item.boundingBox();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
-      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(844);
+      const bounds = await visibleBounds(item);
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(844);
     }
     await page.screenshot({ path: testInfo.outputPath(`memo-menu-${width}.png`) });
     await page.getByRole('link', { name: '複製', exact: true }).click();

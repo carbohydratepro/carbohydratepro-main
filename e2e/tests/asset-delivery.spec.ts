@@ -5,7 +5,8 @@ test("E2E-UI-010 静的ファイルは圧縮しハッシュ付きURLだけ長期
   await page.goto("/demo/expenses/");
   const path = await page.locator('script[src*="/app/vendor/chart."]').getAttribute("src");
   expect(path).toMatch(/\.[0-9a-f]{12}\.js$/);
-  const hashed = await request.get(path!, { headers: { "Accept-Encoding": "gzip" } });
+  if (!path) throw new Error("グラフの読み込み先がありません");
+  const hashed = await request.get(path, { headers: { "Accept-Encoding": "gzip" } });
   expect(hashed.ok()).toBeTruthy();
   expect(hashed.headers()["cache-control"]).toBe("public, max-age=31536000, immutable");
   expect(hashed.headers()["content-encoding"]).toBe("gzip");
@@ -29,11 +30,13 @@ test("E2E-UI-011 公開の入力画面と専用スクリプトだけを保持し
     await navigator.serviceWorker.ready;
   });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBeTruthy();
-  const cached = await page.evaluate(async () => ({
-    keys: (await caches.keys()).sort(),
-    urls: (await (await caches.open((await caches.keys()).find(k => k.startsWith("lm-offline-v3-"))!)).keys())
-      .map(request => new URL(request.url).pathname).sort(),
-  }));
+  const cached = await page.evaluate(async () => {
+    const keys = (await caches.keys()).sort();
+    const name = keys.find(k => k.startsWith("lm-offline-v3-"));
+    if (!name) throw new Error("オフライン用のキャッシュがありません");
+    const requests = await (await caches.open(name)).keys();
+    return { keys, urls: requests.map(request => new URL(request.url).pathname).sort() };
+  });
   expect(cached.keys).toEqual([expect.stringMatching(/^lm-offline-v3-/), "unrelated-test-cache"]);
   expect(cached.urls).toEqual(["/offline/", expect.stringMatching(/^\/static\/app\/offline\.[a-f0-9]{12}\.js$/)]);
   await context.setOffline(true);
@@ -60,7 +63,7 @@ test("E2E-PERF-001 スマホの初回ホームは外部ライブラリ不要で2
     return {
       bytes: resources.reduce((n, r) => n + r.transferSize, nav.transferSize),
       thirdParty: resources.filter(r => new URL(r.name).origin !== location.origin).map(r => r.name),
-      logo: document.querySelector<HTMLImageElement>(".topbar-brand img")!.naturalWidth,
+      logo: document.querySelector<HTMLImageElement>(".topbar-brand img")?.naturalWidth,
       font: document.fonts.check("900 16px AppIcons"),
     };
   });

@@ -65,7 +65,7 @@ function escapeTaskHtml(text: string): string {
         '>': '&gt;',
         '"': '&quot;',
         "'": '&#039;',
-    })[character]!);
+    })[character] ?? character);
 }
 
 function safeColor(color: string | undefined, fallback: string): string {
@@ -77,17 +77,18 @@ function setupCalendarClickEvents(): void {
     document.querySelectorAll<HTMLElement>('.task-calendar-cell[data-day]').forEach(cell => {
         cell.addEventListener('click', (e) => {
             const { day, month, taskCount, year, monthNum } = cell.dataset;
+            if (!year || !monthNum || !day || !month) return;
             const count = parseInt(taskCount ?? '0');
 
             if ((e.target as Element).closest('.task-item')) {
-                if (count > 0) showDayTasksModal(year!, monthNum!, day!, month!);
+                if (count > 0) showDayTasksModal(year, monthNum, day, month);
                 return;
             }
 
             if (count > 0) {
-                showDayTasksModal(year!, monthNum!, day!, month!);
+                showDayTasksModal(year, monthNum, day, month);
             } else {
-                openCreateTaskModalWithDate(year!, monthNum!, day!);
+                openCreateTaskModalWithDate(year, monthNum, day);
             }
         });
     });
@@ -252,7 +253,7 @@ function deleteTaskFromList(taskId: number): void {
 
 // フォームデータをURLSearchParams形式に変換
 function serializeTaskForm(form: HTMLFormElement): string {
-    return new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+    return textFormParams(form).toString();
 }
 
 // フォームのエラーメッセージを表示する
@@ -353,7 +354,8 @@ function initializeBoardCopy(): void {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
             });
             if (response.status !== 201) throw new Error('copy');
-            const result = await response.json();
+            const result: unknown = await response.json();
+            if (!result || typeof result !== 'object' || !('set_name' in result) || typeof result.set_name !== 'string') throw new Error('copy');
             note.textContent = '「' + result.set_name + '」に追加しました。';
             button.textContent = 'コピー済み';
         } catch {
@@ -438,6 +440,7 @@ function initializeMonthFilter(): void {
     const shift = (step: number, withFocus = false) => {
         if (!table.isConnected || document.querySelector('.modal.show,dialog[open],.app-confirm-overlay,[aria-busy=true]')) return;
         const [y,m] = pickerValue.split('-').map(Number);
+        if (y === undefined || m === undefined || !Number.isInteger(y) || !Number.isInteger(m)) return;
         const date = new Date(Date.UTC(y, m-1+step, 1));
         if (!Number.isFinite(date.valueOf()) || date.getUTCFullYear() < 1900 || date.getUTCFullYear() > 9998) return;
         const destination = step ? date.toISOString().slice(0,7) : today().slice(0,7);
@@ -493,7 +496,7 @@ function initializeMonthFilter(): void {
     let touch: {x:number; y:number; at:number; top:boolean; bottom:boolean} | undefined;
     table.addEventListener('touchstart', e => {
         const t = e.touches[0];
-        touch = e.touches.length === 1 ? {x:t.clientX,y:t.clientY,at:performance.now(),top:clips(-1),bottom:clips(1)} : undefined;
+        touch = t && e.touches.length === 1 ? {x:t.clientX,y:t.clientY,at:performance.now(),top:clips(-1),bottom:clips(1)} : undefined;
     }, {passive:true});
     table.addEventListener('touchcancel', () => { touch = undefined; });
     table.addEventListener('touchend', e => {
@@ -501,6 +504,7 @@ function initializeMonthFilter(): void {
         touch = undefined;
         if (!from || e.touches.length || performance.now() - from.at > 950) return;
         const to = e.changedTouches[0];
+        if (!to) return;
         const dy = from.y - to.clientY;
         if (Math.abs(dy) < 58 || Math.abs(dy) < Math.abs(from.x-to.clientX)*1.5 || (dy < 0 ? from.top : from.bottom)) return;
         if (e.cancelable) e.preventDefault();
@@ -699,7 +703,7 @@ function handleStartDateChange(event: Event): void {
             const diffMs = prevEnd.getTime() - prevStart.getTime();
             const newStart = new Date(currentStartDateStr);
             const newEnd = new Date(newStart.getTime() + diffMs);
-            endDateInput.value = newEnd.toISOString().split('T')[0];
+            endDateInput.value = newEnd.toISOString().slice(0, 10);
         }
     } else if (!endDateInput.value) {
         endDateInput.value = currentStartDateStr;
@@ -749,6 +753,7 @@ function validateAndFixDateTimeOrder(form: HTMLFormElement): void {
         if (!isAllDay && startTimeEl && endTimeEl) {
             // 終了時刻を開始時刻の1時間後に設定
             const parts = startTimeStr.split(':');
+            if (!parts[0] || !parts[1]) return;
             const startHour = parseInt(parts[0]);
             const startMinute = parseInt(parts[1]);
             const endHour = startHour + 1;

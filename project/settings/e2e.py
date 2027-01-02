@@ -1,6 +1,9 @@
 """E2E テスト用設定。"""
 
-from .development import *  # noqa: F401, F403
+from . import development
+from .values import settings_from
+
+globals().update(settings_from(development))
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

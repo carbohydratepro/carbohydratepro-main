@@ -1,1 +1,1 @@
-default_app_config = 'auth_app.apps.AuthAppConfig'
+"""利用者の認証と端末管理。"""

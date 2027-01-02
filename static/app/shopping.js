@@ -22,7 +22,6 @@ async function toggleCheck(itemId) {
         const title = document.getElementById('item-title-' + itemId);
         if (title) {
             title.classList.toggle('text-muted', checked);
-            title.style.textDecoration = checked ? 'line-through' : '';
         }
         const clear = document.getElementById('clear-checked');
         if (clear)
@@ -88,7 +87,7 @@ function updateCount(itemId, fieldType, action) {
 }
 // フォームデータをURLSearchParams形式に変換
 function serializeShoppingForm(form) {
-    return new URLSearchParams(new FormData(form)).toString();
+    return textFormParams(form).toString();
 }
 // 編集モーダル
 async function openEditShoppingModal(itemId) {

@@ -1,9 +1,33 @@
-from .models import Memo, MemoType
+"""メモとフォルダー。"""
+
+from typing import TYPE_CHECKING
+
+from app import view_exports
+
 from .forms import MemoForm, MemoTypeForm
-from .views import memo_list, create_memo, edit_memo, delete_memo, toggle_memo_favorite, memo_settings
+from .models import Memo, MemoType
+
+if TYPE_CHECKING:
+    from .views import (
+        create_memo,
+        delete_memo,
+        edit_memo,
+        memo_list,
+        memo_settings,
+        toggle_memo_favorite,
+    )
 
 __all__ = [
-    'Memo', 'MemoType',
-    'MemoForm', 'MemoTypeForm',
-    'memo_list', 'create_memo', 'edit_memo', 'delete_memo', 'toggle_memo_favorite', 'memo_settings',
+    "Memo",
+    "MemoForm",
+    "MemoType",
+    "MemoTypeForm",
+    "create_memo",
+    "delete_memo",
+    "edit_memo",
+    "memo_list",
+    "memo_settings",
+    "toggle_memo_favorite",
 ]
+
+__getattr__ = view_exports(__name__, __all__)

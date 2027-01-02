@@ -36,7 +36,6 @@ async function toggleCheck(itemId: number): Promise<void> {
         const title = document.getElementById('item-title-' + itemId);
         if (title) {
             title.classList.toggle('text-muted', checked);
-            title.style.textDecoration = checked ? 'line-through' : '';
         }
         const clear = document.getElementById('clear-checked');
         if (clear) clear.hidden = !document.querySelector('.shopping-one-time-row.shopping-checked');
@@ -97,7 +96,7 @@ function updateCount(itemId: number, fieldType: string, action: string): void {
 
 // フォームデータをURLSearchParams形式に変換
 function serializeShoppingForm(form: HTMLFormElement): string {
-    return new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+    return textFormParams(form).toString();
 }
 
 // 編集モーダル

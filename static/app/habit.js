@@ -39,6 +39,7 @@ function formatDateLabel(dateStr) {
  * year が null の場合は直近365日表示。
  */
 function renderHeatmap(data, todayStr, year) {
+    var _a, _b;
     const container = document.getElementById('habitHeatmap');
     const monthLabelContainer = document.getElementById('heatmapMonthLabels');
     if (!container)
@@ -91,7 +92,7 @@ function renderHeatmap(data, todayStr, year) {
                         const label = (year !== null && m === 0)
                             ? `${String(year)}/${MONTHS_JA[m]}`
                             : MONTHS_JA[m];
-                        monthLabels.push({ col: colIndex, label });
+                        monthLabels.push({ col: colIndex, label: label !== null && label !== void 0 ? label : String(m + 1) });
                     }
                     prevMonth = m;
                 }
@@ -104,7 +105,7 @@ function renderHeatmap(data, todayStr, year) {
                 weekDiv.appendChild(placeholder);
                 continue;
             }
-            const dateStr = cellDate.toISOString().split('T')[0];
+            const dateStr = cellDate.toISOString().slice(0, 10);
             const score = data[dateStr];
             const scoreClass = getScoreClass(score);
             const cell = document.createElement('div');
@@ -128,9 +129,8 @@ function renderHeatmap(data, todayStr, year) {
     container.appendChild(fragment);
     // 月ラベル描画
     if (monthLabelContainer && monthLabels.length > 0) {
-        for (let i = 0; i < monthLabels.length; i++) {
-            const { col, label } = monthLabels[i];
-            const nextCol = i + 1 < monthLabels.length ? monthLabels[i + 1].col : colIndex;
+        for (const [i, { col, label }] of monthLabels.entries()) {
+            const nextCol = (_b = (_a = monthLabels[i + 1]) === null || _a === void 0 ? void 0 : _a.col) !== null && _b !== void 0 ? _b : colIndex;
             const width = (nextCol - col) * (13 + 3); // cell(13) + gap(3)
             const span = document.createElement('div');
             span.className = 'heatmap-month-label';
@@ -418,14 +418,22 @@ function attachCardSwipe(card) {
             await toggleHabitCard(card);
     }
     card.addEventListener('touchstart', (e) => {
+        if (!e.touches[0])
+            return;
         onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
     }, { passive: true });
     card.addEventListener('touchmove', (e) => {
+        if (!e.touches[0])
+            return;
         onMove(e.touches[0].clientX, e.touches[0].clientY);
         if (isDragging && !isVertical)
             e.preventDefault();
     }, { passive: false });
-    card.addEventListener('touchend', (e) => onEnd(e.changedTouches[0].clientX));
+    card.addEventListener('touchend', (e) => {
+        if (!e.changedTouches[0])
+            return;
+        onEnd(e.changedTouches[0].clientX);
+    });
     card.addEventListener('mousedown', (e) => {
         if (!onStart(e.clientX, e.clientY, e.target))
             return;
@@ -489,12 +497,16 @@ function attachPanelSwipe() {
     let startY = 0;
     let dragging = false;
     wrap.addEventListener('touchstart', (e) => {
+        if (!e.touches[0])
+            return;
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         dragging = false;
         isCardDragging = false; // 新しいタッチ開始時にフラグをリセット
     }, { passive: true });
     wrap.addEventListener('touchmove', (e) => {
+        if (!e.touches[0])
+            return;
         const dx = e.touches[0].clientX - startX;
         const dy = e.touches[0].clientY - startY;
         if (!dragging && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy))
@@ -503,6 +515,8 @@ function attachPanelSwipe() {
     wrap.addEventListener('touchend', (e) => {
         // カードスワイプ中はパネル切替しない
         if (!dragging || isCardDragging)
+            return;
+        if (!e.changedTouches[0])
             return;
         const dx = e.changedTouches[0].clientX - startX;
         if (dx < -50)
@@ -772,8 +786,25 @@ function initHabitListInteractions() {
         });
     });
 }
+function readHabitHeatmap(raw) {
+    const scores = {};
+    if (!raw)
+        return scores;
+    try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+            return scores;
+        for (const [date, score] of Object.entries(parsed)) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(date) && typeof score === 'number' && Number.isFinite(score))
+                scores[date] = score;
+        }
+    }
+    catch ( /* 日別の点数が読み取れなくても達成操作を有効にする。 */_a) { /* 日別の点数が読み取れなくても達成操作を有効にする。 */ }
+    return scores;
+}
 // ---- 初期化 ----
 AppPage.init(['habit_dashboard'], () => {
+    var _a;
     // 習慣一覧ページ（habit list）
     if (document.querySelector('.habit-mgmt-list')) {
         initLongPressDelete();
@@ -782,8 +813,10 @@ AppPage.init(['habit_dashboard'], () => {
     // ヒートマップ（ダッシュボードのみ）
     if (!document.getElementById('habitHeatmap'))
         return;
-    const data = document.getElementById('habit-data').dataset;
-    heatmapData = JSON.parse(data.heatmap);
+    const data = (_a = document.getElementById('habit-data')) === null || _a === void 0 ? void 0 : _a.dataset;
+    if (!(data === null || data === void 0 ? void 0 : data.today) || !data.date)
+        return;
+    heatmapData = readHabitHeatmap(data.heatmap);
     habitToday = data.today;
     habitSelectedDate = data.date;
     habitSelectedYear = data.year ? Number(data.year) : null;

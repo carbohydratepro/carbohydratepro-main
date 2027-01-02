@@ -12,6 +12,7 @@ node_modules/
 static_root/
 staticfiles/
 playwright-report/
+/quality-findings.json
 test-results/
 media/
 workspace/

@@ -10,17 +10,16 @@
 
 <ul class="list-group list-group-flush">
     {% for transaction in transactions_page %}
-    <li class="list-group-item px-2 py-2 lp-delete-item bulk-item"
+    <li class="ui-clickable list-group-item px-2 py-2 lp-delete-item bulk-item"
         data-delete-url="{% url 'delete_expenses' transaction.id %}"
         data-item-id="{{ transaction.id|unlocalize }}"
         data-bulk-id="{{ transaction.id|unlocalize }}"
-        onclick="openEditModal({{ transaction.id|unlocalize }})"
-        style="cursor:pointer;">
+        onclick="openEditModal({{ transaction.id|unlocalize }})">
         <div class="lp-delete-overlay"><i class="fas fa-trash-alt"></i> 削除</div>
         <div class="transaction-list-row">
             <div class="transaction-list-main">
                 <input type="checkbox" class="bulk-check" aria-label="この取引を選択">
-                <small class="text-muted mr-2" style="white-space:nowrap;">{{ transaction.date|date:"m/d" }}</small>
+                <small class="ui-nowrap text-muted mr-2">{{ transaction.date|date:"m/d" }}</small>
                 <button type="button" class="btn btn-link transaction-edit" onclick="event.stopPropagation(); openEditModal({{ transaction.id|unlocalize }})" aria-label="{{ transaction.purpose }}を編集">{{ transaction.purpose }}</button>
                 {% if transaction.purpose_description %}
                 <small class="text-muted ml-1 d-none d-sm-inline">— {{ transaction.purpose_description|truncatechars:20 }}</small>
@@ -54,7 +53,7 @@
     <ul class="pagination justify-content-center">
         {% if transactions_page.has_previous %}
         <li class="page-item">
-            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page=1">&laquo; 最初</a>
+            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page=1">« 最初</a>
         </li>
         <li class="page-item">
             <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ transactions_page.previous_page_number }}">前へ</a>
@@ -74,7 +73,7 @@
             <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ transactions_page.next_page_number }}">次へ</a>
         </li>
         <li class="page-item">
-            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ transactions_page.paginator.num_pages }}">最後 &raquo;</a>
+            <a class="page-link" href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ transactions_page.paginator.num_pages }}">最後 »</a>
         </li>
         {% endif %}
     </ul>

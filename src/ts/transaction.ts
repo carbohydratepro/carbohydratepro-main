@@ -192,9 +192,10 @@ function displayFormErrors(errors: Record<string, string | string[]>): void {
         if (field) {
             const errorDiv = document.createElement('div');
             errorDiv.className = 'field-error text-danger small mt-1';
-            errorDiv.innerHTML = Array.isArray(errorMessages)
-                ? errorMessages.join('<br>')
-                : errorMessages;
+            for (const message of Array.isArray(errorMessages) ? errorMessages : [errorMessages ?? '']) {
+                if (errorDiv.childNodes.length) errorDiv.append(document.createElement('br'));
+                errorDiv.append(document.createTextNode(message));
+            }
 
             field.closest('.form-group')?.appendChild(errorDiv);
             field.classList.add('is-invalid');
@@ -204,7 +205,7 @@ function displayFormErrors(errors: Record<string, string | string[]>): void {
 
 // フォームデータをURLSearchParams形式に変換
 function serializeForm(form: HTMLFormElement): string {
-    return new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString();
+    return textFormParams(form).toString();
 }
 
 // Ajax モーダルフォーム送信の共通処理
@@ -338,11 +339,9 @@ function createLineChartConfig(
             labels: balanceData.labels,
             datasets: [
                 {
-                    label: balanceData.datasets[0].label,
-                    data: [...balanceData.datasets[0].data],
-                    fill: balanceData.datasets[0].fill,
-                    borderColor: balanceData.datasets[0].borderColor,
-                    backgroundColor: balanceData.datasets[0].backgroundColor || 'rgba(54, 162, 235, 0.2)',
+                    ...balanceData.datasets[0],
+                    data: [...(balanceData.datasets[0]?.data ?? [])],
+                    backgroundColor: balanceData.datasets[0]?.backgroundColor || 'rgba(54, 162, 235, 0.2)',
                     tension: 0.1,
                     pointRadius: 0,
                     pointHoverRadius: hoverRadius,
@@ -416,14 +415,17 @@ function initializeLineChart(
     const config = createLineChartConfig(balanceData, maxTicksX, maxTicksY, hoverRadius);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const originalData = balanceData.datasets[0].data;
+    const originalData = balanceData.datasets[0]?.data ?? [];
     const minValue = Math.min(...originalData);
     const maxValue = Math.max(...originalData);
     const scale = getNiceScale(minValue, maxValue, tickCount);
 
-    config.options!.scales!.y!.min = Math.min(scale.min - scale.step, 0);
-    config.options!.scales!.y!.max = scale.max + scale.step;
-    config.options!.scales!.y!.ticks!.stepSize = scale.step;
+    const axis = config.options?.scales?.y;
+    if (axis?.ticks && originalData.length) {
+        axis.min = Math.min(scale.min - scale.step, 0);
+        axis.max = scale.max + scale.step;
+        axis.ticks.stepSize = scale.step;
+    }
     registerExpenseChart(ctx, config);
 }
 
@@ -434,6 +436,7 @@ let weekendColorEnabled: boolean = localStorage.getItem('weekendColorEnabled') =
 function isRestDay(dateStr: string, holidays: ReadonlySet<string>): boolean {
     if (holidays.has(dateStr)) return true;
     const [year, month, day] = dateStr.split('-').map(Number);
+    if (year === undefined || month === undefined || day === undefined) return false;
     const weekday = new Date(year, month - 1, day).getDay();
     return weekday === 0 || weekday === 6;
 }
@@ -455,7 +458,7 @@ function toggleWeekendColor(): void {
     if (activeBarCharts.length > 0 && typeof expenseData !== 'undefined') {
         const colors = buildBarColors(expenseData.labels);
         activeBarCharts.forEach(chart => {
-            chart.data.datasets[0].backgroundColor = colors;
+            if (chart.data.datasets[0]) chart.data.datasets[0].backgroundColor = colors;
             chart.update();
         });
     }
@@ -616,7 +619,7 @@ function initializeExpenseCharts(): void {
     const expenseDataWithColors: ChartData = {
         labels: expenseData.labels,
         datasets: [{
-            ...expenseData.datasets[0],
+            ...(expenseData.datasets[0] ?? { data: [] }),
             backgroundColor: barColors,
         }],
     };
@@ -634,7 +637,7 @@ function initializeExpenseCharts(): void {
                 x: { type: 'category', ticks: { autoSkip: true, maxTicksLimit: maxTicksX } },
                 y: {
                     beginAtZero: true,
-                    max: Math.max(...data.datasets[0].data, 1000),
+                    max: Math.max(...(data.datasets[0]?.data ?? []), 1000),
                     grid: { color: 'rgba(255, 99, 132, 0.2)' },
                     ticks: { autoSkip: true, maxTicksLimit: maxTicksY },
                 },
@@ -786,10 +789,10 @@ function initTransactionDoubleClick(container: ParentNode = document): void {
 
 // ページ読み込み後にグラフとフィルターを初期化
 AppPage.init(['expenses_list'], () => {
-    const source = document.getElementById('expense-chart-data')!;
+    const source = document.getElementById('expense-chart-data');
     const keys = ['categoryData', 'expenseData', 'balanceData', 'majorCategoryData', 'comparisonData', 'monthlyData'];
     for (const key of keys) {
-        const value = source.dataset[key];
+        const value = source?.dataset[key];
         Reflect.set(window, key, value ? JSON.parse(value) : undefined);
     }
     AppPage.signal().addEventListener('abort', () => {

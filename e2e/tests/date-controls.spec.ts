@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures/base";
+import { expect, test, visibleBounds } from "../fixtures/base";
 import * as path from "node:path";
 
 for (const touch of [false, true]) {
@@ -25,18 +25,18 @@ test("E2E-UI-016 日付欄の幅と開始終了の配置を揃える", async ({ 
   }
   for (const width of [320, 390, 430, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const filterWidths = await Promise.all(["対象月", "対象日", "習慣の日付"].map(async name => (await page.getByLabel(name).boundingBox())!.width));
+    const filterWidths = await Promise.all(["対象月", "対象日", "習慣の日付"].map(async name => (await visibleBounds(page.getByLabel(name))).width));
     expect(new Set(filterWidths).size).toBe(1);
     const start = page.getByLabel("開始日");
     const end = page.getByLabel("終了日");
     await page.locator(".time-field").evaluateAll(elements => elements.forEach(el => { (el as HTMLElement).style.display = ""; }));
-    const originalWidth = (await start.boundingBox())!.width;
-    expect((await page.getByLabel("開始時").boundingBox())!.height).toBe((await start.boundingBox())!.height);
+    const originalWidth = (await visibleBounds(start)).width;
+    expect((await visibleBounds(page.getByLabel("開始時"))).height).toBe((await visibleBounds(start)).height);
     if (width === 390) await page.screenshot({ path: testInfo.outputPath("date-controls.png") });
     for (const hidden of [false, true]) {
       await page.locator(".time-field").evaluateAll((elements, hide) => elements.forEach(el => { (el as HTMLElement).style.display = hide ? "none" : ""; }), hidden);
-      const a = (await start.boundingBox())!;
-      const b = (await end.boundingBox())!;
+      const a = (await visibleBounds(start));
+      const b = (await visibleBounds(end));
       expect(a.width).toBe(b.width);
       expect(a.width).toBe(originalWidth);
       expect(a.x).toBe(b.x);

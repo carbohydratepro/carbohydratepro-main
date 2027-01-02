@@ -1,10 +1,10 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load static l10n %}
 {% block title %}{{ memo.title }} | メモ{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'app/memo-directory.css' %}">{% endblock %}
 {% block content %}
-{% include 'app/memo/_detail.html' %}
-{% include 'app/memo/_editor_modals.html' %}
+{% include "app/memo/_detail.html" %}
+{% include "app/memo/_editor_modals.html" %}
 <script defer src="{% static 'app/markdown-lite.js' %}"></script>
 <script defer src="{% static 'app/memo.js' %}"></script>
 {% endblock %}

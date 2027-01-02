@@ -53,7 +53,7 @@ namespace Workspace {
         return new Blob(chunks, { type: 'application/pdf' });
     }
     export function preview(canvas: HTMLCanvasElement, doc: Drawing): void {
-        const ctx = canvas.getContext('2d')!;
+        const ctx = drawingContext(canvas);
         const map = indexOf(doc.items),
             b = area(doc.items, map);
         const scale = Math.min(2, (canvas.width - 40) / (b.w || 1), (canvas.height - 40) / (b.h || 1));
@@ -113,7 +113,7 @@ namespace Workspace {
             try {
                 canvas.width = w;
                 canvas.height = h;
-                const ctx = canvas.getContext('2d')!;
+                const ctx = drawingContext(canvas);
                 if (!transparent) {
                     ctx.fillStyle = '#fff';
                     ctx.fillRect(0, 0, w, h);

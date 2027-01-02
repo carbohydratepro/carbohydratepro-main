@@ -13,7 +13,7 @@
 
     {% if not is_demo %}
     {% life_settings as home %}
-    {% include 'app/life/today.html' %}
+    {% include "app/life/today.html" %}
     {% quick_pins as pins %}
     <nav class="fast-pins" aria-label="ホームに固定した定型" data-home-pins {% if not pins %}hidden{% endif %}>
     {% for pin in pins %}<button type="button" class="btn btn-outline-primary" data-pin="{{ pin.pk|unlocalize }}">★ {{ pin.title }}</button>{% endfor %}
@@ -29,7 +29,8 @@
     <div class="row">
     <aside class="home-preview card card-body" hidden aria-label="メモのプレビュー">
         <button type="button" class="btn btn-link" data-preview-close>閉じる</button>
-        <h2 class="h5"></h2><pre></pre><a class="btn btn-outline-primary">メモを開く</a>
+        <h2 class="h5"></h2>
+        <pre aria-live="polite"></pre><a class="btn btn-outline-primary">メモを開く</a>
     </aside>
     {% for card in home.cards %}
     {% if card == 'context' %}
@@ -99,9 +100,9 @@
                                 {% if budget_over_count %}<i class="fas fa-exclamation-triangle text-danger ml-1" title="{{ budget_over_count }}件のカテゴリが超過"></i>{% endif %}
                             </span>
                         </div>
-                        <div class="progress" style="height: 8px;">
+                        <div class="ui-progress-slim progress">
                             <div class="progress-bar {% if budget_overall.status == 'over' %}bg-danger{% elif budget_overall.status == 'warning' %}bg-warning{% else %}bg-success{% endif %}"
-                                 aria-label="今月の予算の使用率" role="progressbar" style="width: {{ budget_overall.percent_bar }}%;"
+                                 aria-label="今月の予算の使用率" role="progressbar" data-ui-width="{{ budget_overall.percent_bar|unlocalize }}"
                                  aria-valuenow="{{ budget_overall.percent_bar }}" aria-valuetext="{{ budget_overall.percent }}%" aria-valuemin="0" aria-valuemax="100"></div>
                         </div>
                     </div>
@@ -206,7 +207,7 @@
                 <ul class="list-group list-group-flush">
                     {% for memo in recent_memos %}
                     <li class="list-group-item py-2 d-flex align-items-center">
-                        <span class="badge mr-2" style="background-color: {{ memo.memo_type.color }}; color: #fff;">{{ memo.memo_type.name }}</span>
+                        <span class="badge mr-2" data-ui-color="{{ memo.memo_type.color }}">{{ memo.memo_type.name }}</span>
                         {% if is_demo %}<span class="text-truncate">{{ memo.title }}</span>
                         {% else %}<a class="text-truncate" data-preview-memo="{{ memo.pk|unlocalize }}" href="{% url 'memo_detail' memo.pk %}">{{ memo.title }}</a>{% endif %}
                         {% if memo.is_favorite %}

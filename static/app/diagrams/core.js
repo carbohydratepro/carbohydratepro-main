@@ -75,7 +75,12 @@ var Workspace;
             }),
             item('text', 0, -130, { w: 500, h: 52, font: 26, text: doc.title, bold: true, align: 'left' }),
             ...nodes,
-            ...nodes.slice(1).map((n, i) => edge(nodes[i], n)),
+            ...nodes.slice(1).map((n, i) => {
+                const previous = nodes[i];
+                if (!previous)
+                    throw new Error("接続元がありません");
+                return edge(previous, n);
+            }),
             item('note', 380, 190, { w: 180, h: 80, text: 'アプリケーション\nサーバー', stroke: '#c39b30' }),
             item('round', 600, 190, { w: 160, h: 80, text: '顧客データ', fill: '#dcf5ee', stroke: '#508874' }),
         ];
@@ -90,7 +95,9 @@ var Workspace;
     Workspace.target = (i) => !['edge', 'line', 'ink'].includes(i.kind);
     Workspace.label = (i) => i.text || (i.icon ? Workspace.catalog[i.icon][0] : Workspace.shapes[i.kind]);
     function subset(items, ids) {
-        return items.filter((i) => (i.kind === 'edge' ? ids.has(i.start) && ids.has(i.end) : ids.has(i.id)));
+        return items.filter((i) => (i.kind === 'edge'
+            ? i.start !== undefined && i.end !== undefined && ids.has(i.start) && ids.has(i.end)
+            : ids.has(i.id)));
     }
     Workspace.subset = subset;
     // 編集確定前のチェック。サーバーは独立して全項目を検証する。
@@ -127,7 +134,27 @@ var Workspace;
     Workspace.dialog = (id) => Workspace.el(id);
     Workspace.root = Workspace.el('root');
     Workspace.demo = Workspace.root.dataset.demo === 'yes';
-    Workspace.base = Workspace.root.dataset.base;
+    Workspace.base = workspaceBase();
+    function workspaceBase() {
+        const url = Workspace.root.dataset.base;
+        if (!url || new URL(url, location.href).origin !== location.origin)
+            throw new Error('Workspace URL is missing or invalid');
+        return url;
+    }
+    function drawingContext(canvas) {
+        const context = canvas.getContext('2d');
+        if (!context)
+            throw new Error('描画領域を準備できませんでした。');
+        return context;
+    }
+    Workspace.drawingContext = drawingContext;
+    function reference(map, id) {
+        const value = id ? map.get(id) : undefined;
+        if (value === undefined)
+            throw new Error('参照先の図形が見つかりません。');
+        return value;
+    }
+    Workspace.reference = reference;
     class Failure extends Error {
         constructor(status, message) {
             super(message);
@@ -144,9 +171,58 @@ var Workspace;
             Workspace.dialog('lock').showModal();
     }
     Workspace.lock = lock;
-    async function request(url, data, revision) {
+    function record(value) {
+        return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+    function previewItem(value) {
+        if (!record(value) || typeof value.kind !== 'string' || !Object.prototype.hasOwnProperty.call(Workspace.shapes, value.kind))
+            return false;
+        if (!['x', 'y', 'w', 'h', 'angle', 'font', 'weight', 'alpha'].every(k => Number.isFinite(value[k]))
+            || !['id', 'text', 'stroke', 'fill', 'color'].every(k => typeof value[k] === 'string')
+            || !['bold', 'locked', 'dashed'].every(k => typeof value[k] === 'boolean')
+            || (value.group !== null && typeof value.group !== 'string')
+            || !['left', 'center', 'right'].some(a => value.align === a))
+            return false;
+        if (value.kind === 'icon' || 'icon' in value) {
+            if (typeof value.icon !== 'string' || !Object.prototype.hasOwnProperty.call(Workspace.catalog, value.icon))
+                return false;
+        }
+        if (value.kind === 'edge' || 'start' in value || 'end' in value) {
+            if (typeof value.start !== 'string' || typeof value.end !== 'string' ||
+                (value.route !== 'straight' && value.route !== 'elbow'))
+                return false;
+        }
+        if ('arrow' in value && !['none', 'end', 'both'].some(a => value.arrow === a))
+            return false;
+        return !(value.kind === 'ink' || 'points' in value) || (Array.isArray(value.points) &&
+            value.points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)));
+    }
+    function drawing(value) {
+        return record(value) && value.format === 'workspace' && value.version === 1
+            && typeof value.title === 'string' && typeof value.grid === 'boolean' && typeof value.snap === 'boolean'
+            && Array.isArray(value.items) && value.items.length <= 1000 && value.items.every(previewItem);
+    }
+    function parseReply(body, expected) {
+        if (record(body)) {
+            if (expected === 'delete' && body.deleted === true)
+                return { deleted: true };
+            if (expected === 'session' && typeof body.csrf === 'string' && body.csrf)
+                return { csrf: body.csrf };
+            if (expected === 'preview' && drawing(body.preview))
+                return { preview: body.preview };
+            if (expected === 'save' && typeof body.url === 'string' && body.url.startsWith('/')
+                && new URL(body.url, location.href).origin === location.origin && typeof body.revision === 'number'
+                && Number.isSafeInteger(body.revision) && body.revision > 0)
+                return { url: body.url, revision: body.revision };
+        }
+        throw new Failure(502, '応答を確認できませんでした。一覧で保存状況を確認してください。');
+    }
+    async function request(url, data, revision, expected = 'save') {
         var _a;
-        const headers = { 'X-Workspace-User': Workspace.root.dataset.owner };
+        const owner = Workspace.root.dataset.owner;
+        if (!owner)
+            throw new Failure(401, 'ログイン状態を確認してください。');
+        const headers = { 'X-Workspace-User': owner };
         if (data !== undefined) {
             if (locked)
                 throw new Failure(401, 'ログイン状態を確認してください。');
@@ -158,7 +234,7 @@ var Workspace;
         const res = await fetch(url, {
             method: data === undefined ? 'GET' : 'POST',
             headers,
-            body: data,
+            body: data !== null && data !== void 0 ? data : null,
             cache: 'no-store',
             mode: 'same-origin',
             redirect: 'manual',
@@ -168,8 +244,8 @@ var Workspace;
             lock();
         const body = json ? await res.json() : null;
         if (!res.ok || !body)
-            throw new Failure(res.status, (body === null || body === void 0 ? void 0 : body.error) || (res.status === 404 ? '図が見つかりません。' : '通信できませんでした。'));
-        return body;
+            throw new Failure(res.status, (record(body) && typeof body.error === 'string' && body.error) || (res.status === 404 ? '図が見つかりません。' : '通信できませんでした。'));
+        return parseReply(body, expected);
     }
     Workspace.request = request;
     Workspace.message = (e) => e instanceof Failure ? e.message : '通信できませんでした。接続を確認してください。';
@@ -192,7 +268,7 @@ var Workspace;
             const recheck = changed;
             changed = false;
             try {
-                const reply = await request(Workspace.base + 'session/');
+                const reply = await request(Workspace.base + 'session/', undefined, undefined, 'session');
                 token = reply.csrf;
                 if (locked && !document.hidden && !changed) {
                     locked = false;

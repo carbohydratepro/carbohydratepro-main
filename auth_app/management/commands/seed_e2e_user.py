@@ -1,6 +1,7 @@
+"""画面テスト用利用者の準備。"""
+
 from __future__ import annotations
 
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import Q
 
@@ -8,9 +9,12 @@ from app.expenses.models import Category, PaymentMethod
 from app.habit.models import Habit
 from app.memo.models import MemoType
 from app.memo.services import ensure_default_memo_types
+from auth_app.models import CustomUser
 
 
 class Command(BaseCommand):
+    """ブラウザテスト専用の利用者を初期化する。"""
+
     help = "Create or reset the Playwright E2E test user."
 
     def add_arguments(self, parser: CommandParser) -> None:
@@ -24,12 +28,11 @@ class Command(BaseCommand):
         username = str(options["username"])
         password = str(options["password"])
         reset = bool(options["reset"])
-        User = get_user_model()
 
         if reset:
-            User.objects.filter(Q(email=email) | Q(username=username)).delete()
+            CustomUser.objects.filter(Q(email=email) | Q(username=username)).delete()
 
-        user, created = User.objects.get_or_create(
+        user, created = CustomUser.objects.get_or_create(
             email=email,
             defaults={
                 "username": username,

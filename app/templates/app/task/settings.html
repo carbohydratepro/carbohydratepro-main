@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load l10n %}
 {% load static %}
 
@@ -25,7 +25,7 @@
         <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
             {{ message }}
             <button type="button" class="close" data-dismiss="alert" aria-label="閉じる">
-                <span aria-hidden="true">&times;</span>
+                <span aria-hidden="true">×</span>
             </button>
         </div>
         {% endfor %}
@@ -98,16 +98,16 @@
                 <table class="table table-sm table-hover mb-0">
                     <thead>
                         <tr>
-                            <th style="width: 40px;">色</th>
+                            <th class="ui-field-40">色</th>
                             <th>カレンダー名</th>
                             <th>最終同期</th>
-                            <th style="width: 150px;"></th>
+                            <th class="ui-field-150"></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for external_calendar in external_calendars %}
                         <tr>
-                            <td><span class="d-inline-block rounded" style="width: 18px; height: 18px; background-color: {{ external_calendar.color }};" aria-label="カレンダーの色"></span></td>
+                            <td><span class="calendar-color-sample d-inline-block rounded" data-ui-color="{{ external_calendar.color }}" aria-label="カレンダーの色"></span></td>
                             <td>
                                 {{ external_calendar.name }}
                                 {% if external_calendar.last_error %}
@@ -169,7 +169,7 @@
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0"><i class="fas fa-tags"></i> ラベル管理</h5>
-            <button class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createLabelModal">
+            <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#createLabelModal">
                 <i class="fas fa-plus"></i> 新規作成
             </button>
         </div>
@@ -178,10 +178,10 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th style="width: 92px;">順序</th>
-                        <th style="width: 100px;">色</th>
+                        <th class="ui-field-92">順序</th>
+                        <th class="ui-field-100">色</th>
                         <th>ラベル名</th>
-                        <th style="width: 210px;"></th>
+                        <th class="ui-field-210"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -200,7 +200,7 @@
                             </form>
                         </td>
                         <td>
-                            <span class="badge badge-lg p-2" style="background-color: {{ label.color }}; color: white; min-width: 80px;">
+                            <span class="task-label-sample badge badge-lg p-2" data-ui-color="{{ label.color }}">
                                 {{ label.color }}
                             </span>
                         </td>
@@ -223,7 +223,7 @@
                                 <div class="modal-header">
                                     <h5 class="modal-title" id="editLabelModalLabel{{ label.id|unlocalize }}">ラベルの編集</h5>
                                     <button type="button" class="close" data-dismiss="modal" aria-label="閉じる">
-                                        <span aria-hidden="true">&times;</span>
+                                        <span aria-hidden="true">×</span>
                                     </button>
                                 </div>
                                 <form method="post">
@@ -253,7 +253,7 @@
                                             <div class="color-picker-content" data-tab="custom">
                                                 <div class="custom-color-picker-wrapper">
                                                     <input type="color" name="color" class="form-control-color" id="label-color-{{ label.id|unlocalize }}" value="{{ label.color }}" onchange="updateCustomColor(this, 'editLabelModal{{ label.id|unlocalize }}')" required>
-                                                    <div class="color-preview" style="background-color: {{ label.color }};">{{ label.color }}</div>
+                                                    <div class="color-preview" data-ui-color="{{ label.color }}">{{ label.color }}</div>
                                                 </div>
                                             </div>
                                         </div>
@@ -275,7 +275,7 @@
                                 <div class="modal-header">
                                     <h5 class="modal-title" id="deleteLabelModalLabel{{ label.id|unlocalize }}">ラベルの削除</h5>
                                     <button type="button" class="close" data-dismiss="modal" aria-label="閉じる">
-                                        <span aria-hidden="true">&times;</span>
+                                        <span aria-hidden="true">×</span>
                                     </button>
                                 </div>
                                 <form method="post">
@@ -311,7 +311,7 @@
             <div class="modal-header">
                 <h5 class="modal-title" id="createLabelModalLabel">新しいラベルを作成</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="閉じる">
-                    <span aria-hidden="true">&times;</span>
+                    <span aria-hidden="true">×</span>
                 </button>
             </div>
             <form method="post">
@@ -341,7 +341,7 @@
                         <div class="color-picker-content" data-tab="custom">
                             <div class="custom-color-picker-wrapper">
                                 <input type="color" name="color" class="form-control-color" id="label-color" value="#6c757d" onchange="updateCustomColor(this, 'createLabelModal')" required>
-                                <div class="color-preview" style="background-color: #6c757d;">#6c757d</div>
+                                <div class="ui-default-color color-preview">#6c757d</div>
                             </div>
                         </div>
                     </div>

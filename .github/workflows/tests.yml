@@ -33,10 +33,10 @@ jobs:
       DB_PORT: "5432"
       SITE_DOMAIN: localhost:8000
       DJANGO_SETTINGS_MODULE: project.settings.e2e
-      E2E_BASE_URL: http://127.0.0.1:8000
-      E2E_USER_EMAIL: e2e@example.com
+      E2E_BASE_URL: http://localhost:8000
+      E2E_USER_EMAIL: e2e@example.invalid
+      E2E_ADMIN_EMAIL: qa-admin@example.invalid
       E2E_SECONDARY_USER_EMAIL: e2e-secondary@example.com
-      E2E_USER_PASSWORD: e2e-password-123
 
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +54,7 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: --require-hashes -r requirements-build.txt
           python -m pip install --no-build-isolation --no-deps --require-hashes -r requirements-dev.txt
+          python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements-quality.txt
           python -m pip check
 
       - name: Install Node dependencies
@@ -61,6 +62,9 @@ jobs:
 
       - name: TypeScript checks
         run: npm run check
+
+      - name: Check Python, Django templates and unsafe TypeScript types
+        run: npm run quality
 
       - name: Collect static files
         run: python manage.py collectstatic --noinput --settings=project.settings.test
@@ -71,18 +75,44 @@ jobs:
       - name: Prepare E2E database
         run: |
           python manage.py migrate --noinput --settings=project.settings.e2e
+          E2E_USER_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$E2E_USER_PASSWORD"
+          echo "E2E_USER_PASSWORD=$E2E_USER_PASSWORD" >> "$GITHUB_ENV"
           python manage.py seed_e2e_user --email "$E2E_USER_EMAIL" --username e2e-user --password "$E2E_USER_PASSWORD" --reset --settings=project.settings.e2e
           secondary_password=$(openssl rand -hex 24)
           echo "::add-mask::$secondary_password"
           echo "E2E_SECONDARY_USER_PASSWORD=$secondary_password" >> "$GITHUB_ENV"
           python manage.py seed_e2e_user --email "$E2E_SECONDARY_USER_EMAIL" --username e2e-secondary --password "$secondary_password" --settings=project.settings.e2e
 
+          admin_password=$(openssl rand -hex 24)
+          echo "::add-mask::$admin_password"
+          echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          python manage.py seed_e2e_user --email "$E2E_ADMIN_EMAIL" --username qa-admin --password "$admin_password" --settings=project.settings.e2e
+          python manage.py shell --settings=project.settings.e2e -c '
+          import os
+          from django.conf import settings
+          from auth_app.models import CustomUser
+          if settings.DATABASES["default"]["HOST"] != "localhost" or not settings.DEBUG:
+              raise RuntimeError("Expected CI database")
+          user = CustomUser.objects.get(email=os.environ["E2E_ADMIN_EMAIL"],username="qa-admin")
+          user.is_staff = user.is_superuser = True
+          user.save(update_fields=["is_staff","is_superuser"])'
+
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Start Django server
+      - name: Serve Django and collected assets with the development cache policy
         run: |
-          python manage.py runserver 0.0.0.0:8000 --settings=project.settings.e2e &
+          python manage.py runserver 127.0.0.1:8001 --nostatic --noreload --settings=project.settings.e2e &
+          sed -e 's/server gunicorn:8000/server 127.0.0.1:8001/' \
+              -e 's/listen 8000;/listen 127.0.0.1:8000;/' \
+              -e 's/Host $host;/Host $http_host;/g' gunicorn.conf > "$RUNNER_TEMP/e2e.conf"
+          nginx_image=$(awk '/image: nginx:/{print $2;exit}' docker-compose-dev.yml)
+          mkdir -p media
+          [[ "$nginx_image" =~ ^nginx:[a-z0-9.-]+@sha256:[a-f0-9]{64}$ ]]
+          docker run -d --rm --name ci-assets --network host \
+            -v "$RUNNER_TEMP/e2e.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$PWD/static_root:/var/www/static:ro" -v "$PWD/media:/var/www/media:ro" "$nginx_image"
           for i in {1..60}; do
             if curl -fsS http://127.0.0.1:8000/login/ >/dev/null; then
               exit 0
@@ -93,6 +123,10 @@ jobs:
 
       - name: Playwright E2E
         run: npm run test:e2e
+
+      - name: Stop asset server
+        if: always()
+        run: docker stop ci-assets || true
 
       - name: Upload Playwright report
         if: always()

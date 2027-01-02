@@ -1,5 +1,5 @@
-{% extends 'app/diagrams/base.html' %}
+{% extends "app/diagrams/base.html" %}
 {% load static %}
 {% block title %}図の変更履歴 | Life management{% endblock %}
-{% block workspace %}{% include 'app/life/_history.html' %}{% endblock %}
+{% block workspace %}{% include "app/life/_history.html" %}{% endblock %}
 {% block modules %}<script defer src="{% static 'app/history-preview.js' %}"></script>{% endblock %}

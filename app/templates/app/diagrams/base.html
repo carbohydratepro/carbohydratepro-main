@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load static l10n %}
 {% block title %}Workspace | Life management{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'app/diagrams/workspace.css' %}">{% endblock %}
@@ -12,8 +12,8 @@
       <h2>ログイン状態を確認しています</h2>
       <p>再開できない場合は、別のタブで同じアカウントにログインしてください。</p>
       <div class="ws-row">
-        <a target="_blank" rel="noopener noreferrer" href="/login/">ログイン</a>
-        <button class="ws-primary" id="ws-resume">再確認</button>
+        <a target="_blank" rel="noopener noreferrer" href="{% url 'login' %}">ログイン</a>
+        <button type="button" class="ws-primary" id="ws-resume">再確認</button>
       </div>
     </dialog>
   {% endif %}

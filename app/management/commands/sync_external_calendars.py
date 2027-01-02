@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
+    """購読している外部カレンダーの予定を同期する。"""
+
     help = '登録済みの外部カレンダーを同期する'
 
     def handle(self, *args: object, **options: object) -> None:

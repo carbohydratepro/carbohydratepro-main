@@ -45,6 +45,6 @@ scripts/security-inventory.sh は既存の稼働ホストのプロジェクト�
 | [リリース時セキュリティ証跡テンプレート](release-security-evidence-template.md) | 実リリースごとの版・digest・SBOM・判断・テストの記録 |
 | [CycloneDX SBOM](sbom/) | ソース宣言とローカル4イメージの成分一覧 |
 | [スキャン結果](scans/) | Trivyとnpm監査の機械可読な出力 |
-| [ソースSBOM生成スクリプト](../../scripts/generate-source-sbom.py) | `requirements.txt`、`package-lock.json`、ローカル配信用npm依存からの再生成 |
+| [ソースSBOM生成スクリプト](../../scripts/generate_source_sbom.py) | `requirements.txt`、`package-lock.json`、ローカル配信用npm依存からの再生成 |
 
 SBOMとスキャン結果は調査時点の証跡であり、今後のビルドや本番環境の状態を示さない。Pythonの未固定依存とCDN読み込みには別途の追跡が必要。

@@ -13,17 +13,17 @@ function lifeOutbox(sheet, submit, choices) {
     const draftPrefix = 'life.draft.v1.' + sheet.dataset.vault + '.';
     const account = 'life.saved.v1.' + sheet.dataset.vault + '.';
     const recovery = sheet.dataset.recovery || '';
-    const persist = sheet.querySelector('[data-persist]');
-    const recover = sheet.querySelector('[data-recover]');
+    const persist = lifeElement(sheet, '[data-persist]', HTMLInputElement);
+    const recover = lifeElement(sheet, '[data-recover]', HTMLButtonElement);
     delete sheet.dataset.lock;
     delete sheet.dataset.recovery;
     const prefix = 'life.pending.v1.';
     const scope = prefix + binding + '.';
-    const panel = sheet.querySelector('.life-sync');
-    const label = panel.querySelector('[data-sync-text]');
-    const list = panel.querySelector('[data-sync-list]');
-    const retry = panel.querySelector('[data-sync-retry]');
-    const launch = document.querySelector('[data-quick-open]');
+    const panel = lifeElement(sheet, '.life-sync', HTMLElement);
+    const label = lifeElement(panel, '[data-sync-text]', HTMLElement);
+    const list = lifeElement(panel, '[data-sync-list]', HTMLElement);
+    const retry = lifeElement(panel, '[data-sync-retry]', HTMLButtonElement);
+    const launch = lifeElement(document, '[data-quick-open]', HTMLElement);
     const encode = (v) => btoa(Array.from(v, c => String.fromCharCode(c)).join(''));
     const decode = (v) => Uint8Array.from(atob(v), s => s.charCodeAt(0));
     const supported = !!(binding && secret && ((_a = window.crypto) === null || _a === void 0 ? void 0 : _a.subtle));
@@ -80,7 +80,10 @@ function lifeOutbox(sheet, submit, choices) {
     }
     async function getKey(id) {
         const key = (id.startsWith(account) || id.startsWith(draftPrefix)) ? recovery : secret;
-        return crypto.subtle.importKey('raw', Uint8Array.from(key.match(/../g), h => parseInt(h, 16)), 'AES-GCM', false, ['encrypt', 'decrypt']);
+        const bytes = key.match(/[a-f0-9]{2}/gi);
+        if (!bytes || bytes.length * 2 !== key.length)
+            throw new Error('保存情報を確認できません。');
+        return crypto.subtle.importKey('raw', Uint8Array.from(bytes, h => parseInt(h, 16)), 'AES-GCM', false, ['encrypt', 'decrypt']);
     }
     async function keep(id, data, before, epoch) {
         const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -95,9 +98,12 @@ function lifeOutbox(sheet, submit, choices) {
         store(id).setItem(id, encode(iv) + ':' + encode(new Uint8Array(cipher)));
     }
     async function read(id) {
-        const [iv, cipher] = store(id).getItem(id).split(':');
+        var _a, _b;
+        const [iv, cipher, extra] = (_b = (_a = store(id).getItem(id)) === null || _a === void 0 ? void 0 : _a.split(':')) !== null && _b !== void 0 ? _b : [];
+        if (!iv || !cipher || extra !== undefined)
+            throw new Error('下書きを開けません。');
         const value = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(iv), additionalData: new TextEncoder().encode(id) }, await getKey(id), decode(cipher));
-        return JSON.parse(new TextDecoder().decode(value));
+        return LifeApi.readEntry(JSON.parse(new TextDecoder().decode(value)));
     }
     function editDraft(row, id, data, before) {
         if (locked || syncing || editing || writing.has(id))
@@ -137,6 +143,7 @@ function lifeOutbox(sheet, submit, choices) {
         if (finance) {
             add('amount', '金額（円）', 'number');
             void choices().then(options => {
+                var _a;
                 for (const [key, text, items] of [['category', 'カテゴリ', options.categories], ['payment', '支払方法', options.payments]]) {
                     const label = document.createElement('label');
                     const select = document.createElement('select');
@@ -146,7 +153,7 @@ function lifeOutbox(sheet, submit, choices) {
                     select.add(new Option('選択してください', ''));
                     for (const [value, name] of items)
                         select.add(new Option(name, String(value)));
-                    select.value = data[key];
+                    select.value = (_a = data[key]) !== null && _a !== void 0 ? _a : '';
                     label.append(text, select);
                     editor.insertBefore(label, save);
                 }
@@ -193,7 +200,7 @@ function lifeOutbox(sheet, submit, choices) {
         row.replaceChildren(editor);
         editing = true;
         retry.disabled = recover.disabled = true;
-        editor.querySelector('input').focus();
+        lifeElement(editor, 'input', HTMLInputElement).focus();
     }
     async function replay(resume = false) {
         if (editing || locked || syncing || !supported || !navigator.onLine)
@@ -328,7 +335,7 @@ function lifeOutbox(sheet, submit, choices) {
             if (!key.startsWith(scope))
                 sessionStorage.removeItem(key);
         retry.onclick = () => { void replay(); };
-        panel.querySelector('[data-sync-review]').addEventListener('click', async () => {
+        lifeElement(panel, '[data-sync-review]', HTMLElement).addEventListener('click', async () => {
             if (syncing || locked || editing)
                 return;
             const now = ++version;

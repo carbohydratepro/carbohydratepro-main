@@ -1,4 +1,4 @@
-import { expect, test } from "../fixtures/base";
+import { expect, test, visibleBounds } from "../fixtures/base";
 import { getCredentialsOrSkip, login } from "../fixtures/auth";
 import { uniqueName, expectNoHorizontalOverflow } from "../fixtures/http";
 
@@ -49,13 +49,20 @@ test('E2E-BOARD-UI-002 編集失敗でも入力を保持し再保存できる', 
   const sheet = page.getByRole('dialog', { name: 'タスクを編集' });
   await sheet.getByLabel('タスク名', { exact: true }).fill(title + '変更');
   await page.route('**/tasks/board/api/*/', async route => {
-    if (route.request().method() === 'PUT') await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
-    else await route.continue();
+    if (route.request().method() !== 'PUT') return route.continue();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
   });
   await sheet.getByRole('button', { name: '保存', exact: true }).tap();
   await expect(sheet.getByRole('alert')).toContainText('入力は保持');
   await expect(sheet.getByLabel('タスク名', { exact: true })).toHaveValue(title + '変更');
   await page.unroute('**/tasks/board/api/*/');
+  // A successful HTTP status and valid JSON still do not prove the task was saved.
+  await page.route('**/tasks/board/api/*/', route => route.fulfill({
+    json: { id: 1, title: '誤った応答', status: 'invalid', order: 0 },
+  }), { times: 1 });
+  await sheet.getByRole('button', { name: '保存', exact: true }).tap();
+  await expect(sheet.getByRole('alert')).toContainText('入力は保持');
+  await expect(sheet.getByLabel('タスク名', { exact: true })).toHaveValue(title + '変更');
   await sheet.getByRole('button', { name: '保存', exact: true }).tap();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: title + '変更', exact: true })).toBeVisible();
@@ -72,7 +79,7 @@ test('E2E-BOARD-UI-003 スマホ幅で1列・タッチ領域・非ドラッグ�
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator('.kanban-column:visible')).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
-    expect((await task.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await visibleBounds(task)).height).toBeGreaterThanOrEqual(44);
     const card = page.locator('.kanban-task-card').filter({ has: task });
     await expect(card).toHaveCSS('touch-action', 'pan-y pinch-zoom');
     expect(await card.evaluate(el => {

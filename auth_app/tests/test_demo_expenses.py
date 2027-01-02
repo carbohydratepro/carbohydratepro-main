@@ -9,10 +9,13 @@ from django.urls import reverse
 
 
 class DemoExpensesTest(TestCase):
+    """デモの家計簿集計と絞り込みを検証する。"""
+
     def setUp(self) -> None:
         self.client = Client()
 
     def test_demo_expenses_has_comparison_and_filterable_chart_data(self) -> None:
+        """比較と絞り込みに使えるグラフを表示する。"""
         response = self.client.get(reverse("demo_expenses"))
 
         self.assertEqual(response.status_code, 200)
@@ -26,6 +29,7 @@ class DemoExpensesTest(TestCase):
         self.assertContains(response, "先月・全期間平均と比較")
 
     def test_demo_expenses_applies_multiple_and_exclude_filters(self) -> None:
+        """複数選択と除外を同時に反映する。"""
         response = self.client.get(
             reverse("demo_expenses"),
             {
@@ -40,7 +44,15 @@ class DemoExpensesTest(TestCase):
         self.assertNotContains(response, "ランチ")
         self.assertNotContains(response, "カフェ")
 
+    def test_first_calendar_month_falls_back_to_demo_period(self) -> None:
+        """前月を計算できない最古の月はデモの初期年月に戻す。"""
+        response = self.client.get(reverse("demo_expenses"), {"target_date": "0001-01"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["default_target_date"], "2026-03")
+        self.assertIn("comparison_data_json", response.context)
+
     def test_demo_expenses_supports_year_view(self) -> None:
+        """年間のデモ集計を表示する。"""
         response = self.client.get(
             reverse("demo_expenses"),
             {"view_mode": "year", "target_date": "2026"},
@@ -53,6 +65,7 @@ class DemoExpensesTest(TestCase):
         self.assertGreater(monthly_data["datasets"][1]["data"][2], 0)
 
     def test_demo_chart_filter_request_returns_only_transaction_list(self) -> None:
+        """グラフからの絞り込みには一覧だけを返す。"""
         response = self.client.get(
             reverse("demo_expenses"),
             {"target_date": "2026-03", "category": 4},

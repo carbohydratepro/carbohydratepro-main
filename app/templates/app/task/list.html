@@ -18,7 +18,7 @@
     {% if request.session.schedule_undo.expires > now_seconds|add:0 %}
     <form class="fast-row" method="post" action="{% url 'life_link' 'undo-schedule' %}">
         {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|stringformat:'d' }}">
-        <button class="btn btn-link">直前の予定への転記を取り消す（10分以内）</button>
+        <button type="submit" class="btn btn-link">直前の予定への転記を取り消す（10分以内）</button>
     </form>{% endif %}{% endif %}
     <div class="page-heading-row">
         <h2 class="mb-0">スケジュール <button type="button" class="btn btn-link btn-sm p-0" aria-label="説明を表示" data-toggle="collapse" data-target="#scheduleDescription" aria-expanded="false"><i class="fas fa-info-circle text-info"></i></button></h2>
@@ -59,7 +59,7 @@
                 </div>
 
                 <!-- 日付選択 -->
-                <form method="GET" class="form-inline date-selection-form" id="dateSelectionForm">
+                <form method="get" class="form-inline date-selection-form" id="dateSelectionForm">
                     {% if view_mode == 'day' %}
                     <label for="target_date" class="mr-2 mb-0 d-none d-sm-inline">日選択:</label>
                     <input type="date" id="target_date" name="target_date" class="date-filter-control form-control form-control-sm"
@@ -159,9 +159,8 @@
                                 <div class="gantt-grid-line"></div>
 
                                 <!-- タスクバー -->
-                                <div class="gantt-bar {% if item.is_all_day %}gantt-bar-allday{% endif %}{% if item.task.is_external %} gantt-bar-external{% endif %}"
-                                     style="left: {{ item.start_percent }}%; width: {{ item.width_percent }}%;
-                                            background-color: {% if item.task.label %}{{ item.task.label.color }}{% else %}#007bff{% endif %};"
+                                <div class="gantt-bar {% if item.is_all_day %}gantt-bar-allday{% endif %}{% if item.task.is_external %} gantt-bar-external{% endif %}" data-ui-left="{{ item.start_percent|unlocalize }}" data-ui-width="{{ item.width_percent|unlocalize }}"
+                                     data-ui-color="{% if item.task.label %}{{ item.task.label.color }}{% else %}#007bff{% endif %}"
                                      {% if not item.task.is_external %}
                                      data-task-id="{{ item.task.id|unlocalize }}"
                                      onclick="openEditTaskModal({{ item.task.id|unlocalize }})"
@@ -215,7 +214,7 @@
                                 {% for task in day_data.tasks %}
                                 <div class="task-item{% if task.is_external %} external-event{% endif %}"
                                      {% if not task.is_external %}data-task-id="{{ task.id|unlocalize }}"{% endif %}
-                                     {% if task.label %}style="background-color: {{ task.label.color }}; color: white; border-left: 3px solid {{ task.label.color|darker }};"{% endif %}>
+                                     {% if task.label %} data-ui-color="{{ task.label.color }}" data-ui-edge="{{ task.label.color|darker }}"{% endif %}>
                                     {{ task.title|truncatechars:30 }}
                                 </div>
                                 {% endfor %}
@@ -261,7 +260,7 @@
             <div class="modal-header py-2">
                 <h5 class="modal-title" id="dayTasksModalLabel"></h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="閉じる">
-                    <span aria-hidden="true">&times;</span>
+                    <span aria-hidden="true">×</span>
                 </button>
             </div>
             <div class="modal-body" id="dayTasksModalBody">

@@ -25,8 +25,8 @@ scan_offline --version > "$out/trivy-version.txt"
 printf 'revision=%s\nrelease=%s\nscanner=%s\n' "$rev" "$release" "$scanner" > "$out/revision.txt"
 git diff --binary HEAD | sha256sum |cut -d' ' -f1 > "$out/tracked-diff.sha256"
 sha256sum Dockerfile Dockerfile.cron requirements*.txt requirements*.in package-lock.json \
-    docker-compose-production.yml scripts/{generate-source-sbom.py,security-evidence.sh} > "$out/inputs.sha256"
-python3 scripts/generate-source-sbom.py "$out/source.cdx.json"
+    docker-compose-production.yml scripts/{generate_source_sbom.py,npm_inventory.py,security-evidence.sh} > "$out/inputs.sha256"
+python3 scripts/generate_source_sbom.py "$out/source.cdx.json"
 audit=0
 npm audit --json >"$out/npm-audit.json" || audit=$?
 if (( audit > 1 )); then exit "$audit"; fi
@@ -55,7 +55,7 @@ for name in web cron nginx postgres; do
     scan_offline convert --format cyclonedx "/reports/$name.json" > "$out/$name.cdx.json"
     rm -f "$scratch/image.tar"
 done
-python3 scripts/check-security-evidence.py "$out"
+python3 scripts/check_security_evidence.py "$out"
 cp docs/security/advisory-review.md "$out/"
 (cd "$out"; sha256sum ./*.json ./*.txt ./*.sha256 ./advisory-review.md > SHA256SUMS)
 

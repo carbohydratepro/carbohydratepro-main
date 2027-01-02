@@ -1,13 +1,24 @@
+"""切り替え可能なアカウントの表示情報。"""
+
 from __future__ import annotations
 
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from django.http import HttpRequest
 
 from . import services
+from .models import AccountMembership
 
 
-def account_switcher(request: HttpRequest) -> dict[str, Any]:
+class AccountSwitcher(TypedDict):
+    """切り替え可能なアカウントの表示情報。"""
+
+    account_switcher_memberships: list[AccountMembership]
+    account_switcher_other_memberships: list[AccountMembership]
+    account_switcher_can_switch: NotRequired[bool]
+
+
+def account_switcher(request: HttpRequest) -> AccountSwitcher:
     """ヘッダー用のアカウント切替情報を追加する。"""
     if not request.user.is_authenticated:
         return {

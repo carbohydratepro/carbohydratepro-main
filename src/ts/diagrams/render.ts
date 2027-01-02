@@ -44,13 +44,13 @@ namespace Workspace {
     }
     function nearest(i: Item, other: Item): Point {
         const c = center(other);
-        return pins(i).sort((a, b) => dist(a, c) - dist(b, c))[0];
+        return pins(i).sort((a, b) => dist(a, c) - dist(b, c))[0] ?? center(i);
     }
     export function route(i: Item, map: Index): Point[] {
         if (i.points)
             return i.points.map(([x, y]) => rotate({ x: i.x + x * i.w, y: i.y + y * i.h }, center(i), rad(i)));
-        const a = map.get(i.start!)!,
-            b = map.get(i.end!)!;
+        const a = reference(map, i.start),
+            b = reference(map, i.end);
         const start = nearest(a, b),
             end = nearest(b, a);
         if (i.route === 'straight') return [start, end];
@@ -86,8 +86,9 @@ namespace Workspace {
         if (i.text && inside(p, caption(i, ps))) return true;
         return ps.some((a, k) => {
             if (k === 0) return false;
-            const b = ps[k - 1],
-                dx = b.x - a.x,
+            const b = ps[k - 1];
+            if (!b) return false;
+            const dx = b.x - a.x,
                 dy = b.y - a.y;
             const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
             return dist(p, { x: a.x + t * dx, y: a.y + t * dy }) <= pad + i.weight / 2;
@@ -112,8 +113,9 @@ namespace Workspace {
     }
     export function path(ctx: Ctx, ps: Point[]): void {
         ctx.beginPath();
+        if (!ps[0]) return;
         ctx.moveTo(ps[0].x, ps[0].y);
-        for (let j = 1; j < ps.length; j++) ctx.lineTo(ps[j].x, ps[j].y);
+        for (const [j, point] of ps.entries()) if (j) ctx.lineTo(point.x, point.y);
         ctx.stroke();
     }
     function arrow(ctx: Ctx, a: Point, b: Point, i: Item): void {
@@ -287,18 +289,18 @@ namespace Workspace {
             else {
                 const ps = route(i, map);
                 path(ctx, ps);
-                if (i.arrow && i.arrow !== 'none') {
-                    const end = ps[ps.length - 1];
+                const first = ps[0], end = ps[ps.length - 1];
+                if (first && end && i.arrow && i.arrow !== 'none') {
                     arrow(
                         ctx,
                         ps
                             .slice()
                             .reverse()
-                            .find((p) => dist(p, end) > 0) || ps[0],
+                            .find((p) => dist(p, end) > 0) || first,
                         end,
                         i,
                     );
-                    if (i.arrow === 'both') arrow(ctx, ps.find((p) => dist(p, ps[0]) > 0) || end, ps[0], i);
+                    if (i.arrow === 'both') arrow(ctx, ps.find((p) => dist(p, first) > 0) || end, first, i);
                 }
                 if (i.text) {
                     const b = caption(i, ps);

@@ -18,9 +18,9 @@
 
 import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
-import factory
-from django.contrib.auth import get_user_model
+from factory import declarations
 from factory.django import DjangoModelFactory
 
 from app.expenses.models import Category, PaymentMethod, RecurringPayment, Transaction
@@ -28,177 +28,193 @@ from app.memo.models import Memo, MemoType
 from app.models import ContactMessage
 from app.shopping.models import ShoppingItem
 from app.task.models import Task, TaskLabel
-from auth_app.models import EmailVerificationToken, LoginHistory
+from auth_app.models import CustomUser, EmailVerificationToken, LoginHistory
+from tests.credentials import FIXTURE_PASSWORD
+
+# factory_boy はクラス生成時に Meta を読み取り、生成したクラスから取り除く。
+if TYPE_CHECKING:
+    FactoryOptions = DjangoModelFactory.Meta
+else:
+    FactoryOptions = object
 
 
-class UserFactory(DjangoModelFactory):
-    """CustomUser ファクトリ。デフォルトでメール認証済み・パスワード 'testpass123'。"""
+def _numbered(pattern: str) -> declarations.Sequence:
+    """連番を含む一意なテスト値を生成する。"""
 
-    class Meta:
-        model = get_user_model()
+    def render(number: int) -> str:
+        return pattern.format(number)
 
-    username = factory.Sequence(lambda n: f'user{n}')
-    email = factory.Sequence(lambda n: f'user{n}@example.com')
+    return declarations.Sequence(render)
+
+
+class UserFactory(DjangoModelFactory[CustomUser]):
+    """CustomUser ファクトリ。デフォルトでメール認証済み・パスワードは実行時に生成。"""
+
+    class Meta(FactoryOptions):
+        model = CustomUser
+
+    username = _numbered("user{}")
+    email = _numbered("user{}@example.com")
     is_active = True
     is_email_verified = True
     # set_password を呼び出してパスワードをハッシュ化し、その後 save() を実行
-    password = factory.PostGenerationMethodCall('set_password', 'testpass123')
+    password = declarations.PostGenerationMethodCall("set_password", FIXTURE_PASSWORD)
 
 
-class LoginHistoryFactory(DjangoModelFactory):
+class LoginHistoryFactory(DjangoModelFactory[LoginHistory]):
     """LoginHistory ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = LoginHistory
 
-    user = factory.SubFactory(UserFactory)
-    ip_address = '127.0.0.1'
-    user_agent = 'TestAgent/1.0'
+    user = declarations.SubFactory(UserFactory)
+    ip_address = "127.0.0.1"
+    user_agent = "TestAgent/1.0"
     success = True
 
 
-class EmailVerificationTokenFactory(DjangoModelFactory):
+class EmailVerificationTokenFactory(DjangoModelFactory[EmailVerificationToken]):
     """EmailVerificationToken ファクトリ。expires_at は save() で自動設定される。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = EmailVerificationToken
 
-    user = factory.SubFactory(UserFactory)
+    user = declarations.SubFactory(UserFactory)
 
 
-class PaymentMethodFactory(DjangoModelFactory):
+class PaymentMethodFactory(DjangoModelFactory[PaymentMethod]):
     """PaymentMethod ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = PaymentMethod
 
-    user = factory.SubFactory(UserFactory)
-    name = factory.Sequence(lambda n: f'支払方法{n}')
+    user = declarations.SubFactory(UserFactory)
+    name = _numbered("支払方法{}")
 
 
-class CategoryFactory(DjangoModelFactory):
+class CategoryFactory(DjangoModelFactory[Category]):
     """Category ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = Category
 
-    user = factory.SubFactory(UserFactory)
-    name = factory.Sequence(lambda n: f'カテゴリ{n}')
+    user = declarations.SubFactory(UserFactory)
+    name = _numbered("カテゴリ{}")
 
 
-class TransactionFactory(DjangoModelFactory):
+class TransactionFactory(DjangoModelFactory[Transaction]):
     """Transaction ファクトリ。payment_method と category は user と同じユーザーに紐づく。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = Transaction
 
-    user = factory.SubFactory(UserFactory)
-    amount = Decimal('1000.00')
-    date = factory.LazyFunction(lambda: datetime.datetime.now(tz=datetime.timezone.utc))
-    transaction_type = 'expense'
-    major_category = 'variable'
-    purpose = factory.Sequence(lambda n: f'支出{n}')
-    purpose_description = ''
-    payment_method = factory.SubFactory(
+    user = declarations.SubFactory(UserFactory)
+    amount = Decimal("1000.00")
+    date = declarations.LazyFunction(lambda: datetime.datetime.now(tz=datetime.UTC))
+    transaction_type = "expense"
+    major_category = "variable"
+    purpose = _numbered("支出{}")
+    purpose_description = ""
+    payment_method = declarations.SubFactory(
         PaymentMethodFactory,
-        user=factory.SelfAttribute('..user'),
+        user=declarations.SelfAttribute("..user"),
     )
-    category = factory.SubFactory(
+    category = declarations.SubFactory(
         CategoryFactory,
-        user=factory.SelfAttribute('..user'),
+        user=declarations.SelfAttribute("..user"),
     )
 
 
-class RecurringPaymentFactory(DjangoModelFactory):
+class RecurringPaymentFactory(DjangoModelFactory[RecurringPayment]):
     """RecurringPayment ファクトリ。デフォルトは月次・1日実行。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = RecurringPayment
 
-    user = factory.SubFactory(UserFactory)
-    purpose = factory.Sequence(lambda n: f'定期支払{n}')
-    amount = Decimal('1000.00')
-    frequency = 'monthly'
-    days_of_month = [1]
-    category = factory.SubFactory(
+    user = declarations.SubFactory(UserFactory)
+    purpose = _numbered("定期支払{}")
+    amount = Decimal("1000.00")
+    frequency = "monthly"
+    days_of_month = declarations.LazyFunction(lambda: [1])
+    category = declarations.SubFactory(
         CategoryFactory,
-        user=factory.SelfAttribute('..user'),
+        user=declarations.SelfAttribute("..user"),
     )
-    payment_method = factory.SubFactory(
+    payment_method = declarations.SubFactory(
         PaymentMethodFactory,
-        user=factory.SelfAttribute('..user'),
+        user=declarations.SelfAttribute("..user"),
     )
 
 
-class TaskLabelFactory(DjangoModelFactory):
+class TaskLabelFactory(DjangoModelFactory[TaskLabel]):
     """TaskLabel ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = TaskLabel
 
-    user = factory.SubFactory(UserFactory)
-    name = factory.Sequence(lambda n: f'ラベル{n}')
-    color = '#6c757d'
+    user = declarations.SubFactory(UserFactory)
+    name = _numbered("ラベル{}")
+    color = "#6c757d"
 
 
-class TaskFactory(DjangoModelFactory):
+class TaskFactory(DjangoModelFactory[Task]):
     """Task ファクトリ。デフォルトは未着手・優先度中。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = Task
 
-    user = factory.SubFactory(UserFactory)
-    title = factory.Sequence(lambda n: f'タスク{n}')
-    priority = 'medium'
-    status = 'not_started'
+    user = declarations.SubFactory(UserFactory)
+    title = _numbered("タスク{}")
+    priority = "medium"
+    status = "not_started"
 
 
-class MemoTypeFactory(DjangoModelFactory):
+class MemoTypeFactory(DjangoModelFactory[MemoType]):
     """MemoType ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = MemoType
 
-    user = factory.SubFactory(UserFactory)
-    name = factory.Sequence(lambda n: f'メモ種別{n}')
-    color = '#6c757d'
+    user = declarations.SubFactory(UserFactory)
+    name = _numbered("メモ種別{}")
+    color = "#6c757d"
 
 
-class MemoFactory(DjangoModelFactory):
+class MemoFactory(DjangoModelFactory[Memo]):
     """Memo ファクトリ。memo_type は user と同じユーザーに紐づく。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = Memo
 
-    user = factory.SubFactory(UserFactory)
-    title = factory.Sequence(lambda n: f'メモ{n}')
-    memo_type = factory.SubFactory(
+    user = declarations.SubFactory(UserFactory)
+    title = _numbered("メモ{}")
+    memo_type = declarations.SubFactory(
         MemoTypeFactory,
-        user=factory.SelfAttribute('..user'),
+        user=declarations.SelfAttribute("..user"),
     )
-    content = ''
+    content = ""
 
 
-class ShoppingItemFactory(DjangoModelFactory):
+class ShoppingItemFactory(DjangoModelFactory[ShoppingItem]):
     """ShoppingItem ファクトリ。デフォルトは一回限り・在庫不足状態。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = ShoppingItem
 
-    user = factory.SubFactory(UserFactory)
-    title = factory.Sequence(lambda n: f'商品{n}')
-    frequency = 'one_time'
+    user = declarations.SubFactory(UserFactory)
+    title = _numbered("商品{}")
+    frequency = "one_time"
     remaining_count = 0
     threshold_count = 0
 
 
-class ContactMessageFactory(DjangoModelFactory):
+class ContactMessageFactory(DjangoModelFactory[ContactMessage]):
     """ContactMessage ファクトリ。"""
 
-    class Meta:
+    class Meta(FactoryOptions):
         model = ContactMessage
 
-    user = factory.SubFactory(UserFactory)
-    inquiry_type = 'question'
-    subject = factory.Sequence(lambda n: f'件名{n}')
-    message = 'テストメッセージ'
+    user = declarations.SubFactory(UserFactory)
+    inquiry_type = "question"
+    subject = _numbered("件名{}")
+    message = "テストメッセージ"

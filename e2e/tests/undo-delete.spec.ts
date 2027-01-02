@@ -28,7 +28,7 @@ test.describe("削除のUndoトースト", () => {
       const cards = Array.from(document.querySelectorAll<HTMLElement>("#kanbanBoard .kanban-task-card"));
       const card = cards.find((c) => c.textContent?.includes(t));
       if (card) {
-        (window as unknown as { deleteTask: (id: string) => void }).deleteTask(card.dataset["localId"] ?? "");
+        window.deleteTask(card.dataset["localId"] ?? "");
       }
     }, title);
   }

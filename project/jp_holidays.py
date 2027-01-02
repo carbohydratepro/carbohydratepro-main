@@ -79,6 +79,7 @@ def holidays_in_year(year: int) -> frozenset[date]:
 
 
 def is_holiday(day: date) -> bool:
+    """対象日が日本の祝日に該当するか確認する。"""
     return day in holidays_in_year(day.year)
 
 

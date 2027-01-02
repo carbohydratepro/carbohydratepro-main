@@ -14,6 +14,14 @@ import {
   uniqueName,
 } from "../fixtures/http";
 
+function createdRecord(value: unknown): { id: number } {
+  if (!value || typeof value !== "object" || !("id" in value)
+    || typeof value.id !== "number" || !Number.isSafeInteger(value.id) || value.id < 1) {
+    throw new Error("登録結果に有効なIDがありません。");
+  }
+  return { id: value.id };
+}
+
 test.describe("主要CRUDとAPI", () => {
   test.beforeEach(async ({ page }) => {
     await login(page, getCredentialsOrSkip());
@@ -107,10 +115,14 @@ test.describe("主要CRUDとAPI", () => {
     // 新規ユーザーで単独実行した場合も、最後のセットを削除しないよう先に初期化する。
     const initialSets = await page.request.get("/carbohydratepro/tasks/board/api/sets/");
     expect(initialSets.ok()).toBeTruthy();
-    expect((await initialSets.json()).sets.length).toBeGreaterThan(0);
+    const initial: unknown = await initialSets.json();
+    if (!initial || typeof initial !== "object" || !("sets" in initial) || !Array.isArray(initial.sets)) {
+      throw new Error("セット一覧の応答が不正です。");
+    }
+    expect(initial.sets.length).toBeGreaterThan(0);
     const setName = uniqueName("転記先");
     const set = await postJson(page, "/carbohydratepro/tasks/board/api/sets/", { name: setName });
-    const setId = (await set.json()).id;
+    const setId = createdRecord(await set.json()).id;
     await page.locator("[data-task-id]", { hasText: title }).first().click();
     const edit = page.locator("#editTaskModal");
     await edit.getByText("ToDoリストにコピー").click();
@@ -241,7 +253,7 @@ test.describe("主要CRUDとAPI", () => {
 
     const createdSet = await postJson(page, "/carbohydratepro/tasks/board/api/sets/", { name: setName });
     expect(createdSet.status()).toBe(201);
-    const setBody = await createdSet.json();
+    const setBody = createdRecord(await createdSet.json());
 
     const createdTask = await postJson(page, "/carbohydratepro/tasks/board/api/", {
       title: taskTitle,
@@ -249,7 +261,7 @@ test.describe("主要CRUDとAPI", () => {
       set_id: setBody.id,
     });
     expect(createdTask.status()).toBe(201);
-    const taskBody = await createdTask.json();
+    const taskBody = createdRecord(await createdTask.json());
 
     const updatedTask = await putJson(page, `/carbohydratepro/tasks/board/api/${taskBody.id}/`, {
       title: `${taskTitle}-updated`,

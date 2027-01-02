@@ -37,7 +37,7 @@
     <label hidden>日付<input disabled required type="date" name="day" min="1900-01-01" max="9998-12-31"></label>
     <label hidden>開始時刻（空欄で終日）<input disabled type="time" name="start"></label>
     <label hidden>金額（円）<input disabled required type="number" min="1" max="99999999" name="amount" inputmode="numeric"></label>
-    <button class="primary">下書きに追加</button>
+    <button type="submit" class="primary">下書きに追加</button>
   </form>
   <section id="pending" hidden>
     <b>この画面の下書き</b><div id="rows"></div>
@@ -47,8 +47,8 @@
       <label>カテゴリ<select id="category"></select></label>
       <label>支払方法<select id="payment"></select></label>
     </div>
-    <button class="primary" id="send">接続を確認</button>
-    <a href="/login/" id="sign" target="_blank" rel="noopener noreferrer" hidden>別タブでログイン</a>
+    <button type="button" class="primary" id="send">接続を確認</button>
+    <a href="{% url 'login' %}" id="sign" target="_blank" rel="noopener noreferrer" hidden>別タブでログイン</a>
   </section>
-  <button id="back">再読み込み</button>
+  <button type="button" id="back">再読み込み</button>
 </main></body></html>

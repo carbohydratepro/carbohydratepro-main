@@ -21,7 +21,7 @@
         <div class="card-body">
             <p class="text-muted small mb-1">送信者: {{ contact.user.email }} ({{ contact.user.username }})</p>
             <hr>
-            <div style="white-space: pre-wrap;">{{ contact.message }}</div>
+            <div class="ui-preserve-lines">{{ contact.message }}</div>
         </div>
     </div>
 
@@ -32,7 +32,7 @@
             <i class="fas fa-reply"></i> 返信済み（{{ contact.admin_reply_at|date:"Y/m/d H:i" }}）
         </div>
         <div class="card-body">
-            <div style="white-space: pre-wrap;">{{ contact.admin_reply }}</div>
+            <div class="ui-preserve-lines">{{ contact.admin_reply }}</div>
         </div>
     </div>
     {% endif %}

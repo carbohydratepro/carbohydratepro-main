@@ -1,7 +1,7 @@
 (() => {
     const box = document.querySelector<HTMLElement>('[data-webauthn]');
     if (!box) return;
-    const message = box.querySelector<HTMLElement>('[role=status]')!;
+    const message = box.querySelector<HTMLElement>('[role=status]');
     const keys = PublicKeyCredentialSafe();
     function PublicKeyCredentialSafe() {
         return window.PublicKeyCredential as typeof PublicKeyCredential & {
@@ -9,11 +9,14 @@
             parseRequestOptionsFromJSON?: (value: unknown) => PublicKeyCredentialRequestOptions;
         };
     }
-    const button = box.querySelector<HTMLButtonElement>('[data-passkey-op]')!;
+    const button = box.querySelector<HTMLButtonElement>('[data-passkey-op]');
+    const endpoint = box.dataset.webauthn;
+    if (!button || !message || !endpoint) return;
     const password = box.querySelector<HTMLInputElement>('[name=key-password]');
     const post = async (op: string, fields: Record<string,string>) => {
-        const token = document.querySelector<HTMLInputElement>('[name=csrfmiddlewaretoken]')!;
-        const res = await fetch(box.dataset.webauthn!, {
+        const token = document.querySelector<HTMLInputElement>('[name=csrfmiddlewaretoken]');
+        if (!token?.value) throw new Error('Missing form token');
+        const res = await fetch(endpoint, {
             method:'POST', mode:'same-origin', redirect:'error', cache:'no-store',
             headers:{'X-CSRFToken':token.value}, body:new URLSearchParams({op,owner:box.dataset.owner || '',...fields})
         });
@@ -28,7 +31,8 @@
         if (password && !password.reportValidity()) return;
         button.disabled = true;
         try {
-            const op = button.dataset.passkeyOp!;
+            const op = button.dataset.passkeyOp;
+            if (op !== 'register' && op !== 'verify' && op !== 'signin') throw new Error('Invalid operation');
             message.textContent = '端末で本人確認してください。';
             const data = await post(op,{password:password?.value || ''});
             if (password) password.value = '';

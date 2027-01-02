@@ -1,7 +1,8 @@
+"""料理一覧の検索と並べ替え。"""
+
 from __future__ import annotations
 
-from typing import Any
-
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Count, Max, Q, QuerySet, Sum
 from django.db.models.functions import Coalesce
 
@@ -15,7 +16,10 @@ SORT_OPTIONS = {
 }
 
 
-def get_cooking_dishes(user: Any, search: str = "", sort: str = "recent") -> QuerySet[CookingDish]:
+def get_cooking_dishes(
+    user: AbstractBaseUser, search: str = "", sort: str = "recent"
+) -> QuerySet[CookingDish]:
+    """利用者の料理を検索条件と並び順で絞り込む。"""
     dishes = CookingDish.objects.filter(user=user).annotate(
         cooked_count=Coalesce(Sum("histories__count"), 0),
         last_cooked_on=Max("histories__cooked_on"),

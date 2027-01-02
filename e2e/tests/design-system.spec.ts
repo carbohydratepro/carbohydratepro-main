@@ -29,9 +29,7 @@ for (const touch of [false, true]) {
 
 async function chartIds(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const chartApi = (window as unknown as {
-      Chart: { instances: Record<string, { canvas: HTMLCanvasElement }> };
-    }).Chart;
+    const chartApi = window.Chart;
     return Object.values(chartApi.instances).map(chart => chart.canvas.id).sort();
   });
 }
@@ -79,20 +77,20 @@ test("E2E-UI-004 家計簿は表示するグラフだけ生成し再展開で再
   await expect(page.locator("#dailyExpenseChartPanel")).toHaveClass(/show/);
   await expect.poll(() => chartIds(page)).toEqual(["categoryPieChart", "expenseBarChartMobile"]);
   const chartIdentity = await page.locator("#expenseBarChartMobile").evaluate(canvas => {
-    const chartApi = (window as unknown as {
-      Chart: { getChart(canvas: HTMLCanvasElement): { id: string } };
-    }).Chart;
-    return chartApi.getChart(canvas as HTMLCanvasElement).id;
+    const chartApi = window.Chart;
+    const chart = chartApi.getChart(canvas as HTMLCanvasElement);
+    if (!chart) throw new Error("グラフがありません。");
+    return chart.id;
   });
   await toggle.click();
   await expect(page.locator("#dailyExpenseChartPanel")).toBeHidden();
   await toggle.click();
   await expect(page.locator("#dailyExpenseChartPanel")).toHaveClass(/show/);
   expect(await page.locator("#expenseBarChartMobile").evaluate(canvas => {
-    const chartApi = (window as unknown as {
-      Chart: { getChart(canvas: HTMLCanvasElement): { id: string } };
-    }).Chart;
-    return chartApi.getChart(canvas as HTMLCanvasElement).id;
+    const chartApi = window.Chart;
+    const chart = chartApi.getChart(canvas as HTMLCanvasElement);
+    if (!chart) throw new Error("グラフがありません。");
+    return chart.id;
   })).toBe(chartIdentity);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -104,13 +102,9 @@ test("E2E-UI-004 家計簿は表示するグラフだけ生成し再展開で再
   await page.getByRole("button", { name: "日別収支推移", exact: true }).click();
   await expect.poll(async () => (await chartIds(page)).includes("balanceLineChartMobile")).toBeTruthy();
   const line = await page.locator("#balanceLineChartMobile").evaluate(canvas => {
-    const chartApi = (window as unknown as {
-      Chart: { getChart(canvas: HTMLCanvasElement): {
-        data: { labels: string[]; datasets: Array<{ data: number[] }> };
-        options: { animation: unknown };
-      } };
-    }).Chart;
+    const chartApi = window.Chart;
     const chart = chartApi.getChart(canvas as HTMLCanvasElement);
+    if (!chart) throw new Error("グラフがありません。");
     return { labels: chart.data.labels.length, points: chart.data.datasets[0].data.length, animation: chart.options.animation };
   });
   expect(line.points).toBe(line.labels);
@@ -122,13 +116,9 @@ test("E2E-UI-005 記録がない月の収支グラフも有限の目盛りで表
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/demo/expenses/?view_mode=month&target_date=2027-01");
   const scale = await page.locator("#balanceLineChart").evaluate(canvas => {
-    const chartApi = (window as unknown as {
-      Chart: { getChart(canvas: HTMLCanvasElement): {
-        data: { datasets: Array<{ data: number[] }> };
-        options: { scales: { y: { min: number; max: number; ticks: { stepSize: number } } } };
-      } };
-    }).Chart;
+    const chartApi = window.Chart;
     const chart = chartApi.getChart(canvas as HTMLCanvasElement);
+    if (!chart) throw new Error("グラフがありません。");
     const y = chart.options.scales.y;
     return { values: chart.data.datasets[0].data, min: y.min, max: y.max, step: y.ticks.stepSize };
   });
@@ -271,5 +261,23 @@ test("E2E-UI-021 金額とホームの列数を本文の幅に合わせる", asy
     });
     expect(fits, String(width)).toBe(true);
     await expectNoHorizontalOverflow(page);
+  }
+});
+
+test("E2E-UI-022 予定と習慣の色をデータに合わせて表示する", async ({ page }) => {
+  // Spec: docs/e2e/release-test-spec.md#e2e-ui-022
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 820 });
+    for (const path of ["/demo/tasks/", "/demo/habits/"]) {
+      await page.goto(path);
+      const samples = page.locator("main [data-ui-color]");
+      await expect(samples.first()).toBeAttached();
+      const errors = await samples.evaluateAll(nodes => nodes.filter(node => {
+        const sample = document.createElement("span");
+        sample.style.backgroundColor = node.getAttribute("data-ui-color") ?? "";
+        return !sample.style.backgroundColor || getComputedStyle(node).backgroundColor !== sample.style.backgroundColor;
+      }).map(node => node.className));
+      expect(errors).toEqual([]);
+    }
   }
 });

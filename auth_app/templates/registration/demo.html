@@ -94,6 +94,43 @@
   background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.95));
   display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
 }
+.sample-accent { color:#764ba2; }
+.sample-badge-green { background:#20c997;color:#fff; }
+.sample-badge-orange { background:#fd7e14;color:#fff; }
+.sample-badge-pink { background:#e83e8c;color:#fff; }
+.sample-badge-purple { background:#6f42c1;color:#fff; }
+.sample-board { gap:10px;overflow-x:auto; }
+.sample-caption { font-size:0.68rem; }
+.sample-checkmark { width:16px; }
+.sample-complete { opacity:0.6; }
+.sample-detail { font-size:0.78rem; }
+.sample-dot { font-size:0.6rem; }
+.sample-gap { gap:8px; }
+.sample-gray { background:#6c757d; }
+.sample-green { background:#20c997; }
+.sample-hint { color:#6c757d;font-size:0.75rem; }
+.sample-in-progress { border-left:3px solid #007bff; }
+.sample-item-count { color:#aaa;font-size:0.7rem;margin-left:auto; }
+.sample-item-done { flex:1;font-size:0.88rem;text-decoration:line-through; }
+.sample-item-title { flex:1;font-size:0.88rem; }
+.sample-label-gray { background:#6c757d22;color:#6c757d; }
+.sample-label-green { background:#20c99722;color:#20c997; }
+.sample-label-orange { background:#fd7e1422;color:#fd7e14; }
+.sample-label-pink { background:#e83e8c22;color:#e83e8c; }
+.sample-label-purple { background:#6f42c122;color:#6f42c1; }
+.sample-label-red { background:#dc354522;color:#dc3545; }
+.sample-label-yellow { background:#ffc10722;color:#856404; }
+.sample-legend { color:#6c757d;font-size:0.72rem;gap:4px; }
+.sample-orange { background:#fd7e14; }
+.sample-pink { background:#e83e8c; }
+.sample-purple { background:#6f42c1; }
+.sample-red { background:#dc3545; }
+.sample-share-dining { background:#f28e2b;border-radius:4px;height:12px;width:35%; }
+.sample-share-food { background:#4e79a7;border-radius:4px;height:12px;width:55%; }
+.sample-share-other { background:#e15759;border-radius:4px;height:12px;width:10%; }
+.sample-small { font-size:0.7rem; }
+.sample-success { background:#28a745; }
+.sample-yellow { background:#ffc107; }
 </style>
 {% endblock %}
 {% block content %}
@@ -151,16 +188,16 @@
   <div class="card mb-3">
     <div class="card-header py-2 small"><i class="fas fa-chart-pie"></i> 支出内訳（変動費・固定費・特別費）</div>
     <div class="card-body py-2">
-      <div class="d-flex align-items-center mb-1" style="gap:8px;">
-        <div style="height:12px; width:55%; background:#4e79a7; border-radius:4px;"></div>
+      <div class="sample-gap d-flex align-items-center mb-1">
+        <div class="sample-share-food"></div>
         <span class="small text-muted">変動費 ¥84,320 (55%)</span>
       </div>
-      <div class="d-flex align-items-center mb-1" style="gap:8px;">
-        <div style="height:12px; width:35%; background:#f28e2b; border-radius:4px;"></div>
+      <div class="sample-gap d-flex align-items-center mb-1">
+        <div class="sample-share-dining"></div>
         <span class="small text-muted">固定費 ¥54,000 (35%)</span>
       </div>
-      <div class="d-flex align-items-center" style="gap:8px;">
-        <div style="height:12px; width:10%; background:#e15759; border-radius:4px;"></div>
+      <div class="sample-gap d-flex align-items-center">
+        <div class="sample-share-other"></div>
         <span class="small text-muted">特別費 ¥16,000 (10%)</span>
       </div>
     </div>
@@ -196,21 +233,21 @@
   <h6 class="text-muted mb-2"><i class="fas fa-calendar-day"></i> 本日のタスク（3/27）</h6>
   <div class="mb-3">
     <div class="task-item task-priority-high">
-      <span class="task-dot" style="background:#dc3545;"></span>
-      <span style="font-size:0.88rem; flex:1;">週次レポートの作成</span>
-      <span class="task-label-badge" style="background:#dc354522; color:#dc3545;">高</span>
+      <span class="sample-red task-dot"></span>
+      <span class="sample-item-title">週次レポートの作成</span>
+      <span class="sample-label-red task-label-badge">高</span>
       <span class="badge badge-secondary badge-sm small">進行中</span>
     </div>
     <div class="task-item task-priority-medium">
-      <span class="task-dot" style="background:#ffc107;"></span>
-      <span style="font-size:0.88rem; flex:1;">歯医者の予約確認</span>
-      <span class="task-label-badge" style="background:#ffc10722; color:#856404;">中</span>
+      <span class="sample-yellow task-dot"></span>
+      <span class="sample-item-title">歯医者の予約確認</span>
+      <span class="sample-label-yellow task-label-badge">中</span>
       <span class="badge badge-light small">未着手</span>
     </div>
-    <div class="task-item task-priority-low" style="opacity:0.6;">
-      <span class="task-dot" style="background:#6c757d;"></span>
-      <span style="font-size:0.88rem; flex:1; text-decoration:line-through;">メール返信</span>
-      <span class="task-label-badge" style="background:#6c757d22; color:#6c757d;">低</span>
+    <div class="sample-complete task-item task-priority-low">
+      <span class="sample-gray task-dot"></span>
+      <span class="sample-item-done">メール返信</span>
+      <span class="sample-label-gray task-label-badge">低</span>
       <span class="badge badge-success small">完了</span>
     </div>
   </div>
@@ -219,27 +256,27 @@
   <h6 class="text-muted mb-2"><i class="fas fa-calendar-week"></i> 今週の予定</h6>
   <div class="card mb-3">
     <div class="card-body p-2">
-      <div class="row text-center" style="font-size:0.78rem;">
+      <div class="sample-detail row text-center">
         {% for day in "月火水木金土日" %}
         <div class="col">{{ day }}</div>
         {% endfor %}
       </div>
-      <div class="row text-center" style="font-size:0.78rem;">
+      <div class="sample-detail row text-center">
         <div class="col text-muted">23</div>
         <div class="col text-muted">24</div>
         <div class="col text-muted">25</div>
         <div class="col text-muted">26</div>
-        <div class="col font-weight-bold" style="color:#764ba2;">27</div>
+        <div class="sample-accent col font-weight-bold">27</div>
         <div class="col">28</div>
         <div class="col">29</div>
       </div>
-      <div class="row text-center mt-1" style="font-size:0.68rem;">
+      <div class="sample-caption row text-center mt-1">
         <div class="col"></div>
-        <div class="col"><span class="badge badge-primary" style="font-size:0.6rem;">2</span></div>
-        <div class="col"><span class="badge badge-success" style="font-size:0.6rem;">1</span></div>
+        <div class="col"><span class="sample-dot badge badge-primary">2</span></div>
+        <div class="col"><span class="sample-dot badge badge-success">1</span></div>
         <div class="col"></div>
-        <div class="col"><span class="badge badge-danger" style="font-size:0.6rem;">3</span></div>
-        <div class="col"><span class="badge badge-secondary" style="font-size:0.6rem;">1</span></div>
+        <div class="col"><span class="sample-dot badge badge-danger">3</span></div>
+        <div class="col"><span class="sample-dot badge badge-secondary">1</span></div>
         <div class="col"></div>
       </div>
     </div>
@@ -249,28 +286,28 @@
   <h6 class="text-muted mb-2"><i class="fas fa-tags"></i> ラベル別タスク</h6>
   <div class="demo-overlay-wrap">
     <div class="task-item task-priority-high">
-      <span class="task-dot" style="background:#e83e8c;"></span>
-      <span style="font-size:0.88rem; flex:1;">企画書の最終確認</span>
-      <span class="task-label-badge" style="background:#e83e8c22; color:#e83e8c;">仕事</span>
-      <span style="font-size:0.75rem; color:#6c757d;">3/28</span>
+      <span class="sample-pink task-dot"></span>
+      <span class="sample-item-title">企画書の最終確認</span>
+      <span class="sample-label-pink task-label-badge">仕事</span>
+      <span class="sample-hint">3/28</span>
     </div>
     <div class="task-item task-priority-medium">
-      <span class="task-dot" style="background:#20c997;"></span>
-      <span style="font-size:0.88rem; flex:1;">ジムに行く（毎週）</span>
-      <span class="task-label-badge" style="background:#20c99722; color:#20c997;">健康</span>
-      <span style="font-size:0.75rem; color:#6c757d;">毎週</span>
+      <span class="sample-green task-dot"></span>
+      <span class="sample-item-title">ジムに行く（毎週）</span>
+      <span class="sample-label-green task-label-badge">健康</span>
+      <span class="sample-hint">毎週</span>
     </div>
     <div class="task-item task-priority-low">
-      <span class="task-dot" style="background:#fd7e14;"></span>
-      <span style="font-size:0.88rem; flex:1;">読書：30分</span>
-      <span class="task-label-badge" style="background:#fd7e1422; color:#fd7e14;">学習</span>
-      <span style="font-size:0.75rem; color:#6c757d;">毎日</span>
+      <span class="sample-orange task-dot"></span>
+      <span class="sample-item-title">読書：30分</span>
+      <span class="sample-label-orange task-label-badge">学習</span>
+      <span class="sample-hint">毎日</span>
     </div>
     <div class="task-item task-priority-low">
-      <span class="task-dot" style="background:#6f42c1;"></span>
-      <span style="font-size:0.88rem; flex:1;">家の掃除</span>
-      <span class="task-label-badge" style="background:#6f42c122; color:#6f42c1;">家事</span>
-      <span style="font-size:0.75rem; color:#6c757d;">3/30</span>
+      <span class="sample-purple task-dot"></span>
+      <span class="sample-item-title">家の掃除</span>
+      <span class="sample-label-purple task-label-badge">家事</span>
+      <span class="sample-hint">3/30</span>
     </div>
     <div class="demo-overlay"></div>
   </div>
@@ -285,27 +322,27 @@
   <h6 class="text-muted mb-2">今日の習慣</h6>
   <div class="mb-3">
     <div class="habit-card-demo done">
-      <span class="habit-dot" style="background:#28a745;"></span>
+      <span class="sample-success habit-dot"></span>
       <span class="habit-name">朝のランニング <small class="text-muted">（毎日・係数5）</small></span>
       <i class="fas fa-check-circle habit-check"></i>
     </div>
     <div class="habit-card-demo done">
-      <span class="habit-dot" style="background:#28a745;"></span>
+      <span class="sample-success habit-dot"></span>
       <span class="habit-name">読書30分 <small class="text-muted">（毎日・係数3）</small></span>
       <i class="fas fa-check-circle habit-check"></i>
     </div>
     <div class="habit-card-demo">
-      <span class="habit-dot" style="background:#28a745;"></span>
+      <span class="sample-success habit-dot"></span>
       <span class="habit-name">筋トレ <small class="text-muted">（週3回・係数8）</small></span>
       <i class="fas fa-circle habit-uncheck fa-lg"></i>
     </div>
     <div class="habit-card-demo">
-      <span class="habit-dot" style="background:#dc3545;"></span>
+      <span class="sample-red habit-dot"></span>
       <span class="habit-name">スマホ使用2時間以内 <small class="text-muted">（毎日・係数4）</small></span>
       <i class="fas fa-circle habit-uncheck fa-lg"></i>
     </div>
     <div class="habit-card-demo done">
-      <span class="habit-dot" style="background:#dc3545;"></span>
+      <span class="sample-red habit-dot"></span>
       <span class="habit-name">お菓子を食べない <small class="text-muted">（毎日・係数6）</small></span>
       <i class="fas fa-check-circle habit-check"></i>
     </div>
@@ -321,7 +358,7 @@
           <div class="heatmap-cell heatmap-{{ i }}"></div>
         {% endfor %}
       </div>
-      <div class="d-flex align-items-center mt-2" style="gap:4px; font-size:0.72rem; color:#6c757d;">
+      <div class="sample-legend d-flex align-items-center mt-2">
         少ない
         <div class="heatmap-cell heatmap-0"></div>
         <div class="heatmap-cell heatmap-1"></div>
@@ -336,7 +373,7 @@
   <!-- 週ビュー -->
   <h6 class="text-muted mb-2"><i class="fas fa-calendar-week"></i> 今週の達成状況</h6>
   <div class="table-responsive">
-    <table class="table table-sm text-center small bg-white" style="font-size:0.78rem;">
+    <table class="sample-detail table table-sm text-center small bg-white">
       <thead>
         <tr>
           <th class="text-left">習慣</th>
@@ -387,43 +424,43 @@
 
   <div class="mb-2">
     <span class="badge badge-light mr-1">全て</span>
-    <span class="badge" style="background:#6f42c1; color:#fff;" class="mr-1">仕事</span>
-    <span class="badge mr-1" style="background:#20c997; color:#fff;">アイデア</span>
-    <span class="badge mr-1" style="background:#fd7e14; color:#fff;">学習</span>
-    <span class="badge mr-1" style="background:#e83e8c; color:#fff;">プライベート</span>
+    <span class="sample-badge-purple badge mr-1">仕事</span>
+    <span class="sample-badge-green badge mr-1">アイデア</span>
+    <span class="sample-badge-orange badge mr-1">学習</span>
+    <span class="sample-badge-pink badge mr-1">プライベート</span>
   </div>
 
   <div class="demo-overlay-wrap mt-2">
     <div class="memo-card-demo">
       <div class="d-flex align-items-center mb-1">
-        <span class="memo-type-badge" style="background:#6f42c122; color:#6f42c1;">仕事</span>
-        <i class="fas fa-star text-warning" style="font-size:0.7rem;"></i>
-        <span style="font-size:0.7rem; color:#aaa; margin-left:auto;">2026/03/26</span>
+        <span class="sample-label-purple memo-type-badge">仕事</span>
+        <i class="sample-small fas fa-star text-warning"></i>
+        <span class="sample-item-count">2026/03/26</span>
       </div>
       <div class="memo-title">Q1振り返りと次期目標</div>
       <div class="memo-body">- 売上目標：達成率108%<br>- 次期はマーケット拡大に注力...</div>
     </div>
     <div class="memo-card-demo">
       <div class="d-flex align-items-center mb-1">
-        <span class="memo-type-badge" style="background:#20c99722; color:#20c997;">アイデア</span>
-        <span style="font-size:0.7rem; color:#aaa; margin-left:auto;">2026/03/24</span>
+        <span class="sample-label-green memo-type-badge">アイデア</span>
+        <span class="sample-item-count">2026/03/24</span>
       </div>
       <div class="memo-title">新しいルーティンのアイデア</div>
       <div class="memo-body">朝6時起床 → ストレッチ10分 → ランニング → シャワー → 読書...</div>
     </div>
     <div class="memo-card-demo">
       <div class="d-flex align-items-center mb-1">
-        <span class="memo-type-badge" style="background:#fd7e1422; color:#fd7e14;">学習</span>
-        <span style="font-size:0.7rem; color:#aaa; margin-left:auto;">2026/03/20</span>
+        <span class="sample-label-orange memo-type-badge">学習</span>
+        <span class="sample-item-count">2026/03/20</span>
       </div>
       <div class="memo-title">Python学習メモ</div>
       <div class="memo-body">## デコレータ<br>`@property` を使うと getter/setter をシンプルに書ける...</div>
     </div>
     <div class="memo-card-demo">
       <div class="d-flex align-items-center mb-1">
-        <span class="memo-type-badge" style="background:#e83e8c22; color:#e83e8c;">プライベート</span>
-        <i class="fas fa-star text-warning" style="font-size:0.7rem;"></i>
-        <span style="font-size:0.7rem; color:#aaa; margin-left:auto;">2026/03/15</span>
+        <span class="sample-label-pink memo-type-badge">プライベート</span>
+        <i class="sample-small fas fa-star text-warning"></i>
+        <span class="sample-item-count">2026/03/15</span>
       </div>
       <div class="memo-title">旅行計画（京都・大阪）</div>
       <div class="memo-body">4月上旬予定。新幹線は早割で購入済み。ホテルは要予約...</div>
@@ -441,18 +478,18 @@
   <h6 class="text-muted mb-2">要補充（残量が少ないもの）</h6>
   <div class="mb-3">
     <div class="shop-item">
-      <i class="fas fa-exclamation-circle text-danger" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">牛乳</span>
+      <i class="sample-checkmark fas fa-exclamation-circle text-danger"></i>
+      <span class="sample-item-title">牛乳</span>
       <span class="shop-count warn">残 0 / 2</span>
     </div>
     <div class="shop-item">
-      <i class="fas fa-exclamation-circle text-warning" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">卵（10個入り）</span>
+      <i class="sample-checkmark fas fa-exclamation-circle text-warning"></i>
+      <span class="sample-item-title">卵（10個入り）</span>
       <span class="shop-count warn">残 1 / 2</span>
     </div>
     <div class="shop-item">
-      <i class="fas fa-exclamation-circle text-warning" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">シャンプー</span>
+      <i class="sample-checkmark fas fa-exclamation-circle text-warning"></i>
+      <span class="sample-item-title">シャンプー</span>
       <span class="shop-count warn">残 1 / 1</span>
     </div>
   </div>
@@ -461,33 +498,33 @@
   <div class="mb-3">
     <div class="shop-item">
       <input type="checkbox" disabled class="mr-1">
-      <span style="flex:1; font-size:0.88rem;">ケーキ（誕生日用）</span>
+      <span class="sample-item-title">ケーキ（誕生日用）</span>
     </div>
     <div class="shop-item">
       <input type="checkbox" disabled class="mr-1">
-      <span style="flex:1; font-size:0.88rem;">電池（単3×4本）</span>
+      <span class="sample-item-title">電池（単3×4本）</span>
     </div>
     <div class="shop-item checked">
       <input type="checkbox" checked disabled class="mr-1">
-      <span style="flex:1; font-size:0.88rem; text-decoration:line-through;">ノート（A5）</span>
+      <span class="sample-item-done">ノート（A5）</span>
     </div>
   </div>
 
   <h6 class="text-muted mb-2">定期ストック</h6>
   <div class="demo-overlay-wrap">
     <div class="shop-item">
-      <i class="fas fa-check-circle text-success" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">米（5kg）</span>
+      <i class="sample-checkmark fas fa-check-circle text-success"></i>
+      <span class="sample-item-title">米（5kg）</span>
       <span class="shop-count">残 3 / 2</span>
     </div>
     <div class="shop-item">
-      <i class="fas fa-check-circle text-success" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">洗剤（液体）</span>
+      <i class="sample-checkmark fas fa-check-circle text-success"></i>
+      <span class="sample-item-title">洗剤（液体）</span>
       <span class="shop-count">残 2 / 1</span>
     </div>
     <div class="shop-item">
-      <i class="fas fa-check-circle text-success" style="width:16px;"></i>
-      <span style="flex:1; font-size:0.88rem;">トイレットペーパー（12ロール）</span>
+      <i class="sample-checkmark fas fa-check-circle text-success"></i>
+      <span class="sample-item-title">トイレットペーパー（12ロール）</span>
       <span class="shop-count">残 4 / 2</span>
     </div>
     <div class="demo-overlay"></div>
@@ -501,24 +538,24 @@
   <h5 class="mb-3"><i class="fas fa-columns text-secondary"></i> ToDoリスト（カンバンボード）</h5>
   <p class="text-muted small mb-3">Todo / 進行中 / 完了 の3列でタスクを素早く管理できます。</p>
 
-  <div class="d-flex" style="gap:10px; overflow-x:auto;">
+  <div class="sample-board d-flex">
     <div class="kanban-col">
-      <div class="kanban-col-title"><i class="fas fa-circle text-secondary" style="font-size:0.6rem;"></i> Todo <span class="badge badge-secondary badge-sm" style="font-size:0.7rem;">3</span></div>
+      <div class="kanban-col-title"><i class="sample-dot fas fa-circle text-secondary"></i> Todo <span class="sample-small badge badge-secondary badge-sm">3</span></div>
       <div class="kanban-item">資料のPDF化</div>
       <div class="kanban-item">ミーティング議事録まとめ</div>
       <div class="kanban-item">競合調査</div>
     </div>
     <div class="kanban-col">
-      <div class="kanban-col-title"><i class="fas fa-circle text-primary" style="font-size:0.6rem;"></i> 進行中 <span class="badge badge-primary badge-sm" style="font-size:0.7rem;">2</span></div>
-      <div class="kanban-item" style="border-left:3px solid #007bff;">ランディングページの修正</div>
-      <div class="kanban-item" style="border-left:3px solid #007bff;">バグ調査 #142</div>
+      <div class="kanban-col-title"><i class="sample-dot fas fa-circle text-primary"></i> 進行中 <span class="sample-small badge badge-primary badge-sm">2</span></div>
+      <div class="sample-in-progress kanban-item">ランディングページの修正</div>
+      <div class="sample-in-progress kanban-item">バグ調査 #142</div>
     </div>
     <div class="kanban-col">
-      <div class="kanban-col-title"><i class="fas fa-circle text-success" style="font-size:0.6rem;"></i> 完了 <span class="badge badge-success badge-sm" style="font-size:0.7rem;">4</span></div>
-      <div class="kanban-item" style="opacity:0.6;">週次レポート送付</div>
-      <div class="kanban-item" style="opacity:0.6;">デプロイ手順書の更新</div>
-      <div class="kanban-item" style="opacity:0.6;">コードレビュー #88</div>
-      <div class="kanban-item" style="opacity:0.6;">テストケース追加</div>
+      <div class="kanban-col-title"><i class="sample-dot fas fa-circle text-success"></i> 完了 <span class="sample-small badge badge-success badge-sm">4</span></div>
+      <div class="sample-complete kanban-item">週次レポート送付</div>
+      <div class="sample-complete kanban-item">デプロイ手順書の更新</div>
+      <div class="sample-complete kanban-item">コードレビュー #88</div>
+      <div class="sample-complete kanban-item">テストケース追加</div>
     </div>
   </div>
   <p class="text-muted small mt-2">※ 実際はドラッグ＆ドロップやスワイプでステータスを変更できます。</p>

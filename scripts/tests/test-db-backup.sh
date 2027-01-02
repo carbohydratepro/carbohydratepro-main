@@ -22,4 +22,4 @@ INSERT INTO recipe VALUES (21, 'cooking/21/fixture.jpg');
 CREATE TABLE empty_table (id serial primary key);
 SELECT setval('fixture_id_seq', 57, false);
 SQL
-FIXTURE_CONTAINER="$fixture" FIXTURE_IMAGE="$image" python3 scripts/tests/test-db-backup.py -v
+FIXTURE_CONTAINER="$fixture" FIXTURE_IMAGE="$image" python3 -m scripts.tests.test_db_backup -v

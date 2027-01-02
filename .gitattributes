@@ -1,0 +1,5 @@
+# Existing sources use both LF and CRLF. Keep Git's space and tab checks for either ending.
+*.py    whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.html  whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.ts    whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.json  whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

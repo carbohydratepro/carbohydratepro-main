@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from app.deletion import archive_and_delete
+from app.deletion import RestoreError, archive_and_delete, restore_deleted_item
 from app.expenses.models import RecurringPayment, Transaction
 from app.habit.models import Habit, HabitRecord
 from app.memo.models import Memo, MemoType
@@ -24,16 +24,42 @@ from tests.factories import (
 
 
 class TrashViewTest(TestCase):
+    """削除履歴の保持上限と利用者の分離を検証する。"""
+
     def setUp(self) -> None:
         self.user = UserFactory()
         self.client = Client()
         self.client.force_login(self.user)
 
+    def test_invalid_stored_relations_do_not_restore_a_partial_record(self) -> None:
+        """読み取り後に履歴が変わった場合も、ロック後の内容を検証する。"""
+        memo = MemoFactory(user=self.user, memo_type=MemoTypeFactory(user=self.user))
+        pk = memo.pk
+        history = archive_and_delete(memo, self.user)
+        original = history.payload
+        cases: tuple[dict[str, object], ...] = (
+            {"relations": {"memos": "not a list"}},
+            {"relations": {"memos": [{"pk": True, "fields": {}}]}},
+            {"object": {"pk": pk, "fields": []}},
+            {"version": True},
+        )
+        for invalid in cases:
+            with self.subTest(invalid=invalid):
+                DeletedItem.objects.filter(pk=history.pk).update(payload={**original, **invalid})
+                with self.assertRaises(RestoreError):
+                    restore_deleted_item(history, self.user)
+                self.assertFalse(Memo.objects.filter(pk=pk).exists())
+                self.assertTrue(DeletedItem.objects.filter(pk=history.pk).exists())
+        DeletedItem.objects.filter(pk=history.pk).update(payload=original)
+        self.assertEqual(restore_deleted_item(history, self.user).pk, pk)
+
     def test_trash_requires_login(self) -> None:
+        """ごみ箱にはログインを求める。"""
         response = Client().get(reverse("trash"))
         self.assertEqual(response.status_code, 302)
 
     def test_delete_and_restore_memo(self) -> None:
+        """削除済みメモを復元する。"""
         memo_type = MemoTypeFactory(user=self.user)
         memo = MemoFactory(
             user=self.user,
@@ -72,6 +98,7 @@ class TrashViewTest(TestCase):
         self.assertFalse(DeletedItem.objects.filter(pk=deleted_item.pk).exists())
 
     def test_only_latest_thirty_items_are_retained_per_user(self) -> None:
+        """各利用者の最新30件だけを残す。"""
         memo_type = MemoTypeFactory(user=self.user)
         other_user = UserFactory()
         other_memo = MemoFactory(user=other_user)
@@ -95,6 +122,7 @@ class TrashViewTest(TestCase):
         self.assertEqual(DeletedItem.objects.filter(user=other_user).count(), 1)
 
     def test_other_users_history_is_hidden_and_cannot_be_restored(self) -> None:
+        """他人の履歴を閲覧・復元させない。"""
         other_user = UserFactory()
         memo = MemoFactory(user=other_user, title="他人のメモ")
         deleted_item = archive_and_delete(memo, other_user)
@@ -109,6 +137,7 @@ class TrashViewTest(TestCase):
         self.assertTrue(DeletedItem.objects.filter(pk=deleted_item.pk).exists())
 
     def test_failed_restore_keeps_history(self) -> None:
+        """復元できないときは履歴を残す。"""
         memo_type = MemoType.objects.create(user=self.user, name="消える種別")
         memo = Memo.objects.create(user=self.user, memo_type=memo_type, title="復元待ち")
         memo_id = memo.pk
@@ -125,6 +154,8 @@ class TrashViewTest(TestCase):
 
 
 class RelatedDataRestoreTest(TestCase):
+    """復元時の関連データの整合性を検証する。"""
+
     def setUp(self) -> None:
         self.user = UserFactory()
         self.client = Client()
@@ -136,7 +167,28 @@ class RelatedDataRestoreTest(TestCase):
         )
         self.assertRedirects(response, reverse("trash"))
 
+    def test_invalid_child_rolls_back_the_parent_and_keeps_history(self) -> None:
+        """本体の書き戻し後に関連データで失敗した場合も、履歴から再試行できる。"""
+        habit = Habit.objects.create(user=self.user, title="散歩", frequency="daily")
+        habit_id = habit.pk
+        record = HabitRecord.objects.create(habit=habit, date=date(2026, 7, 24))
+        record_id = record.pk
+        history = archive_and_delete(habit, self.user)
+        original = history.payload
+        invalid = {"pk": record_id, "fields": {"unexpected_field": True}}
+        DeletedItem.objects.filter(pk=history.pk).update(
+            payload={**original, "relations": {"records": [invalid]}}
+        )
+        with self.assertRaises(RestoreError):
+            restore_deleted_item(history, self.user)
+        self.assertFalse(Habit.objects.filter(pk=habit_id).exists())
+        self.assertFalse(HabitRecord.objects.filter(pk=record_id).exists())
+        self.assertEqual(DeletedItem.objects.filter(pk=history.pk).update(payload=original), 1)
+        self.assertEqual(restore_deleted_item(history, self.user).pk, habit_id)
+        self.assertTrue(HabitRecord.objects.filter(pk=record_id, habit_id=habit_id).exists())
+
     def test_habit_records_are_restored_with_habit(self) -> None:
+        """習慣と達成記録を一緒に復元する。"""
         habit = Habit.objects.create(user=self.user, title="朝の運動", frequency="daily")
         record = HabitRecord.objects.create(habit=habit, date=date(2026, 7, 24), coefficient=3)
         habit_id = habit.pk
@@ -151,6 +203,7 @@ class RelatedDataRestoreTest(TestCase):
         self.assertEqual(restored_record.coefficient, 3)
 
     def test_transaction_foreign_keys_and_decimal_are_restored(self) -> None:
+        """取引の関連データと小数金額を復元する。"""
         transaction = TransactionFactory(
             user=self.user,
             amount=Decimal("1234.56"),
@@ -171,6 +224,7 @@ class RelatedDataRestoreTest(TestCase):
         self.assertEqual(restored.purpose_description, "復元する明細")
 
     def test_recurring_payment_array_fields_are_restored(self) -> None:
+        """定期支払いの曜日と日付を復元する。"""
         recurring = RecurringPaymentFactory(
             user=self.user,
             frequency="weekly",
@@ -188,6 +242,7 @@ class RelatedDataRestoreTest(TestCase):
         self.assertEqual(restored.days_of_month, [])
 
     def test_recurring_task_children_are_restored_with_parent(self) -> None:
+        """繰り返しの親予定と子予定をまとめて復元する。"""
         parent = Task.objects.create(
             user=self.user,
             title="繰り返し予定",
@@ -210,6 +265,7 @@ class RelatedDataRestoreTest(TestCase):
         self.assertEqual(restored_child.parent_task_id, parent_id)
 
     def test_temp_task_set_items_are_restored_with_set(self) -> None:
+        """ToDoセットと項目をまとめて復元する。"""
         task_set = TempTaskSet.objects.create(user=self.user, name="仕事")
         item = TempTaskItem.objects.create(
             user=self.user,
@@ -229,12 +285,15 @@ class RelatedDataRestoreTest(TestCase):
 
 
 class TrashDeletionEndpointTest(TestCase):
+    """削除APIが作成する復元履歴を検証する。"""
+
     def setUp(self) -> None:
         self.user = UserFactory()
         self.client = Client()
         self.client.force_login(self.user)
 
     def test_bulk_delete_creates_restorable_history(self) -> None:
+        """一括削除した項目にも履歴を作る。"""
         memo_type = MemoTypeFactory(user=self.user)
         memos = [MemoFactory(user=self.user, memo_type=memo_type) for _ in range(2)]
         ids = [memo.pk for memo in memos]
@@ -250,6 +309,7 @@ class TrashDeletionEndpointTest(TestCase):
         self.assertEqual(DeletedItem.objects.filter(user=self.user).count(), 2)
 
     def test_temp_task_delete_returns_restore_url_and_restores_via_json(self) -> None:
+        """ToDo削除後に返されたURLから復元する。"""
         task_set = TempTaskSet.objects.create(user=self.user, name="デフォルト")
         task = TempTaskItem.objects.create(
             user=self.user,
@@ -273,6 +333,7 @@ class TrashDeletionEndpointTest(TestCase):
         self.assertTrue(TempTaskItem.objects.filter(pk=task.pk, user=self.user).exists())
 
     def test_clear_checked_shopping_items_creates_history(self) -> None:
+        """購入済みの一括整理で履歴を残す。"""
         items = [
             ShoppingItem.objects.create(
                 user=self.user,

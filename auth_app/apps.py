@@ -1,9 +1,16 @@
+"""認証アプリの起動設定。"""
+
+from importlib import import_module
+
 from django.apps import AppConfig
 
 
 class AuthAppConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'auth_app'
+    """認証処理とシグナルの初期設定。"""
 
-    def ready(self):
-        import auth_app.signals
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "auth_app"
+
+    def ready(self) -> None:
+
+        import_module("auth_app.signals")

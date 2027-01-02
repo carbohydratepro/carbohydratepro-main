@@ -147,15 +147,8 @@ test.describe("デモモード", () => {
       && response.request().headers()["x-requested-with"] === "XMLHttpRequest",
     );
     await categoryChart.evaluate((canvas) => {
-      type BrowserChart = {
-        data: { labels: string[] };
-        options: {
-          onClick?: (event: unknown, elements: Array<{ index: number; datasetIndex: number }>) => void;
-        };
-      };
-      const chartApi = (window as unknown as {
-        Chart: { getChart: (target: HTMLCanvasElement) => BrowserChart | undefined };
-      }).Chart;
+
+      const chartApi = window.Chart;
       const chart = chartApi.getChart(canvas as HTMLCanvasElement);
       if (!chart?.options.onClick || chart.data.labels.length === 0) {
         throw new Error("デモカテゴリグラフの絞り込み操作を取得できません。");

@@ -21,7 +21,8 @@ async function refreshMemoExplorer(url = location.href, navigate = false, update
     const current = document.querySelector('[data-bulk-select-links]');
     if (!next || !current) throw new Error('load');
     for (const placeholder of next.querySelectorAll<HTMLElement>('template[data-existing]')) {
-        const id = placeholder.dataset.existing!;
+        const id = placeholder.dataset.existing;
+        if (!id) throw new Error('Invalid memo reference');
         const row = current.querySelector<HTMLElement>('[data-item-id="' + CSS.escape(id) + '"]');
         if (!row) return refreshMemoExplorer(url, navigate);
         placeholder.replaceWith(row.cloneNode(true));
@@ -51,15 +52,19 @@ async function openMemoDocument(url: string): Promise<void> {
         const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
         const content = parsed.querySelector('.memo-explorer');
         const modal = document.getElementById('memoExplorerModal');
-        if (!content || !modal) throw new Error('load');
+        const dialog = modal?.querySelector('.modal-dialog');
+        if (!content || !modal || !dialog) throw new Error('load');
         // 編集フォームが同じモーダル枠を使った後も閲覧用の枠を復元する。
-        modal.querySelector('.modal-dialog')!.innerHTML = '<div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="memoExplorerTitle"></h2><button type="button" class="close" data-dismiss="modal" aria-label="閉じる">&times;</button></div><div class="modal-body"></div></div>';
+        dialog.innerHTML = '<div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="memoExplorerTitle"></h2><button type="button" class="close" data-dismiss="modal" aria-label="閉じる">&times;</button></div><div class="modal-body"></div></div>';
         modal.setAttribute('aria-labelledby', 'memoExplorerTitle');
-        modal.querySelector('.modal-title')!.textContent = content.querySelector('h1')?.textContent ?? 'メモ';
+        const title = dialog.querySelector('.modal-title');
+        const body = dialog.querySelector('.modal-body');
+        if (!title || !body) throw new Error('load');
+        title.textContent = content.querySelector('h1')?.textContent ?? 'メモ';
         content.querySelector('h1')?.remove();
         content.querySelector('nav')?.remove();
         content.querySelector('a.btn-link')?.remove();
-        modal.querySelector('.modal-body')!.replaceChildren(...Array.from(content.children));
+        body.replaceChildren(...Array.from(content.children));
         setMarkdownMode(markdownEnabled);
         $(modal).one('hidden.bs.modal', () => {
             if (opener instanceof HTMLElement && opener.isConnected) opener.focus();

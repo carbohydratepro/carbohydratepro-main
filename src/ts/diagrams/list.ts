@@ -3,7 +3,7 @@ namespace Workspace {
     const search = field('search');
     search.oninput = () => {
         const s = search.value.trim().toLowerCase();
-        cards.forEach((c) => (c.hidden = !c.querySelector('a')!.textContent!.toLowerCase().includes(s)));
+        cards.forEach((c) => (c.hidden = !(c.querySelector('a')?.textContent ?? '').toLowerCase().includes(s)));
         el('empty').hidden = cards.some((c) => !c.hidden);
     };
     const ui = dialog('confirm'),
@@ -44,13 +44,15 @@ namespace Workspace {
         c.querySelectorAll('button').forEach(
             (btn) =>
                 (btn.onclick = () => {
-                    const op = btn.dataset.op,
-                        title = c.querySelector('a')!.textContent!;
+                    const link = c.querySelector('a');
+                    const op = btn.dataset.op;
+                    if (!link || (op !== 'rename' && op !== 'duplicate' && op !== 'delete')) return;
+                    const title = link.textContent ?? '';
                     name.value = title;
                     name.disabled = name.hidden = op !== 'rename';
                     el('preview').hidden = true;
                     confirmAction(
-                        btn.textContent!,
+                        btn.textContent ?? '',
                         op === 'rename'
                             ? '図の名前を入力してください。'
                             : '「' +
@@ -60,11 +62,12 @@ namespace Workspace {
                         op === 'delete' ? '削除' : op === 'rename' ? '変更' : '複製',
                         async () => {
                             const r = await request(
-                                c.querySelector('a')!.href + op + '/',
+                                link.href + op + '/',
                                 JSON.stringify(op === 'rename' ? { title: name.value.trim() } : {}),
                                 Number(c.dataset.revision),
+                                op === 'delete' ? 'delete' : 'save',
                             );
-                            if (op === 'duplicate') location.assign(r.url);
+                            if (op === 'duplicate' && 'url' in r) location.assign(r.url);
                             else location.reload();
                         },
                     );
@@ -101,7 +104,7 @@ namespace Workspace {
                     throw new Failure(400, 'UTF-8のWorkspaceファイルを指定してください。');
                 }
                 // 未検証の入力をブラウザーで解析しない。確認時も同じ原文を再検査する。
-                const doc = (await request(base + 'import/', raw)).preview;
+                const doc = (await request(base + 'import/', raw, undefined, 'preview')).preview;
                 name.hidden = name.disabled = true;
                 el('preview').hidden = false;
                 preview(el('preview'), doc);

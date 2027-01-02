@@ -9,11 +9,12 @@
 <select name="version" id="version" class="form-control">
 {% for row in versions %}<option value="{{ row.pk|unlocalize }}" {% if row.pk == entry.pk %}selected{% endif %}>{{ row.saved|date:"Y/m/d H:i:s" }} の直前（{{ forloop.counter }}版前）</option>{% endfor %}
 </select>
-<button class="btn btn-outline-primary">比較する</button>
+<button type="submit" class="btn btn-outline-primary">比較する</button>
 </form>
 <p>{{ summary }}</p>
 <div class="revision-compare">
-<section class="card card-body"><h2 class="h5">以前の版</h2><strong>{{ previous.title }}</strong>
+<section class="card card-body"><h2 class="h5">以前の版</h2>
+<strong>{{ previous.title }}</strong>
 {% if memo %}<pre>{{ previous.content }}</pre>{% else %}{{ previous|json_script:"old-drawing" }}<canvas data-source="old-drawing" width="960" height="680" aria-label="以前の図"></canvas>{% endif %}</section>
 <details class="card card-body" data-current-version><summary>現在の版</summary><strong>{{ current.title }}</strong>
 {% if memo %}<pre>{{ current.content }}</pre>{% else %}{{ current|json_script:"current-drawing" }}<canvas data-source="current-drawing" width="960" height="680" aria-label="現在の図"></canvas>{% endif %}</details>
@@ -21,7 +22,7 @@
 <form method="post" class="fast-row">
 {% csrf_token %}<input type="hidden" name="owner" value="{{ user.pk|unlocalize }}">
 <input type="hidden" name="version" value="{{ entry.pk|unlocalize }}">
-<button class="btn btn-primary">別の{% if memo %}メモ{% else %}図{% endif %}として復元</button>
+<button type="submit" class="btn btn-primary">別の{% if memo %}メモ{% else %}図{% endif %}として復元</button>
 <small>現在の内容は残ります。</small></form>
 {% else %}<p class="card card-body">保存済みの履歴はありません。次の変更から更新前の内容を確認できます。</p>{% endif %}
 </div>

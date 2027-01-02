@@ -1,20 +1,66 @@
-from django.db import models
+"""生活管理の共通モデルと各機能の公開モデル。"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable
+from typing import TYPE_CHECKING, ClassVar
+from uuid import UUID
+
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
+from django.db import models
 
-from .expenses.models import PaymentMethod, Category, Transaction
-from .memo.models import Memo
-from .diagrams.models import Diagram, DiagramImportWindow  # noqa: F401
-from .shopping.models import ShoppingItem
-from .task.models import TaskLabel, Task
-from .habit.models import Habit, HabitRecord
 from .cooking.models import CookingDish, CookingHistory, CookingStep
+from .diagrams.models import Diagram, DiagramImportWindow
+from .expenses.models import Category, PaymentMethod, Transaction
+from .habit.models import Habit, HabitRecord
+from .memo.models import Memo
+from .shopping.models import ShoppingItem
+from .task.models import Task, TaskLabel
+
+# Public imports retained for existing URL routes and callers.
+if TYPE_CHECKING:
+    from auth_app.models import CustomUser
+
+__all__ = [
+    "ActivityLog",
+    "Category",
+    "ContactMessage",
+    "CookingDish",
+    "CookingHistory",
+    "CookingStep",
+    "DeletedItem",
+    "DeliveryReceipt",
+    "Diagram",
+    "DiagramImportWindow",
+    "EditHistory",
+    "Habit",
+    "HabitRecord",
+    "HomePreference",
+    "JournalEntry",
+    "MealPlan",
+    "Memo",
+    "PaymentMethod",
+    "PurchaseLink",
+    "QuickTemplate",
+    "ShoppingItem",
+    "Task",
+    "TaskLabel",
+    "Transaction",
+]
 
 
 class ActivityLog(models.Model):
     """各画面へのアクセスと操作（追加・編集・削除等）を記録するモデル"""
 
-    PAGE_CHOICES = [
+    if TYPE_CHECKING:
+        get_page_display: Callable[[], str]
+        get_action_display: Callable[[], str]
+        user: models.ForeignKey[CustomUser | None, CustomUser | None]
+        user_id: int | None
+
+    PAGE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("home", "ホーム"),
         ("todo", "ToDoリスト"),
         ("workspace", "Workspace"),
@@ -31,7 +77,7 @@ class ActivityLog(models.Model):
         ("demo", "デモ"),
     ]
 
-    ACTION_CHOICES = [
+    ACTION_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("view", "閲覧"),
         ("create", "追加"),
         ("edit", "編集"),
@@ -41,9 +87,15 @@ class ActivityLog(models.Model):
     ]
 
     # Django の URL 定義のみ。実際の ID や検索条件は記録しない。
-    route = models.CharField(max_length=160, blank=True, default="", verbose_name="画面パターン")
-    page = models.CharField(max_length=20, choices=PAGE_CHOICES, verbose_name="機能")
-    action = models.CharField(max_length=20, choices=ACTION_CHOICES, verbose_name="操作")
+    route: models.CharField[str, str] = models.CharField(
+        max_length=160, blank=True, default="", verbose_name="画面パターン"
+    )
+    page: models.CharField[str, str] = models.CharField(
+        max_length=20, choices=PAGE_CHOICES, verbose_name="機能"
+    )
+    action: models.CharField[str, str] = models.CharField(
+        max_length=20, choices=ACTION_CHOICES, verbose_name="操作"
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -51,23 +103,36 @@ class ActivityLog(models.Model):
         blank=True,
         verbose_name="ユーザー",
     )
-    accessed_at = models.DateTimeField(auto_now_add=True, verbose_name="日時")
+    accessed_at: models.DateTimeField[dt.datetime, dt.datetime] = models.DateTimeField(
+        auto_now_add=True, verbose_name="日時"
+    )
 
     class Meta:
-        ordering = ["-accessed_at"]
+        ordering: ClassVar[list[str]] = ["-accessed_at"]
         verbose_name = "アクティビティログ"
         verbose_name_plural = "アクティビティログ"
-        indexes = [
+        indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["page", "action", "accessed_at"]),
         ]
 
     def __str__(self) -> str:
         username = self.user.username if self.user else "不明"
-        return f"{self.get_page_display()} / {self.get_action_display()} - {username} ({self.accessed_at})"
+        return (
+            f"{self.get_page_display()} / {self.get_action_display()}"
+            f" - {username} ({self.accessed_at})"
+        )
 
 
 class ContactMessage(models.Model):
-    INQUIRY_TYPE_CHOICES = [
+    """問い合わせ内容と管理者の対応記録。"""
+
+    if TYPE_CHECKING:
+        get_inquiry_type_display: Callable[[], str]
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+        id: int
+
+    INQUIRY_TYPE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("bug", "バグ報告"),
         ("improvement", "改善要望"),
         ("feature", "機能要望"),
@@ -75,28 +140,42 @@ class ContactMessage(models.Model):
         ("other", "その他"),
     ]
 
-    STATUS_CHOICES = [
+    STATUS_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("open", "未対応"),
         ("in_progress", "対応中"),
         ("declined", "対応しない"),
         ("resolved", "対応済み"),
     ]
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="contact_messages")
-    inquiry_type = models.CharField(max_length=20, choices=INQUIRY_TYPE_CHOICES, verbose_name="お問い合わせの種類")
-    subject = models.CharField(max_length=200, verbose_name="件名")
-    message = models.TextField(verbose_name="お問い合わせ内容")
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="送信日時")
-    is_resolved = models.BooleanField(default=False, verbose_name="対応済み")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open", verbose_name="ステータス")
-    admin_reply = models.TextField(blank=True, verbose_name="管理者返信")
-    admin_reply_at = models.DateTimeField(null=True, blank=True, verbose_name="返信日時")
-    
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="contact_messages"
+    )
+    inquiry_type: models.CharField[str, str] = models.CharField(
+        max_length=20, choices=INQUIRY_TYPE_CHOICES, verbose_name="お問い合わせの種類"
+    )
+    subject: models.CharField[str, str] = models.CharField(max_length=200, verbose_name="件名")
+    message: models.TextField[str, str] = models.TextField(verbose_name="お問い合わせ内容")
+    created_at: models.DateTimeField[dt.datetime, dt.datetime] = models.DateTimeField(
+        auto_now_add=True, verbose_name="送信日時"
+    )
+    is_resolved: models.BooleanField[bool, bool] = models.BooleanField(
+        default=False, verbose_name="対応済み"
+    )
+    status: models.CharField[str, str] = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="open", verbose_name="ステータス"
+    )
+    admin_reply: models.TextField[str, str] = models.TextField(
+        blank=True, verbose_name="管理者返信"
+    )
+    admin_reply_at: models.DateTimeField[dt.datetime | None, dt.datetime | None] = (
+        models.DateTimeField(null=True, blank=True, verbose_name="返信日時")
+    )
+
     class Meta:
-        ordering = ["-created_at"]
+        ordering: ClassVar[list[str]] = ["-created_at"]
         verbose_name = "お問い合わせ"
         verbose_name_plural = "お問い合わせ"
-    
+
     def __str__(self) -> str:
         return f"{self.get_inquiry_type_display()} - {self.subject} ({self.user.email})"
 
@@ -104,23 +183,35 @@ class ContactMessage(models.Model):
 class DeletedItem(models.Model):
     """ユーザーが削除したデータを復元するための最新履歴。"""
 
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="deleted_items",
         verbose_name="ユーザー",
     )
-    object_type = models.CharField(max_length=40, verbose_name="データ種別")
-    object_label = models.CharField(max_length=40, verbose_name="表示種別")
-    object_name = models.CharField(max_length=200, verbose_name="表示名")
+    object_type: models.CharField[str, str] = models.CharField(
+        max_length=40, verbose_name="データ種別"
+    )
+    object_label: models.CharField[str, str] = models.CharField(
+        max_length=40, verbose_name="表示種別"
+    )
+    object_name: models.CharField[str, str] = models.CharField(
+        max_length=200, verbose_name="表示名"
+    )
     payload = models.JSONField(encoder=DjangoJSONEncoder, verbose_name="復元データ")
-    deleted_at = models.DateTimeField(auto_now_add=True, verbose_name="削除日時")
+    deleted_at: models.DateTimeField[dt.datetime, dt.datetime] = models.DateTimeField(
+        auto_now_add=True, verbose_name="削除日時"
+    )
 
     class Meta:
-        ordering = ["-deleted_at", "-id"]
+        ordering: ClassVar[list[str]] = ["-deleted_at", "-id"]
         verbose_name = "削除済みデータ"
         verbose_name_plural = "削除済みデータ"
-        indexes = [
+        indexes: ClassVar[list[models.Index]] = [
             models.Index(fields=["user", "deleted_at"], name="app_del_user_date_idx"),
         ]
 
@@ -130,72 +221,168 @@ class DeletedItem(models.Model):
 
 class PurchaseLink(models.Model):
     """One checked one-time item can be billed once while its receipt exists."""
-    item = models.OneToOneField(ShoppingItem, on_delete=models.CASCADE, related_name='purchase_link')
-    receipt = models.ForeignKey(Transaction, on_delete=models.CASCADE, related_name='purchase_links')
+
+    if TYPE_CHECKING:
+        item: models.OneToOneField[ShoppingItem, ShoppingItem]
+        item_id: int
+        receipt: models.ForeignKey[Transaction, Transaction]
+        receipt_id: int
+
+    item = models.OneToOneField(
+        ShoppingItem, on_delete=models.CASCADE, related_name="purchase_link"
+    )
+    receipt = models.ForeignKey(
+        Transaction, on_delete=models.CASCADE, related_name="purchase_links"
+    )
+
+    def __str__(self) -> str:
+        return f"購入明細 #{self.item_id}"
 
 
 class HomePreference(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='home_preference')
-    theme = models.CharField(max_length=8, default='light')
+    """利用者ごとのホームの配置と表示設定。"""
+
+    if TYPE_CHECKING:
+        user: models.OneToOneField[CustomUser, CustomUser]
+        user_id: int
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="home_preference"
+    )
+    theme: models.CharField[str, str] = models.CharField(max_length=8, default="light")
     cards = models.JSONField(default=list)
     navigation = models.JSONField(null=True, blank=True)
     sidebar = models.JSONField(null=True, blank=True)
     summary = models.JSONField(null=True, blank=True)
 
+    def __str__(self) -> str:
+        return f"ホーム設定 #{self.pk}"
+
 
 class QuickTemplate(models.Model):
-    pinned = models.BooleanField(default=False)
-    position = models.PositiveSmallIntegerField(default=0)
+    """クイック登録で使い回せる入力内容。"""
+
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+
+    pinned: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+    position: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField(
+        default=0
+    )
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    kind = models.CharField(max_length=10)
-    title = models.CharField(max_length=200)
+    kind: models.CharField[str, str] = models.CharField(max_length=10)
+    title: models.CharField[str, str] = models.CharField(max_length=200)
     values = models.JSONField(default=dict)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['user', 'kind', 'title'], name='unique_daily_template')]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(fields=["user", "kind", "title"], name="unique_daily_template")
+        ]
+
+    def __str__(self) -> str:
+        return self.title
 
 
 class DeliveryReceipt(models.Model):
     """No user content in the replay index."""
+
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    key = models.UUIDField()
-    created = models.DateTimeField(auto_now_add=True)
+    key: models.UUIDField[str | UUID, UUID] = models.UUIDField()
+    created: models.DateTimeField[dt.datetime, dt.datetime] = models.DateTimeField(
+        auto_now_add=True
+    )
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['user', 'key'], name='unique_quick_submission')]
-        indexes = [models.Index(fields=['user', 'created'])]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(fields=["user", "key"], name="unique_quick_submission")
+        ]
+        indexes: ClassVar[list[models.Index]] = [models.Index(fields=["user", "created"])]
+
+    def __str__(self) -> str:
+        return f"登録記録 #{self.pk}"
 
 
 class JournalEntry(models.Model):
+    """日付に紐付ける個人用の記録。"""
+
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    day = models.DateField()
-    note = models.TextField(max_length=4000, blank=True)
-    revision = models.PositiveIntegerField(default=1)
+    day: models.DateField[dt.date, dt.date] = models.DateField()
+    note: models.TextField[str, str] = models.TextField(max_length=4000, blank=True)
+    revision: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(default=1)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['user', 'day'], name='unique_journal_day')]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(fields=["user", "day"], name="unique_journal_day")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.day} の日記"
 
 
 class MealPlan(models.Model):
+    """日付と食事区分に対応する料理。"""
+
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+        dish: models.ForeignKey[CookingDish, CookingDish]
+        dish_id: int
+
+        get_slot_display: Callable[[], str]
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    day = models.DateField()
-    slot = models.CharField(max_length=12, choices=[('morning', '朝'), ('noon', '昼'), ('evening', '夜')])
-    dish = models.ForeignKey(CookingDish, on_delete=models.CASCADE, related_name='meal_plans')
+    day: models.DateField[dt.date, dt.date] = models.DateField()
+    SLOTS = (("morning", "朝"), ("noon", "昼"), ("evening", "夜"))
+    slot: models.CharField[str, str] = models.CharField(max_length=12, choices=SLOTS)
+    dish = models.ForeignKey(CookingDish, on_delete=models.CASCADE, related_name="meal_plans")
 
     class Meta:
-        ordering = ['day', 'pk']
-        constraints = [models.UniqueConstraint(fields=['user', 'day', 'slot'], name='unique_meal_slot')]
+        ordering: ClassVar[list[str]] = ["day", "pk"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(fields=["user", "day", "slot"], name="unique_meal_slot")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.day} の{self.get_slot_display()}"
+
 
 class EditHistory(models.Model):
+    """編集前の内容を保存する履歴。"""
+
+    if TYPE_CHECKING:
+        memo: models.ForeignKey[Memo | None, Memo | None]
+        memo_id: int | None
+        diagram: models.ForeignKey[Diagram | None, Diagram | None]
+        diagram_id: int | None
+
     memo = models.ForeignKey(Memo, on_delete=models.CASCADE, null=True)
     diagram = models.ForeignKey(Diagram, on_delete=models.CASCADE, null=True)
-    saved = models.DateTimeField(auto_now_add=True, db_index=True)
-    size = models.PositiveIntegerField()
+    saved: models.DateTimeField[dt.datetime, dt.datetime] = models.DateTimeField(
+        auto_now_add=True, db_index=True
+    )
+    size: models.PositiveIntegerField[int, int] = models.PositiveIntegerField()
     data = models.JSONField()
 
     class Meta:
-        ordering = ['-pk']
-        constraints = [models.CheckConstraint(
-            condition=(models.Q(memo__isnull=True, diagram__isnull=False) |
-                       models.Q(memo__isnull=False, diagram__isnull=True)),
-            name='history_single_source')]
+        ordering: ClassVar[list[str]] = ["-pk"]
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(memo__isnull=True, diagram__isnull=False)
+                    | models.Q(memo__isnull=False, diagram__isnull=True)
+                ),
+                name="history_single_source",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"編集履歴 #{self.pk}"

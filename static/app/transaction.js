@@ -187,9 +187,11 @@ function displayFormErrors(errors) {
         if (field) {
             const errorDiv = document.createElement('div');
             errorDiv.className = 'field-error text-danger small mt-1';
-            errorDiv.innerHTML = Array.isArray(errorMessages)
-                ? errorMessages.join('<br>')
-                : errorMessages;
+            for (const message of Array.isArray(errorMessages) ? errorMessages : [errorMessages !== null && errorMessages !== void 0 ? errorMessages : '']) {
+                if (errorDiv.childNodes.length)
+                    errorDiv.append(document.createElement('br'));
+                errorDiv.append(document.createTextNode(message));
+            }
             (_a = field.closest('.form-group')) === null || _a === void 0 ? void 0 : _a.appendChild(errorDiv);
             field.classList.add('is-invalid');
         }
@@ -197,7 +199,7 @@ function displayFormErrors(errors) {
 }
 // フォームデータをURLSearchParams形式に変換
 function serializeForm(form) {
-    return new URLSearchParams(new FormData(form)).toString();
+    return textFormParams(form).toString();
 }
 // Ajax モーダルフォーム送信の共通処理
 async function submitModalForm(form, modalSelector) {
@@ -319,22 +321,13 @@ function getNiceScale(min, max, tickCount = 5) {
 }
 // 折れ線グラフの共通オプション生成
 function createLineChartConfig(balanceData, maxTicksLimitX, maxTicksLimitY, hoverRadius) {
+    var _a, _b, _c;
     return {
         type: 'line',
         data: {
             labels: balanceData.labels,
             datasets: [
-                {
-                    label: balanceData.datasets[0].label,
-                    data: [...balanceData.datasets[0].data],
-                    fill: balanceData.datasets[0].fill,
-                    borderColor: balanceData.datasets[0].borderColor,
-                    backgroundColor: balanceData.datasets[0].backgroundColor || 'rgba(54, 162, 235, 0.2)',
-                    tension: 0.1,
-                    pointRadius: 0,
-                    pointHoverRadius: hoverRadius,
-                    order: 1,
-                },
+                Object.assign(Object.assign({}, balanceData.datasets[0]), { data: [...((_b = (_a = balanceData.datasets[0]) === null || _a === void 0 ? void 0 : _a.data) !== null && _b !== void 0 ? _b : [])], backgroundColor: ((_c = balanceData.datasets[0]) === null || _c === void 0 ? void 0 : _c.backgroundColor) || 'rgba(54, 162, 235, 0.2)', tension: 0.1, pointRadius: 0, pointHoverRadius: hoverRadius, order: 1 }),
                 {
                     label: '基準線 (0円)',
                     data: Array(balanceData.labels.length).fill(0),
@@ -391,6 +384,7 @@ function createLineChartConfig(balanceData, maxTicksLimitX, maxTicksLimitY, hove
 }
 // 折れ線グラフは全日分を一度に描画する
 function initializeLineChart(canvasId, balanceData, maxTicksX, maxTicksY, hoverRadius, tickCount) {
+    var _a, _b, _c, _d;
     const canvas = getPendingExpenseCanvas(canvasId);
     if (!canvas)
         return;
@@ -398,13 +392,16 @@ function initializeLineChart(canvasId, balanceData, maxTicksX, maxTicksY, hoverR
     const ctx = canvas.getContext('2d');
     if (!ctx)
         return;
-    const originalData = balanceData.datasets[0].data;
+    const originalData = (_b = (_a = balanceData.datasets[0]) === null || _a === void 0 ? void 0 : _a.data) !== null && _b !== void 0 ? _b : [];
     const minValue = Math.min(...originalData);
     const maxValue = Math.max(...originalData);
     const scale = getNiceScale(minValue, maxValue, tickCount);
-    config.options.scales.y.min = Math.min(scale.min - scale.step, 0);
-    config.options.scales.y.max = scale.max + scale.step;
-    config.options.scales.y.ticks.stepSize = scale.step;
+    const axis = (_d = (_c = config.options) === null || _c === void 0 ? void 0 : _c.scales) === null || _d === void 0 ? void 0 : _d.y;
+    if ((axis === null || axis === void 0 ? void 0 : axis.ticks) && originalData.length) {
+        axis.min = Math.min(scale.min - scale.step, 0);
+        axis.max = scale.max + scale.step;
+        axis.ticks.stepSize = scale.step;
+    }
     registerExpenseChart(ctx, config);
 }
 // 土日祝色付け状態（localStorage で永続化）
@@ -414,6 +411,8 @@ function isRestDay(dateStr, holidays) {
     if (holidays.has(dateStr))
         return true;
     const [year, month, day] = dateStr.split('-').map(Number);
+    if (year === undefined || month === undefined || day === undefined)
+        return false;
     const weekday = new Date(year, month - 1, day).getDay();
     return weekday === 0 || weekday === 6;
 }
@@ -433,7 +432,8 @@ function toggleWeekendColor() {
     if (activeBarCharts.length > 0 && typeof expenseData !== 'undefined') {
         const colors = buildBarColors(expenseData.labels);
         activeBarCharts.forEach(chart => {
-            chart.data.datasets[0].backgroundColor = colors;
+            if (chart.data.datasets[0])
+                chart.data.datasets[0].backgroundColor = colors;
             chart.update();
         });
     }
@@ -537,6 +537,7 @@ function initializeExpenseComparisonToggle() {
 }
 // グラフ初期化関数
 function initializeExpenseCharts() {
+    var _a;
     if (typeof categoryData === 'undefined' || typeof expenseData === 'undefined' ||
         typeof balanceData === 'undefined' || typeof majorCategoryData === 'undefined') {
         console.warn('Chart data not available');
@@ -585,28 +586,31 @@ function initializeExpenseCharts() {
     const barColors = buildBarColors(expenseData.labels);
     const expenseDataWithColors = {
         labels: expenseData.labels,
-        datasets: [Object.assign(Object.assign({}, expenseData.datasets[0]), { backgroundColor: barColors })],
+        datasets: [Object.assign(Object.assign({}, ((_a = expenseData.datasets[0]) !== null && _a !== void 0 ? _a : { data: [] })), { backgroundColor: barColors })],
     };
     // 棒グラフ共通オプション生成
-    const createBarConfig = (data, maxTicksX, maxTicksY) => ({
-        type: 'bar',
-        data,
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { title: { display: true, text: '日別支出' } },
-            onClick: chartFilterHandler('date', data),
-            scales: {
-                x: { type: 'category', ticks: { autoSkip: true, maxTicksLimit: maxTicksX } },
-                y: {
-                    beginAtZero: true,
-                    max: Math.max(...data.datasets[0].data, 1000),
-                    grid: { color: 'rgba(255, 99, 132, 0.2)' },
-                    ticks: { autoSkip: true, maxTicksLimit: maxTicksY },
+    const createBarConfig = (data, maxTicksX, maxTicksY) => {
+        var _a, _b;
+        return ({
+            type: 'bar',
+            data,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { title: { display: true, text: '日別支出' } },
+                onClick: chartFilterHandler('date', data),
+                scales: {
+                    x: { type: 'category', ticks: { autoSkip: true, maxTicksLimit: maxTicksX } },
+                    y: {
+                        beginAtZero: true,
+                        max: Math.max(...((_b = (_a = data.datasets[0]) === null || _a === void 0 ? void 0 : _a.data) !== null && _b !== void 0 ? _b : []), 1000),
+                        grid: { color: 'rgba(255, 99, 132, 0.2)' },
+                        ticks: { autoSkip: true, maxTicksLimit: maxTicksY },
+                    },
                 },
             },
-        },
-    });
+        });
+    };
     // PC用棒グラフ
     const ctxBar = getPendingExpenseCanvas('expenseBarChart');
     if (ctxBar) {
@@ -756,7 +760,7 @@ AppPage.init(['expenses_list'], () => {
     const source = document.getElementById('expense-chart-data');
     const keys = ['categoryData', 'expenseData', 'balanceData', 'majorCategoryData', 'comparisonData', 'monthlyData'];
     for (const key of keys) {
-        const value = source.dataset[key];
+        const value = source === null || source === void 0 ? void 0 : source.dataset[key];
         Reflect.set(window, key, value ? JSON.parse(value) : undefined);
     }
     AppPage.signal().addEventListener('abort', () => {

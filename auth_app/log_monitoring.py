@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
-
 LOG_TIMESTAMP_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})")
 SECURITY_CATEGORIES: tuple[tuple[str, str], ...] = (
     ("privileged_login", "特権ユーザーログイン検知"),

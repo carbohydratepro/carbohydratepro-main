@@ -51,7 +51,7 @@ var Workspace;
         return new Blob(chunks, { type: 'application/pdf' });
     }
     function preview(canvas, doc) {
-        const ctx = canvas.getContext('2d');
+        const ctx = Workspace.drawingContext(canvas);
         const map = Workspace.indexOf(doc.items), b = Workspace.area(doc.items, map);
         const scale = Math.min(2, (canvas.width - 40) / (b.w || 1), (canvas.height - 40) / (b.h || 1));
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -107,7 +107,7 @@ var Workspace;
             try {
                 canvas.width = w;
                 canvas.height = h;
-                const ctx = canvas.getContext('2d');
+                const ctx = Workspace.drawingContext(canvas);
                 if (!transparent) {
                     ctx.fillStyle = '#fff';
                     ctx.fillRect(0, 0, w, h);

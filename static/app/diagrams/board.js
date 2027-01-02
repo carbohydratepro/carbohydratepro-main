@@ -1,7 +1,7 @@
 "use strict";
 var Workspace;
 (function (Workspace) {
-    const ctx = Workspace.board.getContext('2d');
+    const ctx = Workspace.drawingContext(Workspace.board);
     const screen = () => ({ x: Workspace.board.clientWidth / 2, y: Workspace.board.clientHeight / 2 });
     const local = (e) => {
         const b = Workspace.board.getBoundingClientRect();
@@ -53,7 +53,7 @@ var Workspace;
         const points = [{ x: b.x + b.w, y: b.y + b.h }];
         if (items.length === 1)
             points.push({ x: c.x, y: b.y - 24 / Workspace.view.z });
-        return points.map((p) => Workspace.rotate(p, c, items.length === 1 ? Workspace.rad(items[0]) : 0));
+        return points.map((p) => Workspace.rotate(p, c, items.length === 1 && items[0] ? Workspace.rad(items[0]) : 0));
     }
     function outline(b) {
         const s = 4 / Workspace.view.z;
@@ -160,6 +160,8 @@ var Workspace;
             drag = undefined;
             Workspace.origin = undefined;
             const [a, b] = Array.from(pointers.values());
+            if (!a || !b)
+                return;
             pinch = { initial: world(Workspace.center(Workspace.extent([a, b]))), distance: Math.max(1, Workspace.dist(a, b)), zoom: Workspace.view.z };
             draw();
             return;
@@ -216,13 +218,16 @@ var Workspace;
             Workspace.view.y = bound(Workspace.view.y - dy);
         }
         else if (d.type === 'ink') {
-            if (d.path.length < 20000 && Workspace.dist(d.path[d.path.length - 1], p) > 2 / Workspace.view.z)
+            const last = d.path[d.path.length - 1];
+            if (last && d.path.length < 20000 && Workspace.dist(last, p) > 2 / Workspace.view.z)
                 d.path.push(p);
         }
         else if (d.type === 'line')
             d.path = [d.start, p];
         else if (d.original.length && ['move', 'resize', 'rotate'].includes(d.type)) {
             const items = Workspace.movable();
+            if (!items[0])
+                return;
             items.forEach((i, k) => Object.assign(i, d.original[k]));
             const b = Workspace.geometry(d.original), c = Workspace.center(b);
             if (d.type === 'move')
@@ -249,6 +254,8 @@ var Workspace;
         pointers.set(e.pointerId, pos);
         if (pinch && pointers.size === 2) {
             const [a, b] = Array.from(pointers.values());
+            if (!a || !b)
+                return;
             zoom((pinch.zoom * Workspace.dist(a, b)) / pinch.distance, Workspace.center(Workspace.extent([a, b])), pinch.initial);
         }
         else if (drag)

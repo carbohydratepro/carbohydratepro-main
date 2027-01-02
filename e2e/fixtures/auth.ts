@@ -54,6 +54,7 @@ export async function login(page: Page, credentials: Credentials): Promise<void>
   await page.getByRole("button", { name: "ログイン" }).click();
   await expect(page).toHaveURL(/\/carbohydratepro\/home\/?$/);
   await expect(page.getByRole("heading", { name: "ホーム" })).toBeVisible();
+  await page.waitForLoadState("domcontentloaded");
 }
 
 export async function dismissMessageDialog(page: Page): Promise<void> {
@@ -65,6 +66,7 @@ export async function dismissMessageDialog(page: Page): Promise<void> {
 }
 
 export async function openAccountMenu(page: Page): Promise<void> {
+  await page.waitForLoadState("domcontentloaded");
   await dismissMessageDialog(page);
   await page.getByRole("button", { name: "アカウントメニュー" }).click();
   await expect(page.getByRole("link", { name: "アカウント編集" })).toBeVisible();

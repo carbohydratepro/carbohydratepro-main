@@ -1,4 +1,4 @@
-{% extends 'app/base.html' %}
+{% extends "app/base.html" %}
 {% load humanize l10n %}
 {% block title %}生活レポート | Life management{% endblock %}
 {% block content %}
@@ -11,9 +11,9 @@
     </nav>
   </header>
   <nav class="report-period" aria-label="期間を移動">
-    {% if previous %}<a class="btn btn-outline-secondary" href="{{ previous }}">‹ {% if annual %}前年{% else %}前月{% endif %}</a>{% else %}<span></span>{% endif %}
+    {% if previous %}<a class="btn btn-outline-secondary" href="{{ previous }}">‹ {% if annual %}前年{% else %}前月{% endif %}</a>{% else %}<span aria-hidden="true"></span>{% endif %}
     <h2 class="h4 mb-0">{{ first|date:"Y年" }}{% if not annual %}{{ first|date:"n月" }}{% endif %}</h2>
-    {% if next %}<a class="btn btn-outline-secondary" href="{{ next }}">{% if annual %}翌年{% else %}翌月{% endif %} ›</a>{% else %}<span></span>{% endif %}
+    {% if next %}<a class="btn btn-outline-secondary" href="{{ next }}">{% if annual %}翌年{% else %}翌月{% endif %} ›</a>{% else %}<span aria-hidden="true"></span>{% endif %}
   </nav>
   <div class="life-head report-context">
     <span class="text-muted">登録済みの記録を集計</span>

@@ -1,9 +1,33 @@
-from .models import PaymentMethod, Category, Transaction
-from .forms import TransactionForm, PaymentMethodForm, CategoryForm
-from .views import expenses_list, create_expenses, expenses_settings, edit_expenses, delete_expenses
+"""家計簿と定期支払い。"""
+
+from typing import TYPE_CHECKING
+
+from app import view_exports
+
+from .forms import CategoryForm, PaymentMethodForm, TransactionForm
+from .models import Category, PaymentMethod, Transaction
+
+if TYPE_CHECKING:
+    from .views import (
+        create_expenses,
+        delete_expenses,
+        edit_expenses,
+        expenses_list,
+        expenses_settings,
+    )
 
 __all__ = [
-    'PaymentMethod', 'Category', 'Transaction',
-    'TransactionForm', 'PaymentMethodForm', 'CategoryForm',
-    'expenses_list', 'create_expenses', 'expenses_settings', 'edit_expenses', 'delete_expenses',
+    "Category",
+    "CategoryForm",
+    "PaymentMethod",
+    "PaymentMethodForm",
+    "Transaction",
+    "TransactionForm",
+    "create_expenses",
+    "delete_expenses",
+    "edit_expenses",
+    "expenses_list",
+    "expenses_settings",
 ]
+
+__getattr__ = view_exports(__name__, __all__)

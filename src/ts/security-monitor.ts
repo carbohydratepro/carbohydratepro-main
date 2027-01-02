@@ -21,7 +21,7 @@
         { label: '予定メンテナンス', data: knownRows.map(row => row.maintenance ?? 0), backgroundColor: '#7b858e' },
       ],
     },
-    options: { responsive: true, maintainAspectRatio: false, animation: reducedMotion ? false : undefined,
+    options: { responsive: true, maintainAspectRatio: false, ...(reducedMotion ? { animation: false as const } : {}),
       scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } },
     },
   });

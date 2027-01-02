@@ -64,7 +64,7 @@
             }
             // Heading
             const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
-            if (headingMatch) {
+            if ((headingMatch === null || headingMatch === void 0 ? void 0 : headingMatch[1]) && headingMatch[2] !== undefined) {
                 const level = headingMatch[1].length;
                 const content = headingMatch[2];
                 html += `<h${level}>${inlineFormat(content)}</h${level}>`;

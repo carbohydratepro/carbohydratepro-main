@@ -24,10 +24,16 @@
         return;
     const note = document.getElementById('contact-draft-note');
     const clear = document.querySelector('#contact-clear');
+    if (!note || !clear)
+        return;
     const storageKey = 'cbp.contact.draft.v1';
     const scope = form.dataset.draftScope;
-    const fields = ['inquiry_type', 'subject', 'message'].map(name => form.elements.namedItem(name));
-    function update() {
+    const fields = ['inquiry_type', 'subject', 'message'].map(name => form.elements.namedItem(name))
+        .filter(field => field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ||
+        field instanceof HTMLSelectElement);
+    if (fields.length !== 3)
+        return;
+    const update = () => {
         const values = fields.map(field => field.value);
         const empty = values.every(value => !value);
         try {
@@ -41,16 +47,18 @@
         catch (_a) {
             note.textContent = '下書きを保存できません。画面を離れる前に内容を控えてください。';
         }
-    }
+    };
     try {
-        const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        const raw = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        const saved = raw && typeof raw === 'object' && 'scope' in raw && 'values' in raw
+            && Array.isArray(raw.values) && raw.values.every((v) => typeof v === 'string')
+            ? { scope: raw.scope, values: raw.values } : null;
         if (saved && saved.scope !== scope)
             sessionStorage.removeItem(storageKey);
         if (form.dataset.bound === '1')
             update();
-        else if ((saved === null || saved === void 0 ? void 0 : saved.scope) === scope && Array.isArray(saved.values) &&
-            saved.values.length === fields.length && saved.values.every((v) => typeof v === 'string')) {
-            fields.forEach((field, i) => { field.value = saved.values[i]; });
+        else if (saved && saved.scope === scope && saved.values.length === fields.length) {
+            fields.forEach((field, i) => { var _a; field.value = (_a = saved.values[i]) !== null && _a !== void 0 ? _a : ''; });
             clear.hidden = false;
             note.textContent = '下書きを復元しました';
         }
@@ -61,10 +69,11 @@
     form.addEventListener('input', update);
     form.addEventListener('change', update);
     clear.addEventListener('click', () => {
+        var _a;
         if (!window.confirm('入力中の下書きを破棄しますか？'))
             return;
         fields.forEach(field => { field.value = ''; });
         update();
-        fields[0].focus();
+        (_a = fields[0]) === null || _a === void 0 ? void 0 : _a.focus();
     });
 })();

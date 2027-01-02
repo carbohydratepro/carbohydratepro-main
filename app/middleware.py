@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 # URL名 -> (page, action, 対象HTTPメソッド) のマッピング
 TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
     "dashboard": ("home", "view", ["GET"]),
+    "life_goals": ("goals", "view", ["GET"]),
     "life_report": ("home", "view", ["GET"]),
     "life_weekly_list": ("cooking", "view", ["GET"]),
     "life_journal": ("home", "view", ["GET"]),
@@ -100,6 +101,7 @@ TRACKING_CONFIG: dict[str, tuple[str, str, list[str]]] = {
 DEMO_URL_NAMES: set[str] = {
     "demo_workspace",
     "demo_home",
+    "demo_goals",
     "demo_cooking",
     *INDEXED_DEMOS,
     "demo_expenses_settings",
@@ -178,6 +180,10 @@ class ActivityTrackingMiddleware:
 
         if request.method == "POST" and getattr(request, "settings_saved", False):
             action = "settings"
+        elif request.method == "POST" and url_name == "life_goals" and response.status_code == 302:
+            action = request.POST.get("action", "")
+            if action not in {"create", "edit", "toggle", "delete"}:
+                return None
         elif request.method == "POST" and url_name == "contact" and response.status_code == 302:
             action = "create"
         elif request.method not in methods:

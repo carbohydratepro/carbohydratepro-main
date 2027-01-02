@@ -44,6 +44,7 @@
     </button>
     <div class="dropdown-menu dropdown-menu-right quick-more">
       {% if is_demo %}
+        <a class="dropdown-item" href="{% url 'demo_goals' %}"{% if url_name == 'demo_goals' %} aria-current="page"{% endif %}>目標</a>
         <a class="dropdown-item" href="{% url 'demo_board' %}"{% if url_name == 'demo_board' %} aria-current="page"{% endif %}>ToDoリスト</a>
         <a class="dropdown-item" href="{% url 'demo_memos' %}"{% if url_name == 'demo_memos' %} aria-current="page"{% endif %}>メモ</a>
         <a class="dropdown-item" href="{% url 'demo_workspace' %}"{% if url_name == 'demo_workspace' %} aria-current="page"{% endif %}>Workspace</a>

@@ -942,3 +942,52 @@ document.addEventListener('click', event => {
         }
     });
 })();
+// 他の期間に移動したり別の目標を保存したりするとき、入力中の内容を保護する。
+(() => {
+    const board = document.querySelector('[data-goal-board]');
+    if (!board || document.getElementById('demoSignupModal'))
+        return;
+    const forms = Array.from(board.querySelectorAll('form[data-goal-write]'));
+    const dirty = (form) => Array.from(form.querySelectorAll('input[name="title"], textarea'))
+        .some(field => field.value !== field.defaultValue);
+    let saving = null;
+    window.addEventListener('beforeunload', event => {
+        if (forms.some(form => form !== saving && dirty(form))) {
+            event.preventDefault();
+            event.returnValue = true;
+        }
+    });
+    board.addEventListener('submit', event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.method !== 'post')
+            return;
+        if (forms.some(other => other !== form && dirty(other))) {
+            if (!window.confirm('ほかの目標に入力中の内容があります。破棄して続けますか？')) {
+                event.preventDefault();
+                return;
+            }
+            forms.filter(other => other !== form && dirty(other)).forEach(other => {
+                for (const field of other.querySelectorAll('input[name="title"], textarea')) {
+                    field.value = field.defaultValue;
+                }
+            });
+        }
+        saving = form;
+        window.setTimeout(() => { saving = null; }, 3000);
+    });
+    board.addEventListener('reset', event => {
+        var _a;
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement))
+            return;
+        if (dirty(form) && !window.confirm('編集した内容を破棄しますか？')) {
+            event.preventDefault();
+            return;
+        }
+        const detail = form.closest('details');
+        if (detail) {
+            detail.open = false;
+            (_a = detail.querySelector('summary')) === null || _a === void 0 ? void 0 : _a.focus();
+        }
+    });
+})();

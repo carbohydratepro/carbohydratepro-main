@@ -3,6 +3,7 @@
 from django.urls import path
 
 from app.diagrams.views import demo as demo_workspace
+from app.life.goals import demo_goals
 
 from . import demo_views, device_security, views
 
@@ -25,6 +26,7 @@ urlpatterns = [
     path("demo/expenses/", demo_views.demo_expenses, name="demo_expenses"),
     path("demo/budget/", demo_views.demo_budget, name="demo_budget"),
     path("demo/tasks/", demo_views.demo_tasks, name="demo_tasks"),
+    path("demo/goals/", demo_goals, name="demo_goals"),
     path("demo/habits/", demo_views.demo_habits, name="demo_habits"),
     path("demo/workspace/", demo_workspace, name="demo_workspace"),
     path("demo/memos/", demo_views.demo_memos, name="demo_memos"),

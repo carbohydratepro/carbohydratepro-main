@@ -35,6 +35,7 @@ __all__ = [
     "Diagram",
     "DiagramImportWindow",
     "EditHistory",
+    "Goal",
     "Habit",
     "HabitRecord",
     "HomePreference",
@@ -62,6 +63,7 @@ class ActivityLog(models.Model):
 
     PAGE_CHOICES: ClassVar[list[tuple[str, str]]] = [
         ("home", "ホーム"),
+        ("goals", "目標"),
         ("todo", "ToDoリスト"),
         ("workspace", "Workspace"),
         ("contact", "お問い合わせ"),
@@ -305,6 +307,34 @@ class DeliveryReceipt(models.Model):
 
     def __str__(self) -> str:
         return f"登録記録 #{self.pk}"
+
+
+class Goal(models.Model):
+    """年、月、週の開始日を基準に保存する個人目標。"""
+
+    if TYPE_CHECKING:
+        user: models.ForeignKey[CustomUser, CustomUser]
+        user_id: int
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    period: models.CharField[str, str] = models.CharField(
+        max_length=5, choices=[("year", "年間"), ("month", "月間"), ("week", "週間")]
+    )
+    start: models.DateField[dt.date, dt.date] = models.DateField()
+    title: models.CharField[str, str] = models.CharField(max_length=100)
+    note: models.TextField[str, str] = models.TextField(max_length=500, blank=True)
+    done: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+    revision: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["user", "period", "start", "title"], name="goal_unique_in_period"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.period} {self.start} #{self.pk}"
 
 
 class JournalEntry(models.Model):

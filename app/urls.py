@@ -4,7 +4,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from . import views
-from .life import actions, links, overview, preferences, reports, weekly
+from .life import actions, goals, links, overview, preferences, reports, weekly
 from .life.history import history
 from .memo import directory_views as memo_directory_views
 
@@ -20,6 +20,7 @@ urlpatterns = [
     path("life/from/<str:kind>/<int:source>/", links.link, name="life_from"),
     path("life/appearance/", preferences.appearance, name="life_appearance"),
     path("life/report/", reports.report, name="life_report"),
+    path("life/goals/", goals.goals, name="life_goals"),
     path("life/journal/", overview.journal, name="life_journal"),
     path("life/weekly-list/", weekly.weekly_list, name="life_weekly_list"),
     path("life/meals/", overview.meals, name="life_meals"),

@@ -1,0 +1,103 @@
+{% extends "app/base.html" %}
+{% load static l10n %}
+{% block title %}目標 | Life management{% endblock %}
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'app/goals.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="goals" data-goal-board>
+    <header class="goals-head">
+      <h1 class="h3">目標</h1>
+      <nav class="goals-jump" aria-label="目標へ移動">
+        <a href="#goal-year">年間</a>
+        <a href="#goal-month">月間</a>
+        <a href="#goal-week">週間</a>
+      </nav>
+      <form method="get" class="goals-dates">
+        <input type="date" class="form-control" name="day" value="{{ day|date:'Y-m-d' }}" data-date-apply min="1900-01-01" max="9998-12-31" required aria-label="目標の基準日">
+        <noscript><button type="submit" class="btn btn-primary">表示</button></noscript>
+        <a class="btn btn-outline-secondary" href="{% url page_name %}">今日</a>
+      </form>
+    </header>
+    {% if problem %}
+      <div role="alert" class="alert alert-warning">{{ problem }}</div>
+    {% endif %}
+    <div class="goal-grid">
+      {% for group, previous, following in cards %}
+        <section id="goal-{{ group.key }}" class="goal-card" aria-labelledby="heading-{{ group.key }}">
+          <header class="goal-header">
+            <h2 id="heading-{{ group.key }}">{{ group.label }}目標</h2>
+            <span class="goal-count">{{ group.completed }} / {{ group.items|length }} 達成</span>
+          </header>
+          <progress max="{{ group.items|length|default:1 }}" value="{{ group.completed }}" aria-label="{{ group.label }}目標の達成数"></progress>
+          <nav aria-label="{{ group.label }}の期間を変更" class="goal-range">
+            {% if previous %}
+              <a href="?day={{ previous|date:'Y-m-d' }}#goal-{{ group.key }}" aria-label="前の{{ group.label|first }}">‹</a>
+            {% else %}
+              <span aria-hidden="true">&nbsp;</span>
+            {% endif %}
+            <strong>{{ group.span }}</strong>
+            {% if following %}
+              <a href="?day={{ following|date:'Y-m-d' }}#goal-{{ group.key }}" aria-label="次の{{ group.label|first }}">›</a>
+            {% else %}
+              <span aria-hidden="true">&nbsp;</span>
+            {% endif %}
+          </nav>
+          <form method="post" action="{{ post_url }}" class="goal-add" data-goal-write>
+            {% include "app/life/_goal_fields.html" %}
+            <input type="hidden" name="action" value="create">
+            <input class="form-control" aria-label="新しい{{ group.label }}目標" placeholder="{{ group.label }}目標を入力" name="title" maxlength="100" required {% if attempt.period == group.key and attempt.action == 'create' %}value="{{ attempt.title }}"{% endif %}>
+            <button type="submit" class="btn btn-primary" aria-label="{{ group.label }}目標を追加" {% if is_demo %}data-demo-login formnovalidate{% endif %}>追加</button>
+          </form>
+          <ul class="goal-list">
+            {% for item in group.items %}
+              {% with identifier=item.pk|unlocalize %}
+                <li class="goal-row{% if item.done %} goal-done{% endif %}">
+                  <form method="post" action="{{ post_url }}">
+                    {% include "app/life/_goal_fields.html" %}
+                    <button type="submit" name="action" value="toggle" aria-label="{{ item.title }}の達成" aria-pressed="{{ item.done|yesno:'true,false' }}" class="goal-toggle">
+                      <span aria-hidden="true">{% if item.done %}✓{% endif %}</span>
+                    </button>
+                  </form>
+                  <details class="goal-detail" {% if attempt.item == identifier and attempt.action == 'edit' %}open{% endif %}>
+                    <summary {% if is_demo %}data-demo-login{% endif %}>
+                      <span>{{ item.title }}</span>
+                      <span class="goal-edit">編集</span>
+                    </summary>
+                    {% if not is_demo %}
+                      <form method="post" action="{{ post_url }}" data-goal-write>
+                        {% include "app/life/_goal_fields.html" %}
+                        <label class="w-100">目標名
+                          <input class="form-control" name="title" maxlength="100" required value="{% if attempt.item == identifier and attempt.action == 'edit' %}{{ attempt.title }}{% else %}{{ item.title }}{% endif %}">
+                        </label>
+                        <label class="w-100">メモ
+                          <textarea class="form-control" name="note" placeholder="進め方や振り返り" rows="3" maxlength="500">{% if attempt.item == identifier and attempt.action == 'edit' %}{{ attempt.note }}{% else %}{{ item.note }}{% endif %}</textarea>
+                        </label>
+                        <div class="goal-actions">
+                          <button type="reset" class="btn btn-link" data-goal-close>閉じる</button>
+                          <button type="submit" class="btn btn-primary" name="action" value="edit">保存</button>
+                        </div>
+                      </form>
+                      <details class="goal-remove">
+                        <summary>目標を削除</summary>
+                        <form method="post" action="{{ post_url }}">
+                          {% include "app/life/_goal_fields.html" %}
+                          <input type="hidden" name="action" value="delete">
+                          <p>この目標とメモを削除します。元に戻せません。</p>
+                          <button type="submit" name="confirm" value="yes" class="btn btn-outline-danger">削除する</button>
+                        </form>
+                      </details>
+                    {% endif %}
+                  </details>
+                  {% if item.note %}<p class="goal-note">{{ item.note }}</p>{% endif %}
+                </li>
+              {% endwith %}
+              {% empty %}
+                <li class="goals-empty">まだ{{ group.label }}目標はありません</li>
+              {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

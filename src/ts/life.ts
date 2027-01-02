@@ -784,3 +784,50 @@ document.addEventListener('click',event=>{
         }
     });
 })();
+
+// 他の期間に移動したり別の目標を保存したりするとき、入力中の内容を保護する。
+((): void => {
+    const board = document.querySelector<HTMLElement>('[data-goal-board]');
+    if (!board || document.getElementById('demoSignupModal')) return;
+    const forms = Array.from(board.querySelectorAll<HTMLFormElement>('form[data-goal-write]'));
+    const dirty = (form: HTMLFormElement): boolean =>
+        Array.from(form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name="title"], textarea'))
+            .some(field => field.value !== field.defaultValue);
+    let saving: HTMLFormElement | null = null;
+    window.addEventListener('beforeunload', event => {
+        if (forms.some(form => form !== saving && dirty(form))) {
+            event.preventDefault();
+            event.returnValue = true;
+        }
+    });
+    board.addEventListener('submit', event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.method !== 'post') return;
+        if (forms.some(other => other !== form && dirty(other))) {
+            if (!window.confirm('ほかの目標に入力中の内容があります。破棄して続けますか？')) {
+                event.preventDefault();
+                return;
+            }
+            forms.filter(other => other !== form && dirty(other)).forEach(other => {
+                for (const field of other.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name="title"], textarea')) {
+                    field.value = field.defaultValue;
+                }
+            });
+        }
+        saving = form;
+        window.setTimeout(() => { saving = null; }, 3000);
+    });
+    board.addEventListener('reset', event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (dirty(form) && !window.confirm('編集した内容を破棄しますか？')) {
+            event.preventDefault();
+            return;
+        }
+        const detail = form.closest('details');
+        if (detail) {
+            detail.open = false;
+            detail.querySelector('summary')?.focus();
+        }
+    });
+})();

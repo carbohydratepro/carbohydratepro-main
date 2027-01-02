@@ -39,7 +39,7 @@ jobs:
       E2E_SECONDARY_USER_EMAIL: e2e-secondary@example.com
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v5
         with:

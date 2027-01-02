@@ -45,7 +45,7 @@ jobs:
         run: REHEARSAL_WEB_IMAGE="carbohydratepro-web:$APP_RELEASE" bash scripts/tests/rehearse-postgres-minor.sh
       - name: Store evidence with the exact source revision
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: security-${{ github.sha }}-${{ github.run_attempt }}
           path: workspace/evidence/
